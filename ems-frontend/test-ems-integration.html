@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EMS to Billing System - Local Integration Tester</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #e11d48;
+      --primary-dark: #be123c;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 2rem; min-height: 100vh; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header { text-align: center; margin-bottom: 2rem; }
+    .header h1 { font-size: 2rem; font-weight: 800; color: #fff; }
+    .header p { color: var(--text-muted); margin-top: 0.5rem; font-size: 0.95rem; }
+    .badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: rgba(16, 185, 129, 0.2); color: var(--green); border: 1px solid var(--green); margin-top: 0.5rem; }
+    
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 1rem; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); }
+    .card h2 { font-size: 1.15rem; font-weight: 700; margin-bottom: 1rem; color: #fff; display: flex; align-items: center; gap: 0.5rem; }
+    
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .field label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); }
+    .field input, .field select { background: #0f172a; border: 1px solid var(--border); color: #fff; padding: 0.65rem 0.85rem; border-radius: 0.5rem; font-size: 0.9rem; outline: none; }
+    .field input:focus { border-color: var(--primary); }
+    
+    .btn { background: var(--primary); color: #fff; border: none; padding: 0.75rem 1.25rem; border-radius: 0.5rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; text-decoration: none; }
+    .btn:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-secondary { background: #334155; }
+    .btn-secondary:hover { background: #475569; }
+    
+    .console { background: #090d16; border: 1px solid var(--border); border-radius: 0.5rem; padding: 1rem; font-family: 'Courier New', Courier, monospace; font-size: 0.85rem; color: #38bdf8; max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Local Integration Test Console</h1>
+      <p>Simulate EMS (<code>https://ems.thesmgroups.com</code>) requests locally to test Payslips & SSO</p>
+      <span class="badge">LOCAL TO LOCAL TEST MODE</span>
+    </div>
+
+    <!-- Credentials Config -->
+    <div class="card">
+      <h2>🔐 API Configuration</h2>
+      <div class="grid">
+        <div class="field">
+          <label>Backend API Base URL</label>
+          <input type="text" id="apiBase" value="http://localhost:5002/api/integrations/ems">
+        </div>
+        <div class="field">
+          <label>Client Key</label>
+          <input type="text" id="clientKey" value="sm_ems_live_8f93a1c5d7204e8b9a10fc43">
+        </div>
+        <div class="field">
+          <label>Secret Key</label>
+          <input type="text" id="clientSecret" value="sm_sec_9941a382e75dc9b314e7a890472e39bf">
+        </div>
+      </div>
+    </div>
+
+    <!-- Test 1: SSO 1-Click Redirect -->
+    <div class="card">
+      <h2>🚀 1. Test One-Click Payslip SSO (Direct Browser Redirect)</h2>
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
+        Clicking this button simulates a staff member clicking <b>"My Payslips"</b> in EMS. It will instantly log in and take you to the billing payslip page.
+      </p>
+      <div class="grid" style="margin-bottom: 1rem;">
+        <div class="field">
+          <label>Employee Email</label>
+          <input type="text" id="ssoEmail" value="dhanuzh.glitz@gmail.com">
+        </div>
+        <div class="field">
+          <label>Employee ID</label>
+          <input type="text" id="ssoStaffId" value="TSMG006">
+        </div>
+      </div>
+      <button class="btn" onclick="testDirectSsoRedirect()">
+        ⚡ Click to Test One-Click Payslip Redirect
+      </button>
+    </div>
+
+    <!-- Test 2: Employee Sync -->
+    <div class="card">
+      <h2>👥 2. Test Employee Synchronization (Create/Update without Duplicates)</h2>
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
+        Simulate EMS pushing full employee profile to Billing System.
+      </p>
+      <div class="grid" style="margin-bottom: 1rem;">
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="syncName" value="DHANUSH K">
+        </div>
+        <div class="field">
+          <label>Corporate Email</label>
+          <input type="text" id="syncEmail" value="dhanuzh.glitz@gmail.com">
+        </div>
+        <div class="field">
+          <label>Staff / Employee ID</label>
+          <input type="text" id="syncStaffId" value="TSMG006">
+        </div>
+        <div class="field">
+          <label>Phone Number</label>
+          <input type="text" id="syncPhone" value="6374847724">
+        </div>
+        <div class="field">
+          <label>Department</label>
+          <input type="text" id="syncDept" value="Software Development Department">
+        </div>
+        <div class="field">
+          <label>Designation</label>
+          <input type="text" id="syncDesig" value="Junior Software Developer">
+        </div>
+        <div class="field">
+          <label>Date of Joining</label>
+          <input type="text" id="syncJoining" value="08 Jun 2026">
+        </div>
+        <div class="field">
+          <label>Date of Birth</label>
+          <input type="text" id="syncDob" value="28 Feb 2005">
+        </div>
+        <div class="field">
+          <label>Blood Group</label>
+          <input type="text" id="syncBlood" value="B+">
+        </div>
+        <div class="field">
+          <label>Emergency Contact</label>
+          <input type="text" id="syncEmergency" value="9095283101">
+        </div>
+      </div>
+      <button class="btn btn-secondary" onclick="testSyncEmployee()">
+        🔄 Sync Employee to Billing System
+      </button>
+    </div>
+
+    <!-- Test 3: Fetch Payslips via REST API -->
+    <div class="card">
+      <h2>📄 3. Test Fetch Payslips API</h2>
+      <button class="btn btn-secondary" onclick="testFetchPayslips()">
+        📥 Fetch Payslips for Employee
+      </button>
+    </div>
+
+    <!-- Response Log -->
+    <div class="card">
+      <h2>📊 Live Test Log & Response</h2>
+      <pre class="console" id="logConsole">Ready for local testing...</pre>
+    </div>
+  </div>
+
+  <script>
+    const log = (msg) => {
+      const el = document.getElementById('logConsole');
+      const time = new Date().toLocaleTimeString();
+      el.innerText = `[${time}] ${typeof msg === 'object' ? JSON.stringify(msg, null, 2) : msg}\n\n` + el.innerText;
+    };
+
+    function testDirectSsoRedirect() {
+      const base = document.getElementById('apiBase').value;
+      const key = document.getElementById('clientKey').value;
+      const sec = document.getElementById('clientSecret').value;
+      const email = document.getElementById('ssoEmail').value;
+      const staffId = document.getElementById('ssoStaffId').value;
+
+      const url = `${base}/sso-redirect?client_key=${encodeURIComponent(key)}&client_secret=${encodeURIComponent(sec)}&email=${encodeURIComponent(email)}&staffId=${encodeURIComponent(staffId)}&redirect_to=/portal/payslips`;
+      
+      log(`Opening SSO redirect URL: ${url}`);
+      window.open(url, '_blank');
+    }
+
+    async function testSyncEmployee() {
+      const base = document.getElementById('apiBase').value;
+      const key = document.getElementById('clientKey').value;
+      const sec = document.getElementById('clientSecret').value;
+
+      const payload = {
+        name: document.getElementById('syncName').value,
+        email: document.getElementById('syncEmail').value,
+        staffId: document.getElementById('syncStaffId').value,
+        phone: document.getElementById('syncPhone').value,
+        department: document.getElementById('syncDept').value,
+        designation: document.getElementById('syncDesig').value,
+        dateOfJoining: document.getElementById('syncJoining').value,
+        dob: document.getElementById('syncDob').value,
+        bloodGroup: document.getElementById('syncBlood').value,
+        emergencyContact: document.getElementById('syncEmergency').value,
+        status: "Active",
+        points: 0
+      };
+
+      try {
+        log("Sending Sync Request...");
+        const res = await axios.post(`${base}/sync-employee`, payload, {
+          headers: {
+            'x-client-key': key,
+            'x-client-secret': sec
+          }
+        });
+        log(res.data);
+      } catch (err) {
+        log(err.response ? err.response.data : err.message);
+      }
+    }
+
+    async function testFetchPayslips() {
+      const base = document.getElementById('apiBase').value;
+      const key = document.getElementById('clientKey').value;
+      const sec = document.getElementById('clientSecret').value;
+      const email = document.getElementById('ssoEmail').value;
+
+      try {
+        log(`Fetching payslips for ${email}...`);
+        const res = await axios.get(`${base}/payslips?email=${encodeURIComponent(email)}`, {
+          headers: {
+            'x-client-key': key,
+            'x-client-secret': sec
+          }
+        });
+        log(res.data);
+      } catch (err) {
+        log(err.response ? err.response.data : err.message);
+      }
+    }
+  </script>
+</body>
+</html>

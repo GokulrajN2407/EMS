@@ -1,0 +1,957 @@
+import React, { useEffect, useState } from 'react';
+import {
+  LifeBuoy,
+  Plus,
+  Paperclip,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Play,
+  UploadCloud,
+  FileText,
+  X,
+  Eye
+} from 'lucide-react';
+import * as XLSX from 'xlsx';
+import toast from 'react-hot-toast';
+import api from '../services/api';
+import useAuthStore from '../store/authStore';
+
+const STATUS_BADGES = {
+  pending_dept_head: 'bg-amber-100 text-amber-800',
+  pending_support_head: 'bg-blue-100 text-blue-800',
+  approved_for_member: 'bg-purple-100 text-purple-800',
+  in_progress: 'bg-indigo-100 text-indigo-800',
+  pending_requester_verify: 'bg-cyan-100 text-cyan-900',
+  pending_admin_approval: 'bg-teal-100 text-teal-900',
+  resolved: 'bg-emerald-100 text-emerald-800',
+  rejected: 'bg-red-100 text-red-800'
+};
+
+const STATUS_LABELS = {
+  pending_dept_head: 'Pending Requester Head',
+  pending_support_head: 'Pending Target Dept Head',
+  approved_for_member: 'Assigned to Target Team',
+  in_progress: 'In Progress',
+  pending_requester_verify: 'Proof Uploaded — Verify Doc',
+  pending_admin_approval: 'Verified — Pending Admin',
+  resolved: 'Approved & Resolved',
+  rejected: 'Rejected'
+};
+
+const DEPT_HEAD_MAP = {
+  'sales and marketing': 'P.GANGA',
+  'market and account': 'P.GANGA',
+  'coi (center of information)': 'S Raja',
+  coi: 'S Raja',
+  'software development': 'Sankarganesh Rathinavel',
+  it: 'Sankarganesh Rathinavel'
+};
+
+const formatBytes = (bytes = 0) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+function ExcelPreview({ url }) {
+  const [rows, setRows] = useState([]);
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setErr('');
+    fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load spreadsheet');
+        return r.arrayBuffer();
+      })
+      .then((buf) => {
+        if (!active) return;
+        const wb = XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+        setRows(data.slice(0, 100));
+      })
+      .catch((e) => active && setErr(e.message))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [url]);
+
+  if (loading) return <p className="text-xs text-slate-500 p-4">Loading spreadsheet preview...</p>;
+  if (err) return <p className="text-xs text-red-600 p-4">{err}</p>;
+  if (!rows.length) return <p className="text-xs text-slate-400 p-4">Empty spreadsheet</p>;
+
+  return (
+    <div className="w-full h-[48vh] overflow-auto bg-white rounded border border-slate-200">
+      <table className="w-full text-xs text-left border-collapse">
+        <tbody>
+          {rows.map((r, ri) => (
+            <tr key={ri} className={ri === 0 ? 'bg-slate-100 font-bold sticky top-0' : 'border-t border-slate-100'}>
+              {(Array.isArray(r) ? r : []).map((cell, ci) => (
+                <td key={ci} className="px-2.5 py-1.5 border-r border-slate-100 whitespace-nowrap">
+                  {String(cell ?? '')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function SupportRequestPage() {
+  const { user } = useAuthStore();
+  const [requests, setRequests] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [referenceData, setReferenceData] = useState('');
+  const [priority, setPriority] = useState('medium');
+  const [department, setDepartment] = useState('');
+  const [files, setFiles] = useState([]);
+
+  const [proofFilesMap, setProofFilesMap] = useState({});
+  const [proofUploadProgress, setProofUploadProgress] = useState({});
+  const [assignMemberMap, setAssignMemberMap] = useState({});
+  const [viewDocsReq, setViewDocsReq] = useState(null);
+  const [selectedDocIdx, setSelectedDocIdx] = useState(0);
+  const [remarkInput, setRemarkInput] = useState('');
+
+  const fetchAll = async () => {
+    try {
+      setLoading(true);
+      const [reqRes, deptRes, empRes] = await Promise.all([
+        api.get('/support-requests'),
+        api.get('/departments').catch(() => ({ data: [] })),
+        api.get('/employees').catch(() => ({ data: [] }))
+      ]);
+      setRequests(reqRes.data?.data || []);
+      const deptList = deptRes.data?.data || deptRes.data || [];
+      const empList = empRes.data?.data || empRes.data || [];
+      setEmployees(
+        Array.isArray(empList)
+          ? empList.filter((e) => !['relieved', 'inactive', 'terminated'].includes(String(e.status || '').toLowerCase()))
+          : []
+      );
+      if (Array.isArray(deptList) && deptList.length > 0) {
+        const names = Array.from(new Set(deptList.map((d) => d.name).filter(Boolean)));
+        setDepartments(names);
+        if (!department && names.length > 0) setDepartment(names[0]);
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to load support requests');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAll();
+  }, []);
+
+  const addFiles = (fileList) => {
+    const incoming = Array.from(fileList || []).map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file)
+    }));
+    setFiles((prev) => [...prev, ...incoming].slice(0, 10));
+  };
+
+  const removeFile = (idx) => {
+    setFiles((prev) => {
+      const target = prev[idx];
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer?.files?.length) {
+      addFiles(e.dataTransfer.files);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!title.trim() || !description.trim() || !department) {
+      toast.error('Title, description, and department are required');
+      return;
+    }
+    if (files.length === 0) {
+      toast.error('Please attach at least one supporting document (Image, PDF, Excel, or Word)');
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const formData = new FormData();
+      formData.append('title', title);
+      formData.append('description', description);
+      formData.append('referenceData', referenceData);
+      formData.append('priority', priority);
+      formData.append('department', department);
+      files.forEach(({ file }) => formData.append('attachments', file));
+
+      await api.post('/support-requests', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      toast.success('Support request submitted');
+      files.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
+      setShowForm(false);
+      setTitle('');
+      setDescription('');
+      setReferenceData('');
+      setFiles([]);
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to submit support request');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeptHeadAction = async (req, action) => {
+    const remarks = action === 'reject' ? window.prompt('Rejection reason (optional):') || '' : '';
+    const chosenId = assignMemberMap[req._id];
+    const chosenEmp = employees.find((e) => String(e._id) === String(chosenId));
+    try {
+      await api.patch(`/support-requests/${req._id}/dept-head-action`, {
+        action,
+        remarks,
+        assignedMember: chosenEmp?._id || undefined,
+        assignedMemberName: chosenEmp?.name || undefined
+      });
+      toast.success(`Request ${action === 'approve' ? 'approved' : 'rejected'}`);
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Action failed');
+    }
+  };
+
+  const handleSupportHeadAction = async (req, action) => {
+    const remarks = action === 'reject' ? window.prompt('Rejection reason (optional):') || '' : '';
+    const chosenId = assignMemberMap[req._id];
+    const chosenEmp = employees.find((e) => String(e._id) === String(chosenId));
+    try {
+      await api.patch(`/support-requests/${req._id}/support-head-action`, {
+        action,
+        remarks,
+        assignedMember: chosenEmp?._id || undefined,
+        assignedMemberName: chosenEmp?.name || undefined
+      });
+      toast.success(`Request ${action === 'approve' ? 'approved to team' : 'rejected'}`);
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Action failed');
+    }
+  };
+
+  const handleMemberStatus = async (id, status) => {
+    try {
+      await api.patch(`/support-requests/${id}/member-status`, { status });
+      toast.success(`Marked as ${status.replace('_', ' ')}`);
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Update failed');
+    }
+  };
+
+  const handleUploadProof = async (id) => {
+    const list = proofFilesMap[id] || [];
+    if (list.length === 0) {
+      toast.error('Please attach at least one required proof document');
+      return;
+    }
+    try {
+      const fd = new FormData();
+      list.forEach((f) => fd.append('proofAttachments', f));
+      setProofUploadProgress((prev) => ({ ...prev, [id]: 1 }));
+      await api.patch(`/support-requests/${id}/upload-proof`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (evt) => {
+          if (evt.total) {
+            const pct = Math.min(99, Math.round((evt.loaded * 100) / evt.total));
+            setProofUploadProgress((prev) => ({ ...prev, [id]: pct }));
+          }
+        }
+      });
+      setProofUploadProgress((prev) => ({ ...prev, [id]: 100 }));
+      setTimeout(() => setProofUploadProgress((prev) => ({ ...prev, [id]: 0 })), 1200);
+      toast.success('Proof uploaded and sent to raised team for verification');
+      setProofFilesMap((prev) => ({ ...prev, [id]: [] }));
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to upload proof');
+    }
+  };
+
+  const handleRequesterVerify = async (id, action, remarkText = '') => {
+    try {
+      await api.patch(`/support-requests/${id}/requester-verify`, { action, remark: remarkText });
+      toast.success(
+        action === 'approve'
+          ? 'Verified! Sent to Admin for final approval'
+          : 'Remark sent back to team for re-upload'
+      );
+      setRemarkInput('');
+      setViewDocsReq(null);
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Verification failed');
+    }
+  };
+
+  const handleDeleteSupportDoc = async (reqId, idx, mode) => {
+    if (!window.confirm('Delete this document permanently?')) return;
+    try {
+      const res = await api.delete(`/support-requests/${reqId}/attachment/${idx}?type=${mode}`);
+      const updated = res.data?.data;
+      if (updated) {
+        setRequests((prev) => prev.map((r) => (r._id === reqId ? updated : r)));
+        const nextDocs = mode === 'proof' ? updated.proofAttachments : updated.attachments;
+        if (!nextDocs || nextDocs.length === 0) {
+          setViewDocsReq(null);
+        } else {
+          setSelectedDocIdx((i) => Math.min(i, nextDocs.length - 1));
+          setViewDocsReq({ req: updated, mode, docs: nextDocs });
+        }
+      }
+      toast.success('Document deleted');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to delete document');
+    }
+  };
+
+  const handleAdminApprove = async (id) => {
+    try {
+      await api.patch(`/support-requests/${id}/admin-approve`);
+      toast.success('Support request approved & resolved');
+      fetchAll();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Approval failed');
+    }
+  };
+
+  const norm = (s = '') => String(s).trim().toLowerCase();
+  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+  const selectedHead = DEPT_HEAD_MAP[norm(department)] || 'Department Head';
+  const backendOrigin = (api.defaults.baseURL || '').replace(/\/api\/?$/, '');
+
+  return (
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-sm">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <LifeBuoy className="w-6 h-6 text-red-600" />
+            Request Support
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Raise support tickets, route through Team Heads & Team Leaders, upload & verify proof documents, and complete Admin approval.
+          </p>
+        </div>
+        <button
+          onClick={() => setShowForm((s) => !s)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl transition"
+        >
+          <Plus className="w-4 h-4" />
+          {showForm ? 'Close Form' : 'New Support Request'}
+        </button>
+      </div>
+
+      {showForm && (
+        <form onSubmit={handleSubmit} className="bg-white p-6 rounded-2xl border-2 border-slate-200 shadow-sm space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Subject / Title *</label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Brief summary of the support needed"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+                required
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-semibold text-gray-600 uppercase">Target Department *</label>
+                {department && (
+                  <span className="text-[11px] font-semibold text-red-600">Head: {selectedHead}</span>
+                )}
+              </div>
+              <select
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+                required
+              >
+                {departments.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Description *</label>
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe the issue or requirement in detail..."
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Priority</label>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Reference Data / Details (Optional)</label>
+            <textarea
+              rows={2}
+              value={referenceData}
+              onChange={(e) => setReferenceData(e.target.value)}
+              placeholder="Order IDs, links, or extra reference notes..."
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase mb-2">
+              <Paperclip className="w-3.5 h-3.5 inline mr-1" />
+              Attach Supporting Documents (Image, PDF, Excel, Word) *
+            </label>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+              className={`relative border-2 border-dashed rounded-2xl p-6 text-center transition ${
+                dragActive ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-gray-50 hover:border-gray-300'
+              }`}
+            >
+              <UploadCloud className="w-8 h-8 mx-auto text-red-500 mb-2" />
+              <p className="text-sm font-semibold text-gray-700">
+                Drag & drop files here, or{' '}
+                <label className="text-red-600 hover:underline cursor-pointer">
+                  browse
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*,.pdf,.xls,.xlsx,.csv,.doc,.docx,.txt"
+                    onChange={(e) => addFiles(e.target.files)}
+                    className="hidden"
+                  />
+                </label>
+              </p>
+              <p className="text-xs text-gray-400 mt-1">
+                At least 1 document is required (Images, PDF, Excel, Word up to 20 MB each)
+              </p>
+            </div>
+
+            {files.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-3">
+                {files.map(({ file, previewUrl }, idx) => {
+                  const isImage = file.type?.startsWith('image/');
+                  const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf');
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center gap-3 p-2.5 bg-white border border-gray-200 rounded-xl shadow-sm"
+                    >
+                      {isImage ? (
+                        <img
+                          src={previewUrl}
+                          alt={file.name}
+                          className="w-12 h-12 object-cover rounded-lg border border-gray-100 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                          <FileText className="w-6 h-6" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-gray-800 truncate">{file.name}</p>
+                        <p className="text-[11px] text-gray-400">{formatBytes(file.size)}</p>
+                        {(isImage || isPdf) && (
+                          <button
+                            type="button"
+                            onClick={() => window.open(previewUrl, '_blank')}
+                            className="text-[11px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1 mt-0.5"
+                          >
+                            <Eye className="w-3 h-3" /> Preview
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFile(idx)}
+                        className="p-1 text-gray-400 hover:text-red-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm disabled:opacity-50"
+            >
+              {submitting ? 'Submitting...' : 'Submit Support Request'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="space-y-4">
+        {loading ? (
+          <div className="bg-white p-8 rounded-2xl border-2 border-slate-200 text-center text-gray-500 text-sm">Loading support requests...</div>
+        ) : requests.length === 0 ? (
+          <div className="bg-white p-10 rounded-2xl border-2 border-slate-200 text-center text-gray-500 text-sm">
+            No support requests found.
+          </div>
+        ) : (
+          requests.map((req) => {
+            const canDeptHead =
+              req.status === 'pending_dept_head' &&
+              (isAdmin || norm(user?.name) === norm(req.departmentHeadName));
+            const canSupportHead =
+              req.status === 'pending_support_head' &&
+              (isAdmin || norm(user?.name) === norm(req.supportTeamHeadName));
+            const sameHead =
+              req.departmentHeadName &&
+              req.supportTeamHeadName &&
+              norm(req.departmentHeadName) === norm(req.supportTeamHeadName);
+            const showAssignDropdown = canSupportHead || (canDeptHead && sameHead);
+            const targetDeptEmployees = employees.filter(
+              (e) => norm(e.department) === norm(req.department)
+            );
+            const assignCandidates = targetDeptEmployees.length > 0 ? targetDeptEmployees : employees;
+
+            const canTargetTeamUpload =
+              ['approved_for_member', 'in_progress'].includes(req.status) &&
+              (norm(user?.department) === norm(req.department) ||
+                norm(user?.name) === norm(req.supportTeamHeadName) ||
+                (req.assignedMemberName && norm(user?.name) === norm(req.assignedMemberName)) ||
+                (req.targetTeamLeaderName && norm(user?.name) === norm(req.targetTeamLeaderName)));
+            const canRequesterVerify =
+              req.status === 'pending_requester_verify' &&
+              (isAdmin ||
+                String(req.requestedBy) === String(user?._id) ||
+                norm(user?.name) === norm(req.departmentHeadName));
+            const canAdminApprove = req.status === 'pending_admin_approval' && isAdmin;
+            const queuedProofs = proofFilesMap[req._id] || [];
+
+            return (
+              <div key={req._id} className="bg-white p-5 rounded-2xl border-2 border-slate-200 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-gray-400">{req.requestNumber}</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_BADGES[req.status] || 'bg-gray-100 text-gray-700'}`}>
+                        {STATUS_LABELS[req.status] || req.status}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-700 font-medium">
+                        Target Dept: {req.department}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-gray-900 mt-1">{req.title}</h3>
+                    <p className="text-sm text-gray-600 mt-1">{req.description}</p>
+                    {req.referenceData && (
+                      <p className="text-xs text-gray-500 mt-1 bg-gray-50 p-2 rounded-lg">
+                        <strong>Reference:</strong> {req.referenceData}
+                      </p>
+                    )}
+                    {req.proofRemark && (
+                      <p className="text-xs font-bold text-amber-900 mt-2 bg-amber-50 border border-amber-300 px-3 py-2 rounded-xl">
+                        ⚠ Raised Team Remark: {req.proofRemark} — Please re-upload proof document.
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right text-xs text-gray-500 space-y-0.5">
+                    <div>Raised by: <strong>{req.requestedByName || '-'}</strong></div>
+                    <div>Requester Head: <strong>{req.departmentHeadName || '-'}</strong></div>
+                    <div>Target Dept Head: <strong>{req.supportTeamHeadName || '-'}</strong></div>
+                    <div>
+                      Target Team Leader / Member:{' '}
+                      <strong>{req.assignedMemberName || req.targetTeamLeaderName || 'All Team Members'}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {req.attachments?.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDocIdx(0);
+                        setViewDocsReq({ req, mode: 'reference', docs: req.attachments });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-xl text-xs font-bold"
+                    >
+                      <Paperclip className="w-3.5 h-3.5" />
+                      Reference Docs ({req.attachments.length}) — View
+                    </button>
+                  )}
+                  {req.proofAttachments?.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDocIdx(0);
+                        setRemarkInput('');
+                        setViewDocsReq({ req, mode: 'proof', docs: req.proofAttachments });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Support Proof Uploaded ({req.proofAttachments.length}) — View Docs
+                    </button>
+                  )}
+                </div>
+
+                {showAssignDropdown && (
+                  <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-blue-900">
+                      Assign Target Team Leader / Member ({req.department}):
+                    </span>
+                    <select
+                      value={assignMemberMap[req._id] || ''}
+                      onChange={(e) =>
+                        setAssignMemberMap((prev) => ({ ...prev, [req._id]: e.target.value }))
+                      }
+                      className="flex-1 min-w-[200px] px-3 py-1.5 border border-blue-200 rounded-lg text-xs bg-white"
+                    >
+                      <option value="">Default (Team Leader / All Team Members)</option>
+                      {assignCandidates.map((emp) => (
+                        <option key={emp._id} value={emp._id}>
+                          {emp.name} {emp.designation ? `(${emp.designation})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {canTargetTeamUpload && (
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-700">
+                        Upload Completion Proof Docs <span className="text-red-600">* Required</span>
+                      </span>
+                    </div>
+                    <div
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (e.dataTransfer?.files?.length) {
+                          setProofFilesMap((prev) => ({
+                            ...prev,
+                            [req._id]: [...(prev[req._id] || []), ...Array.from(e.dataTransfer.files)].slice(0, 10)
+                          }));
+                        }
+                      }}
+                      className="border-2 border-dashed border-slate-300 hover:border-red-400 rounded-xl p-4 text-center bg-white transition"
+                    >
+                      <UploadCloud className="w-6 h-6 mx-auto text-red-500 mb-1" />
+                      <p className="text-xs font-semibold text-gray-700">
+                        Upload Completion Proof Docs — Drag & drop here, or{' '}
+                        <label className="text-red-600 hover:underline cursor-pointer">
+                          browse
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/*,.pdf,.xls,.xlsx,.csv,.doc,.docx,.txt"
+                            onChange={(e) =>
+                              setProofFilesMap((prev) => ({
+                                ...prev,
+                                [req._id]: [...(prev[req._id] || []), ...Array.from(e.target.files || [])].slice(0, 10)
+                              }))
+                            }
+                            className="hidden"
+                          />
+                        </label>
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        At least 1 document is required before submitting completion proof
+                      </p>
+                    </div>
+                    {proofUploadProgress[req._id] > 0 && (
+                      <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 space-y-1">
+                        <div className="flex justify-between text-[11px] font-bold text-blue-800">
+                          <span>
+                            {proofUploadProgress[req._id] < 100 ? '⏳ Uploading proof documents...' : '✅ Upload Complete!'}
+                          </span>
+                          <span>{proofUploadProgress[req._id]}%</span>
+                        </div>
+                        <div className="w-full h-2 bg-blue-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-blue-600 transition-all duration-200"
+                            style={{ width: `${proofUploadProgress[req._id]}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-600">
+                        {queuedProofs.length > 0
+                          ? `${queuedProofs.length} file(s) ready: ${queuedProofs.map((f) => f.name).join(', ')}`
+                          : 'No proof files selected yet'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleUploadProof(req._id)}
+                        className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl"
+                      >
+                        Submit Proof to Raised Team ({queuedProofs.length})
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
+                  {canDeptHead && (
+                    <>
+                      <button
+                        onClick={() => handleDeptHeadAction(req, 'approve')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+                        {sameHead ? 'Dept Head Approve & Assign Team' : 'Requester Head Approve'}
+                      </button>
+                      <button
+                        onClick={() => handleDeptHeadAction(req, 'reject')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    </>
+                  )}
+                  {canSupportHead && (
+                    <>
+                      <button
+                        onClick={() => handleSupportHeadAction(req, 'approve')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Target Head Approve & Assign Team
+                      </button>
+                      <button
+                        onClick={() => handleSupportHeadAction(req, 'reject')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    </>
+                  )}
+                  {canTargetTeamUpload && req.status === 'approved_for_member' && (
+                    <button
+                      onClick={() => handleMemberStatus(req._id, 'in_progress')}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"
+                    >
+                      <Play className="w-3.5 h-3.5" /> Start Work
+                    </button>
+                  )}
+                  {canRequesterVerify && (
+                    <>
+                      <button
+                        onClick={() => handleRequesterVerify(req._id, 'approve')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Verify Proof & Send to Admin
+                      </button>
+                      <button
+                        onClick={() => {
+                          const r = window.prompt('Enter remark for re-upload:');
+                          if (r) handleRequesterVerify(req._id, 'remark', r);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <Clock className="w-3.5 h-3.5" /> Remark & Re-upload
+                      </button>
+                    </>
+                  )}
+                  {canAdminApprove && (
+                    <button
+                      onClick={() => handleAdminApprove(req._id)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Admin Final Approve
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {viewDocsReq && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-6xl w-full p-6 space-y-4 shadow-2xl border-2 border-slate-200 max-h-[92vh] flex flex-col">
+            <div className="flex items-center justify-between border-b pb-3 shrink-0">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {viewDocsReq.req.requestNumber} — {viewDocsReq.req.title}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {viewDocsReq.mode === 'proof' ? 'Completion Proof Documents' : 'Reference Documents'} ({viewDocsReq.docs.length})
+                </p>
+              </div>
+              <button onClick={() => setViewDocsReq(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 flex-1 min-h-0 overflow-hidden">
+              <div className="space-y-2 overflow-y-auto pr-1 max-h-[68vh]">
+                {viewDocsReq.docs.map((att, i) => {
+                  const fileUrl = att.url?.startsWith('http') ? att.url : `${backendOrigin}${att.url}`;
+                  const isImg = att.mimeType?.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/i.test(att.originalName || '');
+                  const active = i === selectedDocIdx;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setSelectedDocIdx(i)}
+                      className={`w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border transition ${
+                        active ? 'bg-red-50 border-red-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {isImg ? (
+                        <img src={fileUrl} alt={att.originalName} className="w-10 h-10 object-cover rounded-lg border shrink-0" />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-red-100 text-red-700 flex items-center justify-center shrink-0 font-bold text-[10px]">
+                          DOC
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-slate-800 truncate">{att.originalName}</p>
+                        <p className="text-[10px] text-slate-400">{formatBytes(att.size)}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="md:col-span-3 bg-slate-100 rounded-xl border border-slate-200 flex flex-col p-3 min-h-[420px] max-h-[68vh]">
+                {(() => {
+                  const att = viewDocsReq.docs[selectedDocIdx];
+                  if (!att) return <p className="text-xs text-slate-400 m-auto">Select a document to preview</p>;
+                  const fileUrl = att.url?.startsWith('http') ? att.url : `${backendOrigin}${att.url}`;
+                  const isImg = att.mimeType?.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/i.test(att.originalName || '');
+                  const isPdf = att.mimeType === 'application/pdf' || /\.pdf$/i.test(att.originalName || '');
+                  const isExcel = /\.(xlsx|xls|csv)$/i.test(att.originalName || '');
+                  return (
+                    <>
+                      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 shrink-0">
+                        <span className="text-xs font-bold text-slate-800 truncate">{att.originalName}</span>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={fileUrl}
+                            download={att.originalName}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-lg"
+                          >
+                            Download
+                          </a>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSupportDoc(viewDocsReq.req._id, selectedDocIdx, viewDocsReq.mode)}
+                              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex-1 min-h-0 flex items-center justify-center overflow-auto bg-white rounded-lg border border-slate-200 p-2">
+                        {isImg ? (
+                          <img src={fileUrl} alt={att.originalName} className="max-h-[48vh] max-w-full object-contain rounded" />
+                        ) : isPdf ? (
+                          <iframe src={`${fileUrl}#navpanes=0&view=FitH`} title={att.originalName} className="w-full h-[48vh] rounded bg-white" />
+                        ) : isExcel ? (
+                          <ExcelPreview url={fileUrl} />
+                        ) : (
+                          <div className="text-center space-y-2 p-6">
+                            <p className="text-sm font-bold text-slate-700">{att.originalName}</p>
+                            <a href={fileUrl} download={att.originalName} className="inline-block px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg">
+                              Download Document
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                      {viewDocsReq.mode === 'proof' && viewDocsReq.req.status === 'pending_requester_verify' && (
+                        <div className="pt-2.5 mt-2 border-t border-slate-200 flex items-center gap-2 shrink-0">
+                          <input
+                            type="text"
+                            placeholder="Add remark if doc needs correction..."
+                            value={remarkInput}
+                            onChange={(e) => setRemarkInput(e.target.value)}
+                            className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={!remarkInput.trim()}
+                            onClick={() => handleRequesterVerify(viewDocsReq.req._id, 'remark', remarkInput)}
+                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg disabled:opacity-50"
+                          >
+                            Remark & Re-upload
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRequesterVerify(viewDocsReq.req._id, 'approve')}
+                            className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg"
+                          >
+                            Verify & Send to Admin
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

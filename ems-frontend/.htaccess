@@ -1,0 +1,41 @@
+# Ensure correct MIME Types
+<IfModule mod_mime.c>
+  AddType application/javascript .js .mjs
+  AddType text/css .css
+  AddType image/svg+xml .svg
+  AddType application/json .json .webmanifest
+</IfModule>
+
+# Disable caching for index.html so browser always loads newest asset hashes
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html)?$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires 0
+  </FilesMatch>
+
+  # Allow iframe embedding from EMS (ems.thesmgroups.com)
+  Header always unset X-Frame-Options
+  Header always set Content-Security-Policy "frame-ancestors 'self' https://ems.thesmgroups.com https://*.thesmgroups.com http://localhost:*;"
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Proxy API and Uploads requests to PHP proxy if present
+  RewriteRule ^api/(.*)$ api/index.php [QSA,L]
+  RewriteRule ^uploads/(.*)$ api/index.php [QSA,L]
+
+  # Do NOT rewrite missing static asset files to index.html
+  RewriteCond %{REQUEST_URI} \.(js|mjs|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot)$ [NC]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ - [R=404,L]
+
+  # SPA fallback routing to index.html
+  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME} !-l
+  RewriteRule . /index.html [L]
+</IfModule>

@@ -1,0 +1,260 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html {
+    overflow-x: hidden;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-slate-100/70 text-slate-900 selection:bg-[#DC2C2B] selection:text-white;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+
+  /* Custom scrollbar for sleek SaaS feel */
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+  }
+}
+
+@layer components {
+  /* High-end SaaS Buttons with Micro-interactions */
+  .btn-primary {
+    @apply bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 hover:from-black hover:to-slate-900 text-white font-bold py-2.5 px-4 rounded-xl text-base sm:text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 active:scale-[0.98] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-slate-900/20 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2;
+  }
+  
+  .btn-secondary {
+    @apply bg-white hover:bg-slate-100 text-slate-950 hover:text-black font-extrabold py-2.5 px-4 rounded-xl border border-slate-300 hover:border-slate-400 text-base sm:text-sm shadow-sm hover:-translate-y-0.5 transition-all duration-200 active:scale-[0.98] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-slate-400/20 disabled:opacity-50 inline-flex items-center justify-center gap-2;
+  }
+
+  .btn-danger {
+    @apply bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-bold py-2.5 px-4 rounded-xl text-base sm:text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 active:scale-[0.98] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-rose-500/20 disabled:opacity-50 inline-flex items-center justify-center gap-2;
+  }
+
+  .btn-brand {
+    @apply bg-gradient-to-r from-[#DC2C2B] to-[#C52221] hover:from-[#C52221] hover:to-[#A91B1A] text-white font-bold py-2.5 px-4 rounded-xl text-base sm:text-sm shadow-sm hover:shadow-brand hover:-translate-y-0.5 transition-all duration-200 active:scale-[0.98] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-[#DC2C2B]/30 inline-flex items-center justify-center gap-2;
+  }
+
+  /* Input fields with crisp focus glow */
+  .input-field, .input-saas {
+    @apply bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-900 transition-colors duration-150 hover:border-slate-400;
+  }
+
+  /* Premium High-Contrast Cards with Smooth Micro-Elevations */
+  .card, .card-saas {
+    @apply bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-sm hover:border-slate-300 transition-colors duration-150;
+  }
+
+  .card-hover {
+    @apply hover:-translate-y-0.5 hover:border-slate-900 hover:shadow-md;
+  }
+
+  /* Modern Solid Panel */
+  .glass-panel {
+    @apply bg-white border-2 border-slate-300 shadow-md rounded-2xl;
+  }
+
+  /* Ultra-Clean Modern Enterprise Table Styling (Linear / Stripe Style) */
+  .table-saas-container {
+    @apply overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm;
+  }
+
+  .table-saas {
+    @apply w-full text-left border-collapse text-sm;
+  }
+
+  .table-saas th {
+    @apply py-3 px-4 bg-slate-50/80 border-b border-slate-200 text-[11px] font-black uppercase text-slate-700 tracking-wider whitespace-nowrap;
+  }
+
+  .table-saas td {
+    @apply py-3.5 px-4 border-b border-slate-100 text-slate-900 font-bold align-middle;
+  }
+
+  .table-saas tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .table-saas tbody tr {
+    @apply transition-colors duration-150 hover:bg-slate-50/80;
+  }
+
+  /* Crisp Modern Enterprise Status Badges (Stripe / Linear / Vercel style) */
+  .badge-success {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-800 border border-emerald-500/25 tracking-tight;
+  }
+  
+  .badge-warning {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-900 border border-amber-500/25 tracking-tight;
+  }
+  
+  .badge-danger {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-800 border border-rose-500/25 tracking-tight;
+  }
+
+  .badge-neutral {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300/80 tracking-tight;
+  }
+
+  .badge-info {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-sky-500/10 text-sky-800 border border-sky-500/25 tracking-tight;
+  }
+
+  .badge-indigo {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-indigo-500/10 text-indigo-800 border border-indigo-500/25 tracking-tight;
+  }
+
+  .badge-purple {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-purple-500/10 text-purple-800 border border-purple-500/25 tracking-tight;
+  }
+}
+
+/* Animations & Transitions - Clean & Crisp (no will-change transform blurring) */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes slideInRight {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.02); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.18s ease-out forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.15s ease-out forwards;
+}
+
+.animate-slide-right {
+  animation: slideInRight 0.18s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2s infinite ease-in-out;
+}
+
+/* Tabular nums for crisp alignment */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* High-End Architectural Big Boxes Grid Pattern (128px x 128px) */
+.bg-grid-pattern, .bg-architectural-grid, .bg-dot-pattern {
+  background-color: #FAFAFA;
+  background-image: 
+    linear-gradient(to right, rgba(203, 213, 225, 0.6) 1.25px, transparent 1.25px),
+    linear-gradient(to bottom, rgba(203, 213, 225, 0.6) 1.25px, transparent 1.25px);
+  background-size: 128px 128px;
+}
+
+/* 10 Enterprise Background Templates */
+.bg-template-1 {
+  background-color: #F8FAFC;
+  background-image: repeating-linear-gradient(45deg, rgba(203, 213, 225, 0.45) 0, rgba(203, 213, 225, 0.45) 1px, transparent 0, transparent 20px);
+}
+
+.bg-template-2 {
+  background: radial-gradient(at 0% 0%, rgba(224, 231, 255, 0.6) 0px, transparent 50%),
+              radial-gradient(at 100% 100%, rgba(241, 245, 249, 0.8) 0px, transparent 50%),
+              #F8FAFC;
+  background-image: repeating-linear-gradient(-45deg, rgba(148, 163, 184, 0.25) 0, rgba(148, 163, 184, 0.25) 1px, transparent 0, transparent 16px);
+}
+
+.bg-template-3 {
+  background-color: #F1F5F9;
+  background-image: 
+    linear-gradient(to right, rgba(148, 163, 184, 0.4) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.4) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.bg-template-4 {
+  background-color: #F8FAFC;
+  background-image: 
+    linear-gradient(135deg, rgba(203, 213, 225, 0.5) 25%, transparent 25%), 
+    linear-gradient(225deg, rgba(203, 213, 225, 0.5) 25%, transparent 25%), 
+    linear-gradient(315deg, rgba(203, 213, 225, 0.5) 25%, transparent 25%), 
+    linear-gradient(45deg, rgba(203, 213, 225, 0.5) 25%, transparent 25%);
+  background-size: 28px 28px;
+  background-position: -14px 0, -14px 0, 0 0, 0 0;
+}
+
+.bg-template-5 {
+  background-color: #F8FAFC;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.4) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+}
+
+.bg-template-6 {
+  background-color: #F1F5F9;
+  background-image: 
+    linear-gradient(135deg, rgba(203, 213, 225, 0.4) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(203, 213, 225, 0.4) 25%, transparent 25%);
+  background-size: 32px 32px;
+}
+
+.bg-template-7 {
+  background-color: #0F172A;
+  background-image: repeating-linear-gradient(45deg, rgba(51, 65, 85, 0.4) 0, rgba(51, 65, 85, 0.4) 1px, transparent 0, transparent 20px);
+}
+
+.bg-template-8 {
+  background-color: #0B101B;
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.3) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(244, 63, 94, 0.25) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, rgba(14, 165, 233, 0.2) 0px, transparent 50%);
+}
+
+.bg-template-9 {
+  background-color: #030712;
+  background-image: 
+    radial-gradient(rgba(14, 165, 233, 0.35) 1.25px, transparent 1.25px),
+    linear-gradient(to right, rgba(30, 41, 59, 0.4) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 41, 59, 0.4) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.bg-template-10 {
+  background: radial-gradient(circle at 50% 30%, #1E1B4B 0%, #0F172A 70%, #020617 100%);
+}
+
+
+
+
