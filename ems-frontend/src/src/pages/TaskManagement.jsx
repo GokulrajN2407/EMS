@@ -42,6 +42,7 @@ const TaskManagement = () => {
   const [uploadPreviews, setUploadPreviews] = useState([]); // [{ file, previewUrl }]
   const [uploadDragActive, setUploadDragActive] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState({});
+  const [confirmStatusAction, setConfirmStatusAction] = useState(null); // { task, newStatus, mode }
   const { departmentNames: dynamicDeptNames } = useDepartments();
   const departments = dynamicDeptNames.length > 0 ? dynamicDeptNames : ['COI (Center Of Information)', 'Sales And Marketing', 'Software Development'];
 
@@ -305,6 +306,11 @@ const TaskManagement = () => {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const requestStatusChange = (task, newStatus, mode = 'status') => {
+    if (!task || task.status === newStatus) return;
+    setConfirmStatusAction({ task, newStatus, mode });
   };
 
   const handleStatusChange = async (taskId, newStatus) => {
@@ -732,7 +738,7 @@ const TaskManagement = () => {
                     <td className="px-3 py-3.5 whitespace-nowrap">
                       <select
                         value={task.status}
-                        onChange={(e) => handleStatusChange(task._id, e.target.value)}
+                        onChange={(e) => requestStatusChange(task, e.target.value, 'status')}
                         className={`text-xs font-bold py-1 px-2.5 rounded-full border cursor-pointer focus:outline-none ${getStatusBadgeStyle(task.status)}`}
                       >
                         <option value="In Progress">In Progress</option>
@@ -747,7 +753,7 @@ const TaskManagement = () => {
                           <>
                             <button
                               type="button"
-                              onClick={() => handleStatusChange(task._id, 'Completed')}
+                              onClick={() => requestStatusChange(task, 'Completed', 'approve')}
                               disabled={updatingTaskId === task._id}
                               className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                             >
@@ -755,7 +761,7 @@ const TaskManagement = () => {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleStatusChange(task._id, 'In Progress')}
+                              onClick={() => requestStatusChange(task, 'In Progress', 'revise')}
                               disabled={updatingTaskId === task._id}
                               className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold"
                             >
@@ -931,7 +937,7 @@ const TaskManagement = () => {
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => handleStatusChange(task._id, 'In Progress')}
+                      onClick={() => requestStatusChange(task, 'In Progress', 'revise')}
                       disabled={updatingTaskId === task._id}
                       className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 hover:bg-amber-100 transition cursor-pointer disabled:opacity-60"
                     >
@@ -940,7 +946,7 @@ const TaskManagement = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleStatusChange(task._id, 'Completed')}
+                      onClick={() => requestStatusChange(task, 'Completed', 'approve')}
                       disabled={updatingTaskId === task._id}
                       className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition cursor-pointer disabled:opacity-60"
                     >
@@ -986,7 +992,7 @@ const TaskManagement = () => {
                                 type="button"
                                 onClick={() => {
                                   setActiveDropdownTaskId(null);
-                                  if (!isCurrent) handleStatusChange(task._id, opt.value);
+                                  if (!isCurrent) requestStatusChange(task, opt.value, 'status');
                                 }}
                                 className={`w-full text-left px-2.5 py-2 rounded-lg transition flex items-center justify-between gap-2 ${
                                   isCurrent ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-800'
@@ -1519,6 +1525,93 @@ const TaskManagement = () => {
               className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold disabled:opacity-50"
             >
               Upload Proof ({uploadPreviews.length})
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    )}
+
+    {/* Confirmation Modal for Status / Approve / Revise Actions */}
+    {confirmStatusAction && createPortal(
+      <div
+        className="fixed inset-0 z-[80] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+        onClick={() => setConfirmStatusAction(null)}
+      >
+        <div
+          className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                {confirmStatusAction.mode === 'approve'
+                  ? 'Confirm Task Approval'
+                  : confirmStatusAction.mode === 'revise'
+                  ? 'Send Task for Revision?'
+                  : 'Confirm Status Change'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                {confirmStatusAction.task.title}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmStatusAction(null)}
+              className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5">
+            <div>
+              <strong>Status Change:</strong>{' '}
+              <span className="font-semibold text-slate-900">
+                {confirmStatusAction.task.status === 'Pending Review' ? 'Needs Review' : confirmStatusAction.task.status}
+              </span>
+              {' → '}
+              <span className="font-bold text-slate-900">
+                {confirmStatusAction.newStatus === 'Pending Review' ? 'Needs Review' : confirmStatusAction.newStatus}
+              </span>
+            </div>
+            <p className="text-slate-600 leading-relaxed">
+              {confirmStatusAction.mode === 'approve'
+                ? `This marks the task Completed and awards +${confirmStatusAction.task.points || 0} performance points.`
+                : confirmStatusAction.mode === 'revise'
+                ? 'This sends the task back to In Progress so the team can make corrections and re-upload proof.'
+                : 'Are you sure you want to update this task status?'}
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setConfirmStatusAction(null)}
+              className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const { task, newStatus } = confirmStatusAction;
+                setConfirmStatusAction(null);
+                await handleStatusChange(task._id, newStatus);
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold text-white transition ${
+                confirmStatusAction.mode === 'approve'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : confirmStatusAction.mode === 'revise'
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-slate-900 hover:bg-black'
+              }`}
+            >
+              {confirmStatusAction.mode === 'approve'
+                ? 'Yes, Approve'
+                : confirmStatusAction.mode === 'revise'
+                ? 'Yes, Send for Revision'
+                : 'Yes, Update Status'}
             </button>
           </div>
         </div>
