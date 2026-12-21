@@ -201,9 +201,9 @@ const EmployeeMarketingLeads = () => {
   }, [leadScope]);
 
   // Fetch Leads List
-  const fetchLeads = useCallback(async () => {
+  const fetchLeads = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
 
       const searchDigits = search.replace(/\D/g, '');
@@ -232,7 +232,7 @@ const EmployeeMarketingLeads = () => {
       console.error('Fetch Leads Error:', err);
       setError(err.response?.data?.message || 'Failed to load marketing leads.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [page, search, leadScope, selectedStatus, selectedPurpose, followUpFilter, startDate, endDate]);
 
@@ -274,7 +274,13 @@ const EmployeeMarketingLeads = () => {
 
   const handleLeadSaved = (savedLead, action) => {
     fetchStats();
-    fetchLeads();
+    if (savedLead?._id && action !== 'create') {
+      setLeads((prev) =>
+        prev.map((l) => (l._id === savedLead._id ? { ...l, ...savedLead } : l))
+      );
+    } else {
+      fetchLeads({ silent: true });
+    }
   };
 
   return (
@@ -1226,9 +1232,15 @@ const EmployeeMarketingLeads = () => {
         isOpen={Boolean(selectedLeadIdForDetails)}
         onClose={() => setSelectedLeadIdForDetails(null)}
         leadId={selectedLeadIdForDetails}
-        onLeadUpdated={() => {
+        onLeadUpdated={(updatedLead) => {
           fetchStats();
-          fetchLeads();
+          if (updatedLead?._id) {
+            setLeads((prev) =>
+              prev.map((l) => (l._id === updatedLead._id ? { ...l, ...updatedLead } : l))
+            );
+          } else {
+            fetchLeads({ silent: true });
+          }
         }}
         onEditClick={(leadToEdit) => {
           setSelectedLeadIdForDetails(null);

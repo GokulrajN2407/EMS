@@ -342,9 +342,9 @@ const AdminMarketingLeads = () => {
   }, [selectedEmployee, startDate, endDate]);
 
   // Fetch Leads List
-  const fetchLeads = useCallback(async () => {
+  const fetchLeads = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
 
       const params = {
@@ -370,7 +370,7 @@ const AdminMarketingLeads = () => {
       console.error('Fetch Leads Error:', err);
       setError(err.response?.data?.message || 'Failed to load marketing leads.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [page, search, selectedEmployee, selectedStatus, selectedPurpose, stoveModelFilter, followUpFilter, startDate, endDate]);
 
@@ -1667,9 +1667,15 @@ const AdminMarketingLeads = () => {
           setIsAddModalOpen(false);
           setEditingLead(null);
         }}
-        onSaved={() => {
+        onSaved={(savedLead, action) => {
           fetchStats();
-          fetchLeads();
+          if (savedLead?._id && action !== 'create') {
+            setLeads((prev) =>
+              prev.map((l) => (l._id === savedLead._id ? { ...l, ...savedLead } : l))
+            );
+          } else {
+            fetchLeads({ silent: true });
+          }
         }}
         lead={editingLead}
         isAdmin={true}
@@ -1807,9 +1813,15 @@ const AdminMarketingLeads = () => {
         isOpen={Boolean(selectedLeadIdForDetails)}
         onClose={() => setSelectedLeadIdForDetails(null)}
         leadId={selectedLeadIdForDetails}
-        onLeadUpdated={() => {
+        onLeadUpdated={(updatedLead) => {
           fetchStats();
-          fetchLeads();
+          if (updatedLead?._id) {
+            setLeads((prev) =>
+              prev.map((l) => (l._id === updatedLead._id ? { ...l, ...updatedLead } : l))
+            );
+          } else {
+            fetchLeads({ silent: true });
+          }
         }}
         onEditClick={(leadToEdit) => {
           setSelectedLeadIdForDetails(null);
