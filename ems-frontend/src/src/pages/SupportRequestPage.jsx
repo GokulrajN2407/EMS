@@ -128,6 +128,8 @@ export default function SupportRequestPage() {
   const [viewDocsReq, setViewDocsReq] = useState(null);
   const [selectedDocIdx, setSelectedDocIdx] = useState(0);
   const [remarkInput, setRemarkInput] = useState('');
+  const [prePreview, setPrePreview] = useState(null);
+  const [proofDragReqId, setProofDragReqId] = useState(null);
 
   const fetchAll = async () => {
     try {
@@ -272,6 +274,31 @@ export default function SupportRequestPage() {
     }
   };
 
+  const addProofFiles = (reqId, fileList) => {
+    const incoming = Array.from(fileList || []).map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file)
+    }));
+    if (!incoming.length) return;
+    setProofFilesMap((prev) => {
+      const existing = prev[reqId] || [];
+      const merged = [...existing, ...incoming];
+      if (merged.length > 10) {
+        merged.slice(10).forEach((item) => item?.previewUrl && URL.revokeObjectURL(item.previewUrl));
+      }
+      return { ...prev, [reqId]: merged.slice(0, 10) };
+    });
+  };
+
+  const removeProofFile = (reqId, idx) => {
+    setProofFilesMap((prev) => {
+      const existing = prev[reqId] || [];
+      const target = existing[idx];
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return { ...prev, [reqId]: existing.filter((_, i) => i !== idx) };
+    });
+  };
+
   const handleUploadProof = async (id) => {
     const list = proofFilesMap[id] || [];
     if (list.length === 0) {
@@ -280,7 +307,7 @@ export default function SupportRequestPage() {
     }
     try {
       const fd = new FormData();
-      list.forEach((f) => fd.append('proofAttachments', f));
+      list.forEach((item) => fd.append('proofAttachments', item.file || item));
       setProofUploadProgress((prev) => ({ ...prev, [id]: 1 }));
       await api.patch(`/support-requests/${id}/upload-proof`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -294,6 +321,7 @@ export default function SupportRequestPage() {
       setProofUploadProgress((prev) => ({ ...prev, [id]: 100 }));
       setTimeout(() => setProofUploadProgress((prev) => ({ ...prev, [id]: 0 })), 1200);
       toast.success('Proof uploaded and sent to raised team for verification');
+      list.forEach((item) => item?.previewUrl && URL.revokeObjectURL(item.previewUrl));
       setProofFilesMap((prev) => ({ ...prev, [id]: [] }));
       fetchAll();
     } catch (err) {
@@ -677,17 +705,23 @@ export default function SupportRequestPage() {
                       </span>
                     </div>
                     <div
-                      onDragOver={(e) => e.preventDefault()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setProofDragReqId(req._id);
+                      }}
+                      onDragLeave={() => setProofDragReqId(null)}
                       onDrop={(e) => {
                         e.preventDefault();
+                        setProofDragReqId(null);
                         if (e.dataTransfer?.files?.length) {
-                          setProofFilesMap((prev) => ({
-                            ...prev,
-                            [req._id]: [...(prev[req._id] || []), ...Array.from(e.dataTransfer.files)].slice(0, 10)
-                          }));
+                          addProofFiles(req._id, e.dataTransfer.files);
                         }
                       }}
-                      className="border-2 border-dashed border-slate-300 hover:border-red-400 rounded-xl p-4 text-center bg-white transition"
+                      className={`border-2 border-dashed rounded-xl p-4 text-center transition ${
+                        proofDragReqId === req._id
+                          ? 'border-red-500 bg-red-50'
+                          : 'border-slate-300 hover:border-red-400 bg-white'
+                      }`}
                     >
                       <UploadCloud className="w-6 h-6 mx-auto text-red-500 mb-1" />
                       <p className="text-xs font-semibold text-gray-700">
@@ -698,20 +732,74 @@ export default function SupportRequestPage() {
                             type="file"
                             multiple
                             accept="image/*,.pdf,.xls,.xlsx,.csv,.doc,.docx,.txt"
-                            onChange={(e) =>
-                              setProofFilesMap((prev) => ({
-                                ...prev,
-                                [req._id]: [...(prev[req._id] || []), ...Array.from(e.target.files || [])].slice(0, 10)
-                              }))
-                            }
+                            onChange={(e) => {
+                              addProofFiles(req._id, e.target.files);
+                              e.target.value = '';
+                            }}
                             className="hidden"
                           />
                         </label>
                       </p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        At least 1 document is required before submitting completion proof
+                        At least 1 document is required before submitting completion proof (max 10 files)
                       </p>
                     </div>
+                    {queuedProofs.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                        {queuedProofs.map((entry, idx) => {
+                          const f = entry.file || entry;
+                          const previewUrl = entry.previewUrl || '';
+                          const isImage = f.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name || '');
+                          const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+                          return (
+                            <div
+                              key={`${f.name}-${idx}`}
+                              className="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-xl shadow-sm"
+                            >
+                              {isImage && previewUrl ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPrePreview({ url: previewUrl, name: f.name, isImage: true, isPdf: false })}
+                                  className="w-12 h-12 rounded-lg overflow-hidden border border-slate-200 shrink-0 hover:opacity-90"
+                                  title="Click to preview"
+                                >
+                                  <img
+                                    src={previewUrl}
+                                    alt={f.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              ) : (
+                                <div className="w-12 h-12 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                                  <FileText className="w-5 h-5" />
+                                </div>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-slate-800 truncate" title={f.name}>{f.name}</p>
+                                <p className="text-[10px] text-slate-400">{formatBytes(f.size)}</p>
+                                {(isImage || isPdf) && previewUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPrePreview({ url: previewUrl, name: f.name, isImage, isPdf })}
+                                    className="text-[11px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1 mt-0.5"
+                                  >
+                                    <Eye className="w-3 h-3" /> Preview
+                                  </button>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeProofFile(req._id, idx)}
+                                className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg shrink-0"
+                                title="Remove file"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {proofUploadProgress[req._id] > 0 && (
                       <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 space-y-1">
                         <div className="flex justify-between text-[11px] font-bold text-blue-800">
@@ -731,7 +819,7 @@ export default function SupportRequestPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-600">
                         {queuedProofs.length > 0
-                          ? `${queuedProofs.length} file(s) ready: ${queuedProofs.map((f) => f.name).join(', ')}`
+                          ? `${queuedProofs.length} file(s) ready to submit`
                           : 'No proof files selected yet'}
                       </span>
                       <button
@@ -948,6 +1036,44 @@ export default function SupportRequestPage() {
                   );
                 })()}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {prePreview && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-900/80 flex items-center justify-center p-4"
+          onClick={() => setPrePreview(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+              <span className="text-sm font-bold text-slate-900 truncate">{prePreview.name}</span>
+              <button
+                type="button"
+                onClick={() => setPrePreview(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex-1 bg-slate-900 flex items-center justify-center overflow-auto p-3">
+              {prePreview.isImage ? (
+                <img
+                  src={prePreview.url}
+                  alt={prePreview.name}
+                  className="max-h-[75vh] w-auto object-contain rounded"
+                />
+              ) : prePreview.isPdf ? (
+                <iframe
+                  src={prePreview.url}
+                  title={prePreview.name}
+                  className="w-full h-[75vh] bg-white rounded"
+                />
+              ) : null}
             </div>
           </div>
         </div>
