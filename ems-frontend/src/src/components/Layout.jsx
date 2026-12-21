@@ -759,41 +759,6 @@ const Layout = ({ children }) => {
         )}
       </div>
 
-      {/* Floating Quick-Access Link to Full-Page Shiprocket Courier Calculator */}
-      <Link
-        to={isAdmin ? '/admin/calculator' : '/employee/calculator'}
-        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-40 group flex items-center gap-2.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-white hover:bg-slate-50 text-slate-900 rounded-2xl shadow-lg hover:shadow-xl border-2 border-[#0B0A4B] transition-all duration-300 hover:scale-105 cursor-pointer"
-        title="Open Shiprocket Courier Calculator"
-      >
-        <div className="relative">
-          <div className="w-9 h-9 rounded-xl bg-[#0B0A4B] flex items-center justify-center p-1.5 shadow-sm">
-            {/* Official Shiprocket Double-Triangle + Green Play Center Logo */}
-            <svg viewBox="0 0 36 36" fill="none" className="w-full h-full">
-              <path
-                d="M7.5 11.5L24.5 21.2L7.5 30.8V11.5Z"
-                stroke="#FFFFFF"
-                strokeWidth="2.6"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M12 5.5L29 15.2L12 24.8V5.5Z"
-                stroke="#FFFFFF"
-                strokeWidth="2.6"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M15 12.8L22.8 17.3L15 21.8V12.8Z"
-                fill="#00F040"
-              />
-            </svg>
-          </div>
-        </div>
-        <div className="text-left hidden sm:block">
-          <div className="text-xs font-black tracking-tight leading-none text-slate-900">Shiprocket</div>
-          <div className="text-[10px] text-slate-600 font-semibold leading-none mt-1">Courier Calculator</div>
-        </div>
-      </Link>
-
       {/* Built-in Live EMS Chatbot Assistant (Zero External API Key) */}
       <EmsAssistantWidget />
     </div>
