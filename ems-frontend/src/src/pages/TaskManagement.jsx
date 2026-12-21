@@ -807,26 +807,32 @@ const TaskManagement = () => {
             >
               {/* Card Body */}
               <div className="p-5 flex flex-col flex-1">
-                {/* Minimal Top Meta Row */}
+                {/* Minimal Top Meta Row (No Redundant Status Text) */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs min-w-0">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${getStatusDotColor(task.status)}`} />
-                    <span className="font-semibold text-slate-700 truncate">{statusText}</span>
-                    <span className="text-slate-300">•</span>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${
+                      task.priority === 'Urgent'
+                        ? 'bg-rose-500'
+                        : task.priority === 'High'
+                        ? 'bg-amber-500'
+                        : 'bg-slate-400'
+                    }`} />
                     <span className={`font-semibold ${priorityColor}`}>{task.priority}</span>
+                    <span className="text-slate-300">·</span>
+                    <span className="font-semibold text-slate-600 tabular-nums">{task.points} pts</span>
                   </div>
 
-                  <div className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100 transition-opacity shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => openEditModal(task)}
-                      className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-md"
+                      className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-transparent hover:border-slate-200 transition"
                       title="Edit Task"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => setDeleteTaskObj(task)}
-                      className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md"
+                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-transparent hover:border-rose-200 transition"
                       title="Delete Task"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -860,12 +866,11 @@ const TaskManagement = () => {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                    <span className={`font-medium ${overdue ? 'text-rose-600' : 'text-slate-600'}`}>
-                      {overdue ? `Overdue · ${dueLabel}` : dueLabel}
+                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                    <Calendar className={`w-3.5 h-3.5 ${overdue ? 'text-rose-500' : 'text-slate-400'}`} />
+                    <span className={`font-semibold ${overdue ? 'text-rose-600' : 'text-slate-600'}`}>
+                      {overdue ? `Overdue · ${dueLabel}` : `Due ${dueLabel}`}
                     </span>
-                    <span className="text-slate-300">|</span>
-                    <span className="font-medium text-slate-600">{task.points} pts</span>
                   </div>
                 </div>
 
@@ -884,7 +889,7 @@ const TaskManagement = () => {
                         title="View reference documents"
                       >
                         <Paperclip className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Ref ({task.referenceDocs.length})</span>
+                        <span>View Ref ({task.referenceDocs.length})</span>
                       </button>
                     )}
                     {task.attachments?.length > 0 && (
@@ -899,7 +904,7 @@ const TaskManagement = () => {
                         title="View uploaded proof documents"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Proof ({task.attachments.length})</span>
+                        <span>View Proof ({task.attachments.length})</span>
                       </button>
                     )}
                     {task.status !== 'Completed' && (
@@ -920,93 +925,91 @@ const TaskManagement = () => {
                 )}
               </div>
 
-              {/* Clean Separated Action Footer */}
-              <div className="px-5 py-3 bg-slate-50/90 border-t border-slate-200 rounded-b-xl flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                  {task.status === 'Pending Review' ? 'Action' : 'Status'}
-                </span>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {task.status === 'Pending Review' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(task._id, 'In Progress')}
-                        disabled={updatingTaskId === task._id}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition cursor-pointer"
-                      >
-                        Revise
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(task._id, 'Completed')}
-                        disabled={updatingTaskId === task._id}
-                        className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-slate-900 hover:bg-black transition cursor-pointer"
-                      >
-                        Approve
-                      </button>
-                    </>
-                  ) : (
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setActiveDropdownTaskId(activeDropdownTaskId === task._id ? null : task._id)}
-                        disabled={updatingTaskId === task._id}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:border-slate-500 rounded-lg py-1.5 px-2.5 shadow-2xs transition cursor-pointer"
-                      >
+              {/* Clean Balanced Full-Width Action Footer */}
+              <div className="px-4 py-3 bg-slate-50/90 border-t border-slate-200 rounded-b-xl">
+                {task.status === 'Pending Review' ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange(task._id, 'In Progress')}
+                      disabled={updatingTaskId === task._id}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 hover:bg-amber-100 transition cursor-pointer disabled:opacity-60"
+                    >
+                      <Ban className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Revise</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange(task._id, 'Completed')}
+                      disabled={updatingTaskId === task._id}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition cursor-pointer disabled:opacity-60"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{updatingTaskId === task._id ? 'Saving...' : 'Approve'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setActiveDropdownTaskId(activeDropdownTaskId === task._id ? null : task._id)}
+                      disabled={updatingTaskId === task._id}
+                      className="w-full inline-flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:border-slate-500 rounded-lg py-2 px-3 shadow-2xs transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full ${getStatusDotColor(task.status)}`} />
                         <span>{updatingTaskId === task._id ? 'Saving...' : statusText}</span>
-                        <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-                      </button>
+                      </span>
+                      <ChevronDown className="w-4 h-4 text-slate-500" />
+                    </button>
 
-                      {activeDropdownTaskId === task._id && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-30"
-                            onClick={() => setActiveDropdownTaskId(null)}
-                          />
-                          <div className="absolute right-0 bottom-full mb-1.5 z-40 w-52 bg-white border border-slate-300 rounded-xl shadow-xl p-1.5 space-y-0.5">
-                            <div className="px-2.5 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 mb-1">
-                              Update Task Status
-                            </div>
-                            {[
-                              { value: 'In Progress', label: 'In Progress', desc: 'Team is working' },
-                              { value: 'Pending Review', label: 'Needs Review', desc: 'Ready for check' },
-                              { value: 'Completed', label: 'Completed', desc: 'Approved & points added' },
-                              { value: 'Cancelled', label: 'Cancelled', desc: 'Stopped / archived' }
-                            ].map((opt) => {
-                              const isCurrent = task.status === opt.value;
-                              return (
-                                <button
-                                  key={opt.value}
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveDropdownTaskId(null);
-                                    if (!isCurrent) handleStatusChange(task._id, opt.value);
-                                  }}
-                                  className={`w-full text-left px-2.5 py-2 rounded-lg transition flex items-center justify-between gap-2 ${
-                                    isCurrent ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-800'
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <span className={`w-2 h-2 rounded-full shrink-0 ${getStatusDotColor(opt.value)}`} />
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-semibold leading-tight">{opt.label}</div>
-                                      <div className={`text-[10px] leading-tight mt-0.5 ${isCurrent ? 'text-slate-300' : 'text-slate-500'}`}>
-                                        {opt.desc}
-                                      </div>
+                    {activeDropdownTaskId === task._id && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-30"
+                          onClick={() => setActiveDropdownTaskId(null)}
+                        />
+                        <div className="absolute left-0 right-0 bottom-full mb-1.5 z-40 bg-white border border-slate-300 rounded-xl shadow-xl p-1.5 space-y-0.5">
+                          <div className="px-2.5 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 mb-1">
+                            Update Task Status
+                          </div>
+                          {[
+                            { value: 'In Progress', label: 'In Progress', desc: 'Team is working' },
+                            { value: 'Pending Review', label: 'Needs Review', desc: 'Ready for check' },
+                            { value: 'Completed', label: 'Completed', desc: 'Approved & points added' },
+                            { value: 'Cancelled', label: 'Cancelled', desc: 'Stopped / archived' }
+                          ].map((opt) => {
+                            const isCurrent = task.status === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => {
+                                  setActiveDropdownTaskId(null);
+                                  if (!isCurrent) handleStatusChange(task._id, opt.value);
+                                }}
+                                className={`w-full text-left px-2.5 py-2 rounded-lg transition flex items-center justify-between gap-2 ${
+                                  isCurrent ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-800'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className={`w-2 h-2 rounded-full shrink-0 ${getStatusDotColor(opt.value)}`} />
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-semibold leading-tight">{opt.label}</div>
+                                    <div className={`text-[10px] leading-tight mt-0.5 ${isCurrent ? 'text-slate-300' : 'text-slate-500'}`}>
+                                      {opt.desc}
                                     </div>
                                   </div>
-                                  {isCurrent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
+                                </div>
+                                {isCurrent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -1033,7 +1036,7 @@ const TaskManagement = () => {
                     <button
                       type="button"
                       onClick={() => setCollapsedSections((prev) => ({ ...prev, [g.key]: !prev[g.key] }))}
-                      className="w-full flex items-center justify-between gap-3 px-1 pb-2 border-b border-slate-200 hover:border-slate-400 transition text-left"
+                      className="w-full flex items-center justify-between gap-3 px-4 py-2.5 bg-white border border-slate-300 hover:border-slate-500 rounded-xl shadow-2xs transition text-left cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${g.dot}`} />
