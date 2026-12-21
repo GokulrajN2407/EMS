@@ -37,7 +37,7 @@ const TaskManagement = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [deptFilter, setDeptFilter] = useState('All');
-  const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
+  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
   const [uploadModalTask, setUploadModalTask] = useState(null);
   const [uploadPreviews, setUploadPreviews] = useState([]); // [{ file, previewUrl }]
   const [uploadDragActive, setUploadDragActive] = useState(false);
@@ -567,21 +567,21 @@ const TaskManagement = () => {
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
             <button
               type="button"
-              onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" /> Table
-            </button>
-            <button
-              type="button"
               onClick={() => setViewMode('cards')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                 viewMode === 'cards' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" /> Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" /> Table
             </button>
           </div>
         </div>
