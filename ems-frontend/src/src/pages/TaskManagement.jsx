@@ -803,7 +803,7 @@ const TaskManagement = () => {
             return (
               <div
                 key={task._id}
-                className="group bg-white rounded-xl border border-slate-200 hover:border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.06)] transition-all flex flex-col h-full overflow-hidden"
+                className="group bg-white rounded-xl border border-slate-300 hover:border-slate-500 shadow-[0_1px_3px_rgba(15,23,42,0.06)] hover:shadow-[0_8px_22px_rgba(15,23,42,0.09)] transition-all flex flex-col h-full relative"
               >
                 {/* Card Body */}
                 <div className="p-5 flex flex-col flex-1">
@@ -871,7 +871,7 @@ const TaskManagement = () => {
                 </div>
 
                 {/* Calm Separated Footer: Docs on Left, Action on Right */}
-                <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-200 rounded-b-xl flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3 text-xs font-medium min-w-0">
                     {task.referenceDocs?.length > 0 && (
                       <button
@@ -940,16 +940,64 @@ const TaskManagement = () => {
                         </button>
                       </>
                     ) : (
-                      <select
-                        value={task.status}
-                        onChange={(e) => handleStatusChange(task._id, e.target.value)}
-                        className="text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:border-slate-300 rounded-lg py-1 px-2 cursor-pointer focus:outline-none"
-                      >
-                        <option value="In Progress">In Progress</option>
-                        <option value="Pending Review">Needs Review</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                      </select>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setActiveDropdownTaskId(activeDropdownTaskId === task._id ? null : task._id)}
+                          disabled={updatingTaskId === task._id}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:border-slate-500 rounded-lg py-1.5 px-2.5 shadow-2xs transition cursor-pointer"
+                        >
+                          <span className={`w-2 h-2 rounded-full ${getStatusDotColor(task.status)}`} />
+                          <span>{updatingTaskId === task._id ? 'Saving...' : statusText}</span>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                        </button>
+
+                        {activeDropdownTaskId === task._id && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-30"
+                              onClick={() => setActiveDropdownTaskId(null)}
+                            />
+                            <div className="absolute right-0 bottom-full mb-1.5 z-40 w-52 bg-white border border-slate-300 rounded-xl shadow-xl p-1.5 space-y-0.5">
+                              <div className="px-2.5 py-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-100 mb-1">
+                                Update Task Status
+                              </div>
+                              {[
+                                { value: 'In Progress', label: 'In Progress', desc: 'Team is working' },
+                                { value: 'Pending Review', label: 'Needs Review', desc: 'Ready for check' },
+                                { value: 'Completed', label: 'Completed', desc: 'Approved & points added' },
+                                { value: 'Cancelled', label: 'Cancelled', desc: 'Stopped / archived' }
+                              ].map((opt) => {
+                                const isCurrent = task.status === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveDropdownTaskId(null);
+                                      if (!isCurrent) handleStatusChange(task._id, opt.value);
+                                    }}
+                                    className={`w-full text-left px-2.5 py-2 rounded-lg transition flex items-center justify-between gap-2 ${
+                                      isCurrent ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-800'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <span className={`w-2 h-2 rounded-full shrink-0 ${getStatusDotColor(opt.value)}`} />
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-semibold leading-tight">{opt.label}</div>
+                                        <div className={`text-[10px] leading-tight mt-0.5 ${isCurrent ? 'text-slate-300' : 'text-slate-500'}`}>
+                                          {opt.desc}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    {isCurrent && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
