@@ -646,7 +646,7 @@ export default function SupportRequestPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2.5 pt-1">
                   {req.attachments?.length > 0 && (
                     <button
                       type="button"
@@ -654,10 +654,13 @@ export default function SupportRequestPage() {
                         setSelectedDocIdx(0);
                         setViewDocsReq({ req, mode: 'reference', docs: req.attachments });
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-xl text-xs font-bold"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-400 hover:border-blue-600 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
                     >
-                      <Paperclip className="w-3.5 h-3.5" />
-                      Reference Docs ({req.attachments.length}) — View
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      <span>View Reference Docs</span>
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold">
+                        {req.attachments.length}
+                      </span>
                     </button>
                   )}
                   {req.proofAttachments?.length > 0 && (
@@ -668,10 +671,13 @@ export default function SupportRequestPage() {
                         setRemarkInput('');
                         setViewDocsReq({ req, mode: 'proof', docs: req.proofAttachments });
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-500 hover:border-emerald-600 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Support Proof Uploaded ({req.proofAttachments.length}) — View Docs
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      <span>View Proof Docs</span>
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                        {req.proofAttachments.length}
+                      </span>
                     </button>
                   )}
                 </div>
