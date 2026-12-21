@@ -39,7 +39,8 @@ import {
   Tag,
   Bell,
   Calculator,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Wrench
 } from 'lucide-react';
 import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
@@ -156,6 +157,12 @@ const Layout = ({ children }) => {
     lowerName.includes('deepak') ||
     lowerName.includes('satya');
 
+  const isDeepakOrAdmin =
+    isAdmin ||
+    user?.employeeId === 'TSMG018' ||
+    user?.staffId === 'TSMG018' ||
+    lowerName.includes('deepak');
+
   const isSalesOrDhanush = 
     isAdmin || 
     user?.employeeId === 'TSMG018' ||
@@ -197,6 +204,7 @@ const Layout = ({ children }) => {
       items: [
         { name: 'Dashboard', path: '/admin', icon: LayoutDashboard },
         { name: 'Attendance', path: '/admin/attendance', icon: Calendar },
+        { name: 'Welders Attendance', path: '/admin/welders', icon: Wrench },
         { name: 'Tasks Board', path: '/admin/tasks', icon: CheckSquare },
       ]
     },
@@ -250,6 +258,7 @@ const Layout = ({ children }) => {
       items: [
         { name: 'Dashboard', path: '/employee', icon: LayoutDashboard },
         { name: 'My Attendance', path: '/employee/attendance', icon: Calendar },
+        ...(isDeepakOrAdmin ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
         { name: 'My Tasks', path: '/employee/tasks', icon: CheckSquare },
         { name: 'Delivery Calculator', path: '/employee/calculator', icon: Calculator },
       ]

@@ -205,6 +205,20 @@ export const kioskOrAdmin = async (req, res, next) => {
   }
 };
 
+export const deepakOrAdmin = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ message: 'Not authorized' });
+  }
+  const empId = (req.user.employeeId || req.user.staffId || '').toUpperCase();
+  const nameLower = (req.user.name || '').toLowerCase();
+  if (req.user.role === 'admin' || empId === 'TSMG018' || nameLower.includes('deepak')) {
+    return next();
+  }
+  return res.status(403).json({
+    message: 'Access denied. Welders Attendance is restricted to Deepak and Admin only.'
+  });
+};
+
 
 
 

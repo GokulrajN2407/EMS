@@ -1,0 +1,1196 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import API from '../services/api';
+import toast from 'react-hot-toast';
+import * as XLSX from 'xlsx';
+import {
+  Wrench,
+  Calendar,
+  Camera,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Edit2,
+  Eye,
+  IndianRupee,
+  Loader2,
+  Plus,
+  Trash2,
+  Users,
+  Wallet,
+  X
+} from 'lucide-react';
+
+const getBackendBaseUrl = () => {
+  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    return 'http://localhost:5006';
+  }
+  return import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'https://api.thesmgroups.com';
+};
+
+const getTodayStr = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const getSaturdayForDate = (dateStr) => {
+  const [y, m, d] = String(dateStr || getTodayStr()).split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const diff = (6 - dt.getDay() + 7) % 7;
+  dt.setDate(dt.getDate() + diff);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
+const shiftDateStr = (dateStr, deltaDays) => {
+  const [y, m, d] = String(dateStr || getTodayStr()).split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  dt.setDate(dt.getDate() + deltaDays);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
+const formatINR = (v) => `₹${Math.round(Number(v || 0)).toLocaleString('en-IN')}`;
+
+const formatShortDate = (dateStr) => {
+  if (!dateStr) return '';
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};
+
+const WeldersAttendancePage = () => {
+  const backendBase = getBackendBaseUrl();
+  const [activeTab, setActiveTab] = useState('daily'); // 'daily' | 'weekly' | 'advances' | 'welders'
+
+  // Week Cycle ('mon-sat' | 'sun-sat')
+  const [weekCycle, setWeekCycle] = useState('mon-sat');
+  const [selectedDate, setSelectedDate] = useState(getTodayStr());
+  const [weekEnd, setWeekEnd] = useState(getSaturdayForDate(getTodayStr()));
+
+  // Data
+  const [dailyRows, setDailyRows] = useState([]);
+  const [drafts, setDrafts] = useState({});
+  const [loadingDaily, setLoadingDaily] = useState(true);
+  const [savingId, setSavingId] = useState(null);
+
+  const [weeklyData, setWeeklyData] = useState(null);
+  const [loadingWeekly, setLoadingWeekly] = useState(false);
+
+  const [advances, setAdvances] = useState([]);
+  const [loadingAdvances, setLoadingAdvances] = useState(false);
+
+  const [weldersList, setWeldersList] = useState([]);
+  const [loadingWelders, setLoadingWelders] = useState(false);
+
+  // Modals
+  const [welderModal, setWelderModal] = useState(null); // null | { mode: 'add'|'edit', welder? }
+  const [welderForm, setWelderForm] = useState({ name: '', phone: '', defaultDailyWage: '', notes: '' });
+  const [savingWelder, setSavingWelder] = useState(false);
+
+  const [advanceModal, setAdvanceModal] = useState(false);
+  const [advanceForm, setAdvanceForm] = useState({
+    welderId: '',
+    date: getTodayStr(),
+    amount: '',
+    paymentMode: 'Cash',
+    notes: ''
+  });
+  const [savingAdvance, setSavingAdvance] = useState(false);
+
+  const [payModal, setPayModal] = useState(null); // null | { welderId?, label, amount }
+  const [payMode, setPayMode] = useState('Cash');
+  const [markingPaid, setMarkingPaid] = useState(false);
+
+  const [previewPhoto, setPreviewPhoto] = useState(null); // { url, title }
+
+  const resolvePhotoUrl = (url) => {
+    if (!url) return '';
+    if (url.startsWith('http') || url.startsWith('blob:')) return url;
+    return `${backendBase}${url.startsWith('/') ? url : `/${url}`}`;
+  };
+
+  // Fetch Week Settings
+  useEffect(() => {
+    API.get('/welders/settings')
+      .then((res) => {
+        if (res.data?.cycle === 'sun-sat' || res.data?.cycle === 'mon-sat') {
+          setWeekCycle(res.data.cycle);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchDaily = useCallback(async (dateToLoad = selectedDate) => {
+    try {
+      setLoadingDaily(true);
+      const res = await API.get('/welders/attendance', { params: { date: dateToLoad } });
+      const rows = res.data?.rows || [];
+      setDailyRows(rows);
+      const nextDrafts = {};
+      rows.forEach(({ welder, attendance }) => {
+        nextDrafts[welder._id] = {
+          status: attendance?.status || 'Present',
+          dailyAmount:
+            attendance?.dailyAmount !== undefined
+              ? String(attendance.dailyAmount)
+              : String(welder.defaultDailyWage || 0),
+          notes: attendance?.notes || '',
+          photoUrl: attendance?.photoUrl || '',
+          photoFile: null,
+          photoPreview: '',
+          isSaved: Boolean(attendance)
+        };
+      });
+      setDrafts(nextDrafts);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load daily attendance');
+    } finally {
+      setLoadingDaily(false);
+    }
+  }, [selectedDate]);
+
+  const fetchWeekly = useCallback(async (targetWeekEnd = weekEnd, targetCycle = weekCycle) => {
+    try {
+      setLoadingWeekly(true);
+      const res = await API.get('/welders/weekly-summary', {
+        params: { weekEnd: targetWeekEnd, cycle: targetCycle }
+      });
+      setWeeklyData(res.data || null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load weekly payout');
+    } finally {
+      setLoadingWeekly(false);
+    }
+  }, [weekEnd, weekCycle]);
+
+  const fetchAdvances = useCallback(async (targetWeekEnd = weekEnd, targetCycle = weekCycle) => {
+    try {
+      setLoadingAdvances(true);
+      const res = await API.get('/welders/advances', {
+        params: { weekEnd: targetWeekEnd, cycle: targetCycle }
+      });
+      setAdvances(res.data?.advances || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load advances');
+    } finally {
+      setLoadingAdvances(false);
+    }
+  }, [weekEnd, weekCycle]);
+
+  const fetchWelders = useCallback(async () => {
+    try {
+      setLoadingWelders(true);
+      const res = await API.get('/welders', { params: { includeInactive: 'true' } });
+      setWeldersList(res.data?.welders || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load welders list');
+    } finally {
+      setLoadingWelders(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'daily') fetchDaily(selectedDate);
+    if (activeTab === 'weekly') fetchWeekly(weekEnd, weekCycle);
+    if (activeTab === 'advances') {
+      fetchAdvances(weekEnd, weekCycle);
+      fetchWelders();
+    }
+    if (activeTab === 'welders') fetchWelders();
+  }, [activeTab, selectedDate, weekEnd, weekCycle, fetchDaily, fetchWeekly, fetchAdvances, fetchWelders]);
+
+  const handleCycleChange = async (nextCycle) => {
+    try {
+      await API.put('/welders/settings', { cycle: nextCycle });
+      setWeekCycle(nextCycle);
+      toast.success(`Week cycle set to ${nextCycle === 'sun-sat' ? 'Sun – Sat' : 'Mon – Sat'}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save week cycle');
+    }
+  };
+
+  const updateDraft = (welderId, patch) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [welderId]: { ...(prev[welderId] || {}), ...patch }
+    }));
+  };
+
+  const handleStatusSelect = (welder, newStatus) => {
+    const baseWage = Number(welder.defaultDailyWage || 0);
+    let nextAmt = drafts[welder._id]?.dailyAmount ?? String(baseWage);
+    if (newStatus === 'Present') nextAmt = String(baseWage);
+    else if (newStatus === 'Half Day') nextAmt = String(Math.round(baseWage / 2));
+    else if (newStatus === 'Absent') nextAmt = '0';
+    updateDraft(welder._id, { status: newStatus, dailyAmount: nextAmt });
+  };
+
+  const handlePhotoPick = (welderId, file) => {
+    if (!file) return;
+    const prev = drafts[welderId]?.photoPreview;
+    if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+    updateDraft(welderId, {
+      photoFile: file,
+      photoPreview: URL.createObjectURL(file)
+    });
+  };
+
+  const handleSaveAttendance = async (welder) => {
+    const d = drafts[welder._id];
+    if (!d) return;
+
+    const needsPhoto = d.status === 'Present' || d.status === 'Half Day';
+    if (needsPhoto && !d.photoFile && !d.photoUrl) {
+      toast.error(`Photo is mandatory to mark ${welder.name} as ${d.status}!`);
+      return;
+    }
+
+    try {
+      setSavingId(welder._id);
+      const fd = new FormData();
+      fd.append('welderId', welder._id);
+      fd.append('date', selectedDate);
+      fd.append('status', d.status);
+      fd.append('dailyAmount', d.status === 'Absent' ? '0' : String(Number(d.dailyAmount) || 0));
+      fd.append('notes', d.notes || '');
+      if (d.photoFile) fd.append('photo', d.photoFile);
+
+      const res = await API.post('/welders/attendance', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
+      const saved = res.data?.attendance;
+      updateDraft(welder._id, {
+        photoUrl: saved?.photoUrl || d.photoUrl,
+        photoFile: null,
+        photoPreview: '',
+        isSaved: true
+      });
+      toast.success(`${welder.name} attendance saved!`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save attendance');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  // Add / Edit Welder
+  const openAddWelder = () => {
+    setWelderForm({ name: '', phone: '', defaultDailyWage: '', notes: '' });
+    setWelderModal({ mode: 'add' });
+  };
+
+  const openEditWelder = (w) => {
+    setWelderForm({
+      name: w.name || '',
+      phone: w.phone || '',
+      defaultDailyWage: String(w.defaultDailyWage ?? ''),
+      notes: w.notes || ''
+    });
+    setWelderModal({ mode: 'edit', welder: w });
+  };
+
+  const handleSaveWelder = async (e) => {
+    e.preventDefault();
+    if (!welderForm.name.trim()) {
+      toast.error('Please enter welder name');
+      return;
+    }
+    try {
+      setSavingWelder(true);
+      if (welderModal?.mode === 'edit' && welderModal.welder?._id) {
+        await API.put(`/welders/${welderModal.welder._id}`, {
+          ...welderForm,
+          defaultDailyWage: Number(welderForm.defaultDailyWage) || 0
+        });
+        toast.success('Welder updated!');
+      } else {
+        await API.post('/welders', {
+          ...welderForm,
+          defaultDailyWage: Number(welderForm.defaultDailyWage) || 0
+        });
+        toast.success('Welder added!');
+      }
+      setWelderModal(null);
+      fetchWelders();
+      fetchDaily(selectedDate);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save welder');
+    } finally {
+      setSavingWelder(false);
+    }
+  };
+
+  const handleToggleWelderActive = async (w) => {
+    try {
+      await API.put(`/welders/${w._id}`, { isActive: !w.isActive });
+      toast.success(w.isActive ? `${w.name} deactivated` : `${w.name} activated`);
+      fetchWelders();
+      fetchDaily(selectedDate);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update status');
+    }
+  };
+
+  // Advance actions
+  const openAdvanceModal = (welderId = '') => {
+    setAdvanceForm({
+      welderId: welderId || dailyRows[0]?.welder?._id || weldersList[0]?._id || '',
+      date: selectedDate || getTodayStr(),
+      amount: '',
+      paymentMode: 'Cash',
+      notes: ''
+    });
+    setAdvanceModal(true);
+  };
+
+  const handleSaveAdvance = async (e) => {
+    e.preventDefault();
+    if (!advanceForm.welderId || !Number(advanceForm.amount) || Number(advanceForm.amount) <= 0) {
+      toast.error('Select welder and enter valid advance amount');
+      return;
+    }
+    try {
+      setSavingAdvance(true);
+      await API.post('/welders/advances', {
+        ...advanceForm,
+        amount: Number(advanceForm.amount)
+      });
+      toast.success('Advance recorded!');
+      setAdvanceModal(false);
+      if (activeTab === 'daily') fetchDaily(selectedDate);
+      if (activeTab === 'weekly') fetchWeekly(weekEnd, weekCycle);
+      if (activeTab === 'advances') fetchAdvances(weekEnd, weekCycle);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save advance');
+    } finally {
+      setSavingAdvance(false);
+    }
+  };
+
+  const handleDeleteAdvance = async (id) => {
+    if (!window.confirm('Delete this advance entry?')) return;
+    try {
+      await API.delete(`/welders/advances/${id}`);
+      toast.success('Advance deleted');
+      fetchAdvances(weekEnd, weekCycle);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete advance');
+    }
+  };
+
+  // Weekly Paid
+  const handleConfirmPaid = async () => {
+    if (!payModal) return;
+    try {
+      setMarkingPaid(true);
+      await API.post('/welders/weekly-summary/mark-paid', {
+        weekEnd,
+        cycle: weekCycle,
+        welderId: payModal.welderId || undefined,
+        paymentMode: payMode
+      });
+      toast.success('Weekly payout marked as Paid!');
+      setPayModal(null);
+      fetchWeekly(weekEnd, weekCycle);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to mark paid');
+    } finally {
+      setMarkingPaid(false);
+    }
+  };
+
+  const handleExportExcel = () => {
+    if (!weeklyData?.summary?.length) {
+      toast.error('No data to export');
+      return;
+    }
+    const rows = weeklyData.summary.map((item) => {
+      const obj = {
+        'Welder Name': item.welder.name,
+        Phone: item.welder.phone || '',
+        Present: item.presentCount,
+        'Half Day': item.halfDayCount,
+        Absent: item.absentCount
+      };
+      item.days.forEach((d) => {
+        obj[`${d.label} (${formatShortDate(d.date)})`] = d.status ? `${d.status} (₹${d.amount})` : '-';
+      });
+      obj['Gross Earned (₹)'] = item.grossEarned;
+      obj['Total Advances (₹)'] = item.totalAdvances;
+      obj['Net Payable Saturday (₹)'] = item.netPayable;
+      obj['Carry Forward (₹)'] = item.carryForward;
+      obj['Status'] = item.isPaid ? 'Paid' : 'Pending';
+      return obj;
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Weekly Payout');
+    XLSX.writeFile(wb, `Welders_Payout_${weeklyData.weekStart}_to_${weeklyData.weekEnd}.xlsx`);
+  };
+
+  const allWeldersForDropdown = dailyRows.length > 0
+    ? dailyRows.map((r) => r.welder)
+    : weldersList.filter((w) => w.isActive);
+
+  return (
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-red-50 text-[#DC2C2B] flex items-center justify-center shrink-0">
+            <Wrench className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900">Welders Attendance &amp; Weekly Payout</h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Daily photo attendance, advance entries, and Saturday settlement summary.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => openAdvanceModal('')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition"
+          >
+            <Wallet className="w-4 h-4" /> + Add Advance
+          </button>
+          <button
+            onClick={openAddWelder}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-semibold transition"
+          >
+            <Plus className="w-4 h-4" /> Add Welder
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 bg-white border border-slate-200 p-1.5 rounded-2xl shadow-sm">
+        {[
+          { id: 'daily', label: 'Daily Attendance', icon: Camera },
+          { id: 'weekly', label: 'Saturday Weekly Payout', icon: IndianRupee },
+          { id: 'advances', label: 'Advances Log', icon: Wallet },
+          { id: 'welders', label: 'Welders List', icon: Users }
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: DAILY ATTENDANCE */}
+      {activeTab === 'daily' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-slate-500" />
+              <span className="text-sm font-semibold text-slate-700">Attendance Date:</span>
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#DC2C2B]/20"
+              />
+            </div>
+            <span className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+              Photo is mandatory for Present / Half Day
+            </span>
+          </div>
+
+          {loadingDaily ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 flex items-center justify-center gap-2 text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
+            </div>
+          ) : dailyRows.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+              <p className="text-slate-600 font-medium">No welders added yet.</p>
+              <button
+                onClick={openAddWelder}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2C2B] text-white text-sm font-semibold"
+              >
+                <Plus className="w-4 h-4" /> Add First Welder
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {dailyRows.map(({ welder, dayAdvance }) => {
+                const d = drafts[welder._id] || { status: 'Present', dailyAmount: String(welder.defaultDailyWage || 0), notes: '', photoUrl: '' };
+                const previewSrc = d.photoPreview || resolvePhotoUrl(d.photoUrl);
+                const missingPhoto = (d.status === 'Present' || d.status === 'Half Day') && !previewSrc;
+
+                return (
+                  <div key={welder._id} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-base font-bold text-slate-900">{welder.name}</h3>
+                          {d.isSaved && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                              <CheckCircle2 className="w-3 h-3" /> Saved
+                            </span>
+                          )}
+                          {dayAdvance > 0 && (
+                            <span className="text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+                              Advance Today: {formatINR(dayAdvance)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Default Wage: {formatINR(welder.defaultDailyWage)} {welder.phone ? `• ${welder.phone}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => openAdvanceModal(welder._id)}
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 shrink-0"
+                      >
+                        + Advance
+                      </button>
+                    </div>
+
+                    {/* Status Buttons */}
+                    <div className="grid grid-cols-3 gap-2">
+                      {['Present', 'Half Day', 'Absent'].map((st) => {
+                        const active = d.status === st;
+                        const activeCls =
+                          st === 'Present'
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : st === 'Half Day'
+                            ? 'bg-amber-500 text-white border-amber-500'
+                            : 'bg-rose-600 text-white border-rose-600';
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => handleStatusSelect(welder, st)}
+                            className={`py-2 rounded-xl text-xs font-bold border transition ${
+                              active ? activeCls : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Wage + Notes */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Daily Amount (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          disabled={d.status === 'Absent'}
+                          value={d.status === 'Absent' ? '0' : d.dailyAmount}
+                          onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold disabled:bg-slate-100 disabled:text-slate-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Note (OT / Remark)</label>
+                        <input
+                          type="text"
+                          value={d.notes}
+                          placeholder="Optional note..."
+                          onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Photo Proof (Mandatory for Present / Half Day) */}
+                    <div className={`flex items-center justify-between gap-3 p-3 rounded-xl border ${
+                      missingPhoto ? 'border-red-300 bg-red-50/60' : 'border-slate-200 bg-slate-50'
+                    }`}>
+                      <div className="flex items-center gap-3 min-w-0">
+                        {previewSrc ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — ${selectedDate}` })}
+                            className="w-12 h-12 rounded-lg overflow-hidden border border-slate-300 shrink-0"
+                          >
+                            <img src={previewSrc} alt={welder.name} className="w-full h-full object-cover" />
+                          </button>
+                        ) : (
+                          <div className="w-12 h-12 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
+                            <Camera className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className={`text-xs font-bold ${missingPhoto ? 'text-red-700' : 'text-slate-700'}`}>
+                            {previewSrc ? 'Photo Attached' : (d.status === 'Absent' ? 'Photo Optional' : 'Photo Required *')}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {previewSrc ? 'Click thumbnail to preview' : 'Take live photo or upload'}
+                          </p>
+                        </div>
+                      </div>
+                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800 shrink-0 inline-flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5" />
+                        {previewSrc ? 'Retake' : 'Take Photo'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      onClick={() => handleSaveAttendance(welder)}
+                      disabled={savingId === welder._id}
+                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      {savingId === welder._id && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Save {welder.name} ({selectedDate})
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: SATURDAY WEEKLY PAYOUT */}
+      {activeTab === 'weekly' && (
+        <div className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
+                className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100"
+                title="Previous Week"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div className="text-sm font-bold text-slate-900 px-2">
+                {weeklyData ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)} (Saturday)` : `Ending ${weekEnd}`}
+              </div>
+              <button
+                onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))}
+                className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100"
+                title="Next Week"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Configurable Mon-Sat / Sun-Sat Cycle */}
+              <div className="inline-flex rounded-xl border border-slate-300 overflow-hidden text-xs font-semibold">
+                <button
+                  onClick={() => handleCycleChange('mon-sat')}
+                  className={`px-3 py-1.5 ${weekCycle === 'mon-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+                >
+                  Mon – Sat
+                </button>
+                <button
+                  onClick={() => handleCycleChange('sun-sat')}
+                  className={`px-3 py-1.5 ${weekCycle === 'sun-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+                >
+                  Sun – Sat
+                </button>
+              </div>
+              <button
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800"
+              >
+                <Download className="w-3.5 h-3.5" /> Excel
+              </button>
+              {weeklyData?.totals?.netPayable > 0 && (
+                <button
+                  onClick={() => setPayModal({ label: 'All Welders', amount: weeklyData.totals.netPayable })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Mark All Paid
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Summary KPI Cards */}
+          {weeklyData?.totals && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                <p className="text-xs font-semibold text-slate-500">Welders</p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{weeklyData.totals.activeWelders}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                <p className="text-xs font-semibold text-slate-500">Days Worked</p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{weeklyData.totals.totalDaysWorked}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                <p className="text-xs font-semibold text-slate-500">Gross Earned</p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{formatINR(weeklyData.totals.grossEarned)}</p>
+              </div>
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                <p className="text-xs font-semibold text-amber-800">Total Advances</p>
+                <p className="text-2xl font-bold text-amber-900 mt-1">{formatINR(weeklyData.totals.totalAdvances)}</p>
+              </div>
+              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 col-span-2 lg:col-span-1">
+                <p className="text-xs font-semibold text-emerald-800">Net Payable (Sat)</p>
+                <p className="text-2xl font-bold text-emerald-900 mt-1">{formatINR(weeklyData.totals.netPayable)}</p>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
+            {loadingWeekly ? (
+              <div className="p-10 flex items-center justify-center gap-2 text-slate-500">
+                <Loader2 className="w-5 h-5 animate-spin" /> Calculating weekly payout...
+              </div>
+            ) : !weeklyData?.summary?.length ? (
+              <div className="p-10 text-center text-slate-500">No welder activity found for this week.</div>
+            ) : (
+              <table className="w-full text-sm text-left min-w-[820px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">Welder</th>
+                    {weeklyData.days.map((d) => (
+                      <th key={d.date} className="px-2 py-3 text-center font-bold">
+                        <div>{d.label}</div>
+                        <div className="text-[10px] font-medium text-slate-400">{formatShortDate(d.date)}</div>
+                      </th>
+                    ))}
+                    <th className="px-3 py-3 text-right font-bold">Earned</th>
+                    <th className="px-3 py-3 text-right font-bold">Advance</th>
+                    <th className="px-3 py-3 text-right font-bold">Net Payable</th>
+                    <th className="px-4 py-3 text-right font-bold">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {weeklyData.summary.map((item) => (
+                    <tr key={item.welder._id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-slate-900">{item.welder.name}</div>
+                        <div className="text-[11px] text-slate-500">
+                          P:{item.presentCount} • H:{item.halfDayCount} • A:{item.absentCount}
+                        </div>
+                      </td>
+                      {item.days.map((d) => (
+                        <td key={d.date} className="px-2 py-3 text-center">
+                          {d.status ? (
+                            <div className="inline-flex flex-col items-center gap-0.5">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                  d.status === 'Present'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : d.status === 'Half Day'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-rose-100 text-rose-800'
+                                }`}
+                              >
+                                {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : 'A'}
+                              </span>
+                              <span className="text-[10px] text-slate-600 font-medium">₹{d.amount}</span>
+                              {d.photoUrl && (
+                                <button
+                                  onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date}` })}
+                                  className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                >
+                                  <Eye className="w-2.5 h-2.5" /> Photo
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-300">-</span>
+                          )}
+                        </td>
+                      ))}
+                      <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatINR(item.grossEarned)}</td>
+                      <td className="px-3 py-3 text-right font-semibold text-amber-700">{formatINR(item.totalAdvances)}</td>
+                      <td className="px-3 py-3 text-right">
+                        <div className="font-bold text-emerald-700">{formatINR(item.netPayable)}</div>
+                        {item.carryForward > 0 && (
+                          <div className="text-[10px] font-bold text-rose-600">
+                            Extra Adv: {formatINR(item.carryForward)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {!item.hasActivity ? (
+                          <span className="text-xs text-slate-400">No entries</span>
+                        ) : item.isPaid ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                            <CheckCircle2 className="w-3 h-3" /> Paid
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() =>
+                              setPayModal({
+                                welderId: item.welder._id,
+                                label: item.welder.name,
+                                amount: item.netPayable
+                              })
+                            }
+                            className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                          >
+                            Mark Paid
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: ADVANCES LOG */}
+      {activeTab === 'advances' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+            <div className="flex items-center gap-2">
+              <button onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))} className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100">
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-sm font-bold text-slate-900">Advances for Week Ending {weekEnd}</span>
+              <button onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))} className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100">
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <button
+              onClick={() => openAdvanceModal('')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+            >
+              <Plus className="w-4 h-4" /> Record Advance
+            </button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
+            {loadingAdvances ? (
+              <div className="p-10 flex items-center justify-center gap-2 text-slate-500">
+                <Loader2 className="w-5 h-5 animate-spin" /> Loading advances...
+              </div>
+            ) : advances.length === 0 ? (
+              <div className="p-10 text-center text-slate-500">No advance entries for this week.</div>
+            ) : (
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">Date</th>
+                    <th className="px-4 py-3 font-bold">Welder</th>
+                    <th className="px-4 py-3 font-bold">Amount</th>
+                    <th className="px-4 py-3 font-bold">Mode</th>
+                    <th className="px-4 py-3 font-bold">Notes</th>
+                    <th className="px-4 py-3 font-bold">Status</th>
+                    <th className="px-4 py-3 text-right font-bold">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {advances.map((a) => (
+                    <tr key={a._id} className="hover:bg-slate-50">
+                      <td className="px-4 py-3 font-medium text-slate-700">{a.date}</td>
+                      <td className="px-4 py-3 font-bold text-slate-900">{a.welderId?.name || 'Welder'}</td>
+                      <td className="px-4 py-3 font-bold text-amber-700">{formatINR(a.amount)}</td>
+                      <td className="px-4 py-3 text-slate-700">{a.paymentMode}</td>
+                      <td className="px-4 py-3 text-slate-600">{a.notes || '-'}</td>
+                      <td className="px-4 py-3">
+                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                          a.isDeducted ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        }`}>
+                          {a.isDeducted ? 'Deducted' : 'Pending Sat'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => handleDeleteAdvance(a._id)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                          title="Delete advance"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: WELDERS LIST */}
+      {activeTab === 'welders' && (
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
+          {loadingWelders ? (
+            <div className="p-10 flex items-center justify-center gap-2 text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
+            </div>
+          ) : weldersList.length === 0 ? (
+            <div className="p-10 text-center text-slate-500">No welders added yet.</div>
+          ) : (
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                <tr>
+                  <th className="px-4 py-3 font-bold">Welder Name</th>
+                  <th className="px-4 py-3 font-bold">Phone</th>
+                  <th className="px-4 py-3 font-bold">Default Daily Wage</th>
+                  <th className="px-4 py-3 font-bold">Notes</th>
+                  <th className="px-4 py-3 font-bold">Status</th>
+                  <th className="px-4 py-3 text-right font-bold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {weldersList.map((w) => (
+                  <tr key={w._id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-bold text-slate-900">{w.name}</td>
+                    <td className="px-4 py-3 text-slate-600">{w.phone || '-'}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(w.defaultDailyWage)}</td>
+                    <td className="px-4 py-3 text-slate-600">{w.notes || '-'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                        w.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
+                      }`}>
+                        {w.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        onClick={() => openEditWelder(w)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-semibold"
+                      >
+                        <Edit2 className="w-3 h-3" /> Edit
+                      </button>
+                      <button
+                        onClick={() => handleToggleWelderActive(w)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                          w.isActive ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                        }`}
+                      >
+                        {w.isActive ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* MODAL: Add / Edit Welder */}
+      {welderModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveWelder} className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">
+                {welderModal.mode === 'edit' ? 'Edit Welder' : 'Add New Welder'}
+              </h3>
+              <button type="button" onClick={() => setWelderModal(null)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Welder Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={welderForm.name}
+                  onChange={(e) => setWelderForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g. Murugan"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
+                <input
+                  type="text"
+                  value={welderForm.phone}
+                  onChange={(e) => setWelderForm((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="Optional"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Default Daily Wage (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={welderForm.defaultDailyWage}
+                  onChange={(e) => setWelderForm((p) => ({ ...p, defaultDailyWage: e.target.value }))}
+                  placeholder="e.g. 700"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={welderForm.notes}
+                  onChange={(e) => setWelderForm((p) => ({ ...p, notes: e.target.value }))}
+                  placeholder="e.g. Arc / TIG welder"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setWelderModal(null)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingWelder} className="px-4 py-2 rounded-xl bg-[#DC2C2B] text-white text-sm font-semibold inline-flex items-center gap-1.5">
+                {savingWelder && <Loader2 className="w-4 h-4 animate-spin" />}
+                Save Welder
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: Record Advance */}
+      {advanceModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveAdvance} className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900">Record Welder Advance</h3>
+              <button type="button" onClick={() => setAdvanceModal(false)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Welder *</label>
+                <select
+                  required
+                  value={advanceForm.welderId}
+                  onChange={(e) => setAdvanceForm((p) => ({ ...p, welderId: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="">-- Select Welder --</option>
+                  {allWeldersForDropdown.map((w) => (
+                    <option key={w._id} value={w._id}>{w.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={advanceForm.date}
+                    onChange={(e) => setAdvanceForm((p) => ({ ...p, date: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Amount (₹) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={advanceForm.amount}
+                    onChange={(e) => setAdvanceForm((p) => ({ ...p, amount: e.target.value }))}
+                    placeholder="e.g. 500"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+                <select
+                  value={advanceForm.paymentMode}
+                  onChange={(e) => setAdvanceForm((p) => ({ ...p, paymentMode: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank">Bank</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Notes / Reason</label>
+                <input
+                  type="text"
+                  value={advanceForm.notes}
+                  onChange={(e) => setAdvanceForm((p) => ({ ...p, notes: e.target.value }))}
+                  placeholder="Optional reason..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAdvanceModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingAdvance} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold inline-flex items-center gap-1.5">
+                {savingAdvance && <Loader2 className="w-4 h-4 animate-spin" />}
+                Save Advance
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: Mark Weekly Paid */}
+      {payModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900">Confirm Saturday Payout</h3>
+            <p className="text-sm text-slate-600">
+              Mark <strong>{payModal.label}</strong> as Paid for week ending <strong>{weekEnd}</strong>?<br />
+              Net Payable: <strong className="text-emerald-700">{formatINR(payModal.amount)}</strong>
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
+              <select
+                value={payMode}
+                onChange={(e) => setPayMode(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+              >
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="Bank">Bank</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setPayModal(null)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                Cancel
+              </button>
+              <button onClick={handleConfirmPaid} disabled={markingPaid} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center gap-1.5">
+                {markingPaid && <Loader2 className="w-4 h-4 animate-spin" />}
+                Confirm Paid
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Photo Preview */}
+      {previewPhoto && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4" onClick={() => setPreviewPhoto(null)}>
+          <div className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+              <h4 className="font-bold text-slate-900 text-sm">{previewPhoto.title}</h4>
+              <button onClick={() => setPreviewPhoto(null)} className="p-1 rounded-lg hover:bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-slate-900 flex items-center justify-center max-h-[75vh] overflow-auto">
+              <img src={previewPhoto.url} alt={previewPhoto.title} className="max-h-[75vh] w-auto object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default WeldersAttendancePage;

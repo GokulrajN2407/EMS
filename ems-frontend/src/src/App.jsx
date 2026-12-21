@@ -87,6 +87,7 @@ const MemoryGalleryPage = lazy(() => import('./pages/MemoryGalleryPage'));
 const StoveMediaCataloguePage = lazy(() => import('./pages/StoveMediaCataloguePage'));
 const CoiTrainerLeadsPage = lazy(() => import('./pages/CoiTrainerLeadsPage'));
 const ShippingCalculatorPage = lazy(() => import('./pages/ShippingCalculatorPage'));
+const WeldersAttendancePage = lazy(() => import('./pages/WeldersAttendancePage'));
 
 import LogoSpinner from './components/LogoSpinner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -149,6 +150,7 @@ function App() {
                 <Route path="/admin/memories" element={<Layout><MemoryGalleryPage /></Layout>} />
                 <Route path="/admin/stoves" element={<Layout><StoveMediaCataloguePage isAdmin={true} /></Layout>} />
                 <Route path="/admin/calculator" element={<Layout><ShippingCalculatorPage /></Layout>} />
+                <Route path="/admin/welders" element={<Layout><WeldersAttendancePage /></Layout>} />
               </Route>
 
               {/* Protected Employee Routes */}
@@ -185,6 +187,7 @@ function App() {
                 <Route path="/employee/profile" element={<Layout><EmployeeProfilePage /></Layout>} />
                 <Route path="/employee/npc-document" element={<Layout><EmployeeNpcDocumentPage /></Layout>} />
                 <Route path="/employee/memories" element={<Layout><MemoryGalleryPage /></Layout>} />
+                <Route path="/employee/welders" element={<Layout><WeldersAttendancePage /></Layout>} />
               </Route>
 
               {/* Default Fallback */}
