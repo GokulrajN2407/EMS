@@ -68,11 +68,16 @@ const EmployeeBillingContainer = ({ type = 'invoices' }) => {
     (user?.department || '').toLowerCase().includes('sales') || 
     (user?.department || '').toLowerCase().includes('marketing') || 
     (user?.department || '').toLowerCase().includes('mechanical') || 
+    (user?.department || '').toLowerCase().includes('account') || 
     (user?.designation || '').toLowerCase().includes('mechanical') || 
+    (user?.designation || '').toLowerCase().includes('account') || 
+    (user?.name || '').toLowerCase().includes('samaraj') || 
     user?.employeeId === 'TSMG006' || 
     user?.staffId === 'TSMG006' ||
     user?.employeeId === 'TSMG018' ||
-    user?.staffId === 'TSMG018';
+    user?.staffId === 'TSMG018' ||
+    user?.employeeId === 'TSMG025' ||
+    user?.staffId === 'TSMG025';
 
   const isQuotations = type === 'quotations';
   const isPayslips = type === 'payslips';

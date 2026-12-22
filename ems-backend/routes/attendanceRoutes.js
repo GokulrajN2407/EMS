@@ -1,7 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
-import { protect, adminOnly, kioskOrAdmin } from '../middleware/auth.js';
+import { protect, adminOnly, kioskOrAdmin, accountantOrAdmin } from '../middleware/auth.js';
 import {
   checkIn,
   checkOut,
@@ -52,10 +52,10 @@ router.get('/my-regularization-requests', protect, getMyRegularizationRequests);
 // Secure Photo Stream
 router.get('/photo/:attendanceId', protect, getAttendancePhoto);
 
-// Admin Routes
-router.get('/admin', protect, adminOnly, getAdminAttendance);
+// Admin / Accountant Routes
+router.get('/admin', protect, accountantOrAdmin, getAdminAttendance);
 router.post('/auto-checkout', protect, adminOnly, triggerAutoCheckOut);
-router.get('/admin/regularization-requests', protect, adminOnly, getAdminRegularizationRequests);
+router.get('/admin/regularization-requests', protect, accountantOrAdmin, getAdminRegularizationRequests);
 router.put('/admin/regularization-requests/:id', protect, adminOnly, reviewRegularizationRequest);
 
 // Smart Kiosk / ESP32-CAM Bridge Routes

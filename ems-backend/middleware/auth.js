@@ -114,11 +114,14 @@ export const salesOrAdmin = (req, res, next) => {
     dept.includes('sales') ||
     dept.includes('marketing') ||
     dept.includes('mechanical') ||
+    dept.includes('account') ||
     desig.includes('sales') ||
     desig.includes('marketing') ||
     desig.includes('mechanical') ||
+    desig.includes('account') ||
     empId === 'TSMG006' ||
-    empId === 'TSMG010';
+    empId === 'TSMG010' ||
+    empId === 'TSMG025';
 
   if (!isAuthorized) {
     return res.status(403).json({
@@ -216,6 +219,28 @@ export const deepakOrAdmin = (req, res, next) => {
   }
   return res.status(403).json({
     message: 'Access denied. Welders Attendance is restricted to Deepak and Admin only.'
+  });
+};
+
+export const accountantOrAdmin = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ message: 'Not authorized' });
+  }
+  const empId = (req.user.employeeId || req.user.staffId || '').toUpperCase();
+  const dept = (req.user.department || '').toLowerCase();
+  const desig = (req.user.designation || '').toLowerCase();
+  const nameLower = (req.user.name || '').toLowerCase();
+  if (
+    req.user.role === 'admin' ||
+    empId === 'TSMG025' ||
+    nameLower.includes('samaraj') ||
+    dept.includes('account') ||
+    desig.includes('account')
+  ) {
+    return next();
+  }
+  return res.status(403).json({
+    message: 'Access denied. This section is restricted to Accounts / Accountant and Admin.'
   });
 };
 

@@ -163,8 +163,16 @@ const Layout = ({ children }) => {
     user?.staffId === 'TSMG018' ||
     lowerName.includes('deepak');
 
+  const isAccountant =
+    user?.employeeId === 'TSMG025' ||
+    user?.staffId === 'TSMG025' ||
+    lowerName.includes('samaraj') ||
+    (user?.department || '').toLowerCase().includes('account') ||
+    (user?.designation || '').toLowerCase().includes('account');
+
   const isSalesOrDhanush = 
     isAdmin || 
+    isAccountant ||
     user?.employeeId === 'TSMG018' ||
     user?.staffId === 'TSMG018' ||
     lowerName.includes('deepak') ||
@@ -258,6 +266,7 @@ const Layout = ({ children }) => {
       items: [
         { name: 'Dashboard', path: '/employee', icon: LayoutDashboard },
         { name: 'My Attendance', path: '/employee/attendance', icon: Calendar },
+        ...(isAccountant ? [{ name: 'All Attendance', path: '/employee/all-attendance', icon: Users }] : []),
         ...(isDeepakOrAdmin ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
         { name: 'My Tasks', path: '/employee/tasks', icon: CheckSquare },
         { name: 'Delivery Calculator', path: '/employee/calculator', icon: Calculator },

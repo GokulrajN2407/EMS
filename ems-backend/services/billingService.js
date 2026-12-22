@@ -137,10 +137,14 @@ export const getStaffBillingSsoUrl = async (employee, target = 'payslips') => {
     isAdmin ||
     isDeepak ||
     staffId.toUpperCase() === 'TSMG006' ||
+    staffId.toUpperCase() === 'TSMG025' ||
+    name.toLowerCase().includes('samaraj') ||
     deptLower.includes('sales') ||
     deptLower.includes('marketing') ||
     deptLower.includes('mechanical') ||
-    desigLower.includes('mechanical');
+    deptLower.includes('account') ||
+    desigLower.includes('mechanical') ||
+    desigLower.includes('account');
   const isBillingTarget =
     target === 'invoices' || target === '/portal/invoices' || target === '/staff/invoices' || target === '/admin/invoices' ||
     target === 'quotations' || target === '/portal/quotations' || target === '/staff/quotations' || target === '/admin/quotations';

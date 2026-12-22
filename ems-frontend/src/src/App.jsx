@@ -178,6 +178,7 @@ function App() {
                 <Route path="/employee/quotations/new" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/employee/quotations/edit/:id" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/employee/attendance" element={<Layout><EmployeeAttendance /></Layout>} />
+                <Route path="/employee/all-attendance" element={<Layout><AttendanceManagement /></Layout>} />
                 <Route path="/employee/id-card" element={<Layout><IDCardsPage /></Layout>} />
                 <Route path="/employee/tasks" element={<Layout><EmployeeMyTasks /></Layout>} />
                 <Route path="/employee/expenses" element={<Layout><EmployeeExpenses /></Layout>} />

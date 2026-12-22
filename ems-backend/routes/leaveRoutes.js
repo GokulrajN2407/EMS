@@ -7,7 +7,7 @@ import {
   updateLeaveStatus,
   updateLeavePayAllocation
 } from '../controllers/leaveController.js';
-import { protect, adminOnly } from '../middleware/auth.js';
+import { protect, adminOnly, accountantOrAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -16,8 +16,8 @@ router.get('/my', protect, getMyLeaves);
 router.post('/', protect, createLeave);
 router.delete('/:id', protect, deleteLeave);
 
-// Admin routes
-router.get('/', protect, adminOnly, getAllLeaves);
+// Admin / Accountant Routes
+router.get('/', protect, accountantOrAdmin, getAllLeaves);
 router.put('/:id/status', protect, adminOnly, updateLeaveStatus);
 router.put('/:id/pay-allocation', protect, adminOnly, updateLeavePayAllocation);
 

@@ -117,7 +117,7 @@ const AttendanceManagement = () => {
   useEffect(() => {
     const loadEmployees = async () => {
       try {
-        const { data } = await API.get('/employees');
+        const { data } = await API.get('/employees/all');
         if (Array.isArray(data)) {
           // Exclude executive management (Sankarganesh Rathinavel - TSMG001) from attendance tracking
           const attendanceEmployees = data.filter(emp => {
