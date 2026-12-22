@@ -28,12 +28,10 @@ import {
   Leaf,
   Layers,
   ArrowRight,
-  Calculator,
   Truck
 } from 'lucide-react';
 import StoveMediaViewerModal from '../components/StoveMediaViewerModal';
 import StoveMediaManagerModal from '../components/StoveMediaManagerModal';
-import ShippingCalculatorModal from '../components/ShippingCalculatorModal';
 import {
   getStoveAssetUrl,
   triggerMediaDownload,
@@ -376,14 +374,6 @@ const StoveMediaCataloguePage = ({ isAdmin = false }) => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link
-              to={isAdmin ? '/admin/calculator' : '/employee/calculator'}
-              className="px-3.5 py-2 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white text-xs font-black rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Open Full-Page Shiprocket Delivery Charge Calculator"
-            >
-              <Calculator className="w-3.5 h-3.5" />
-              <span>Delivery Calculator</span>
-            </Link>
             {catalogue && (
               <>
                 <button

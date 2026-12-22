@@ -22,17 +22,14 @@ import {
   ShieldAlert,
   Banknote,
   FileText,
-  FileSpreadsheet,
-  Calculator
+  FileSpreadsheet
 } from 'lucide-react';
-import ShippingCalculatorModal from '../components/ShippingCalculatorModal';
 
 const EmployeeDashboard = () => {
   const { user, refreshUser } = useContext(AuthContext);
   const [tasks, setTasks] = useState([]);
   const [todayData, setTodayData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [isCalcOpen, setIsCalcOpen] = useState(false);
 
   const isSalesOrDhanush = 
     user?.role === 'admin' || 
@@ -172,15 +169,6 @@ const EmployeeDashboard = () => {
           >
             <Banknote className="w-3.5 h-3.5 text-slate-600" />
             <span>Payslips</span>
-          </Link>
-
-          <Link
-            to="/employee/calculator"
-            className="bg-red-50 hover:bg-red-100 text-[#DC2C2B] border border-red-200 text-xs font-bold py-2 px-3.5 rounded-xl flex items-center justify-center gap-1.5 flex-1 sm:flex-none shadow-2xs transition-all hover:scale-[1.02] active:scale-95 cursor-pointer"
-            title="Open Full-Page Shiprocket Delivery Charge Calculator"
-          >
-            <Calculator className="w-3.5 h-3.5 text-[#DC2C2B]" />
-            <span>Delivery Calc</span>
           </Link>
 
           {isSalesOrDhanush && (

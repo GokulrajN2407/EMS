@@ -86,7 +86,6 @@ const IDCardsPage = lazy(() => import('./pages/IDCardsPage'));
 const MemoryGalleryPage = lazy(() => import('./pages/MemoryGalleryPage'));
 const StoveMediaCataloguePage = lazy(() => import('./pages/StoveMediaCataloguePage'));
 const CoiTrainerLeadsPage = lazy(() => import('./pages/CoiTrainerLeadsPage'));
-const ShippingCalculatorPage = lazy(() => import('./pages/ShippingCalculatorPage'));
 const WeldersAttendancePage = lazy(() => import('./pages/WeldersAttendancePage'));
 
 import LogoSpinner from './components/LogoSpinner';
@@ -149,14 +148,12 @@ function App() {
                 <Route path="/admin/payslips" element={<Layout><EmployeeBillingContainer type="payslips" /></Layout>} />
                 <Route path="/admin/memories" element={<Layout><MemoryGalleryPage /></Layout>} />
                 <Route path="/admin/stoves" element={<Layout><StoveMediaCataloguePage isAdmin={true} /></Layout>} />
-                <Route path="/admin/calculator" element={<Layout><ShippingCalculatorPage /></Layout>} />
                 <Route path="/admin/welders" element={<Layout><WeldersAttendancePage /></Layout>} />
               </Route>
 
               {/* Protected Employee Routes */}
               <Route element={<ProtectedRoute allowedRoles={['employee']} />}>
                 <Route path="/employee" element={<Layout><EmployeeDashboard /></Layout>} />
-                <Route path="/employee/calculator" element={<Layout><ShippingCalculatorPage /></Layout>} />
                 <Route path="/employee/commerce-hub" element={<Layout><CommerceHubPage /></Layout>} />
                 <Route path="/employee/products" element={<Layout><ProductManagement /></Layout>} />
                 <Route path="/employee/stock/open" element={<Layout><StockSectionPage section="open" /></Layout>} />

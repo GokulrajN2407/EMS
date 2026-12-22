@@ -44,7 +44,6 @@ import {
 } from 'lucide-react';
 import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
-import ShippingCalculatorModal from './ShippingCalculatorModal';
 import EmsAssistantWidget from './EmsAssistantWidget';
 
 const Layout = ({ children }) => {
@@ -55,7 +54,6 @@ const Layout = ({ children }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [pendingSummary, setPendingSummary] = useState({ total: 0, leaves: 0, expenses: 0, complaints: 0, attendance: 0, npc: 0 });
   const [pendingForwards, setPendingForwards] = useState([]);
-  const [isShippingCalculatorOpen, setIsShippingCalculatorOpen] = useState(false);
 
   const isLeadApprover = user?.role === 'admin' || user?.employeeId === 'TSMG018';
 
@@ -224,7 +222,6 @@ const Layout = ({ children }) => {
         { name: 'Marketing Leads', path: '/admin/leads', icon: Target },
         { name: 'COI Trainer Leads', path: '/admin/coi-leads', icon: GraduationCap },
         { name: 'Stove Media & Catalogue', path: '/admin/stoves', icon: Flame },
-        { name: 'Delivery Calculator', path: '/admin/calculator', icon: Calculator },
       ]
     },
     {
@@ -269,7 +266,6 @@ const Layout = ({ children }) => {
         ...(isAccountant ? [{ name: 'All Attendance', path: '/employee/all-attendance', icon: Users }] : []),
         ...(isDeepakOrAdmin ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
         { name: 'My Tasks', path: '/employee/tasks', icon: CheckSquare },
-        { name: 'Delivery Calculator', path: '/employee/calculator', icon: Calculator },
       ]
     },
     {
