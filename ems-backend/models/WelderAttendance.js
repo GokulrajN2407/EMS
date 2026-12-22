@@ -29,6 +29,11 @@ const welderAttendanceSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  photoUrl2: {
+    type: String,
+    default: '',
+    trim: true
+  },
   notes: {
     type: String,
     default: '',

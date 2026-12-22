@@ -40,18 +40,30 @@ const getSaturdayForDate = (dateStr) => {
   return toISODate(dt);
 };
 
-// Given a Saturday YYYY-MM-DD and cycle ('mon-sat' | 'sun-sat'), return array of dates
-const getWeekDates = (weekEndStr, cycle = 'mon-sat') => {
-  const satStr = getSaturdayForDate(weekEndStr);
-  const [y, m, d] = satStr.split('-').map(Number);
-  const sat = new Date(y, (m || 1) - 1, d || 1);
-  const totalDays = cycle === 'sun-sat' ? 7 : 6;
+// Given any YYYY-MM-DD date, return the Friday on or after that date (for Sat -> Fri cycle)
+const getFridayForDate = (dateStr) => {
+  const [y, m, d] = String(dateStr || getTodayIST()).split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const day = dt.getDay(); // 0=Sun .. 5=Fri .. 6=Sat
+  const diffToFri = (5 - day + 7) % 7;
+  dt.setDate(dt.getDate() + diffToFri);
+  return toISODate(dt);
+};
+
+// Given a weekEnd YYYY-MM-DD and cycle ('sat-fri' | 'mon-sat' | 'sun-sat'), return array of dates
+const getWeekDates = (weekEndStr, cycle = 'sat-fri') => {
+  const isSatFri = cycle === 'sat-fri';
+  const endStr = isSatFri ? getFridayForDate(weekEndStr) : getSaturdayForDate(weekEndStr);
+  const [y, m, d] = endStr.split('-').map(Number);
+  const endDate = new Date(y, (m || 1) - 1, d || 1);
+  const totalDays = cycle === 'mon-sat' ? 6 : 7;
   const dates = [];
   for (let i = totalDays - 1; i >= 0; i--) {
-    const cur = new Date(sat);
-    cur.setDate(sat.getDate() - i);
+    const cur = new Date(endDate);
+    cur.setDate(endDate.getDate() - i);
     const label = cur.toLocaleDateString('en-US', { weekday: 'short' });
-    dates.push({ date: toISODate(cur), label });
+    const isHoliday = isSatFri && cur.getDay() === 0; // Sunday is Holiday in Sat-Fri cycle
+    dates.push({ date: toISODate(cur), label, isHoliday });
   }
   return {
     weekStart: dates[0].date,
@@ -60,9 +72,11 @@ const getWeekDates = (weekEndStr, cycle = 'mon-sat') => {
   };
 };
 
+const VALID_CYCLES = ['sat-fri', 'mon-sat', 'sun-sat'];
+
 const readStoredCycle = async () => {
   const doc = await SystemSetting.findOne({ key: WEEK_SETTING_KEY }).lean();
-  return doc?.value === 'sun-sat' ? 'sun-sat' : 'mon-sat';
+  return VALID_CYCLES.includes(doc?.value) ? doc.value : 'sat-fri';
 };
 
 // GET /api/welders/settings
@@ -78,13 +92,20 @@ export const getWeekSettings = async (req, res) => {
 // PUT /api/welders/settings
 export const updateWeekSettings = async (req, res) => {
   try {
-    const cycle = req.body?.cycle === 'sun-sat' ? 'sun-sat' : 'mon-sat';
+    const raw = req.body?.cycle;
+    const cycle = VALID_CYCLES.includes(raw) ? raw : 'sat-fri';
     await SystemSetting.findOneAndUpdate(
       { key: WEEK_SETTING_KEY },
       { $set: { value: cycle } },
       { upsert: true, new: true }
     );
-    res.json({ success: true, cycle, message: `Week cycle updated to ${cycle === 'sun-sat' ? 'Sunday – Saturday' : 'Monday – Saturday'}` });
+    const label =
+      cycle === 'sat-fri'
+        ? 'Saturday – Friday (Sunday Holiday)'
+        : cycle === 'sun-sat'
+        ? 'Sunday – Saturday'
+        : 'Monday – Saturday';
+    res.json({ success: true, cycle, message: `Week cycle updated to ${label}` });
   } catch (err) {
     res.status(500).json({ message: 'Failed to update week settings', error: err.message });
   }
@@ -186,14 +207,17 @@ export const saveDailyAttendance = async (req, res) => {
     const cleanStatus = ['Present', 'Half Day', 'Absent'].includes(status) ? status : 'Present';
 
     const existing = await WelderAttendance.findOne({ welderId, date: cleanDate });
-    const uploadedPhotoUrl = req.file ? `/uploads/welders/${req.file.filename}` : '';
+    const file1 = req.files?.photo?.[0] || req.file || null;
+    const file2 = req.files?.photo2?.[0] || null;
+    const uploadedPhotoUrl = file1 ? `/uploads/welders/${file1.filename}` : '';
+    const uploadedPhotoUrl2 = file2 ? `/uploads/welders/${file2.filename}` : '';
     const finalPhotoUrl = uploadedPhotoUrl || existing?.photoUrl || '';
+    const finalPhotoUrl2 = uploadedPhotoUrl2 || existing?.photoUrl2 || '';
 
-    // Enforce MANDATORY photo for Present & Half Day
-    if ((cleanStatus === 'Present' || cleanStatus === 'Half Day') && !finalPhotoUrl) {
-      if (req.file?.path && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-      }
+    // Enforce MANDATORY at least 1 photo for Present & Half Day
+    if ((cleanStatus === 'Present' || cleanStatus === 'Half Day') && !finalPhotoUrl && !finalPhotoUrl2) {
+      if (file1?.path && fs.existsSync(file1.path)) fs.unlinkSync(file1.path);
+      if (file2?.path && fs.existsSync(file2.path)) fs.unlinkSync(file2.path);
       return res.status(400).json({
         message: 'Photo proof is mandatory when marking a welder Present or Half Day.'
       });
@@ -209,6 +233,7 @@ export const saveDailyAttendance = async (req, res) => {
           status: cleanStatus,
           dailyAmount: amount,
           photoUrl: finalPhotoUrl,
+          photoUrl2: finalPhotoUrl2,
           notes: String(notes || '').trim(),
           markedBy: req.user?._id || null,
           markedByName: actorName
@@ -223,10 +248,10 @@ export const saveDailyAttendance = async (req, res) => {
   }
 };
 
-// GET /api/welders/advances?weekEnd=YYYY-MM-DD&cycle=mon-sat|sun-sat&welderId=...
+// GET /api/welders/advances?weekEnd=YYYY-MM-DD&cycle=sat-fri|mon-sat|sun-sat&welderId=...
 export const getAdvances = async (req, res) => {
   try {
-    const cycle = req.query.cycle === 'sun-sat' || req.query.cycle === 'mon-sat'
+    const cycle = VALID_CYCLES.includes(req.query.cycle)
       ? req.query.cycle
       : await readStoredCycle();
 
@@ -292,11 +317,11 @@ export const deleteAdvance = async (req, res) => {
   }
 };
 
-// GET /api/welders/weekly-summary?weekEnd=YYYY-MM-DD&cycle=mon-sat|sun-sat
+// GET /api/welders/weekly-summary?weekEnd=YYYY-MM-DD&cycle=sat-fri|mon-sat|sun-sat
 export const getWeeklySummary = async (req, res) => {
   try {
     const storedCycle = await readStoredCycle();
-    const cycle = req.query.cycle === 'sun-sat' || req.query.cycle === 'mon-sat'
+    const cycle = VALID_CYCLES.includes(req.query.cycle)
       ? req.query.cycle
       : storedCycle;
 
@@ -357,9 +382,11 @@ export const getWeeklySummary = async (req, res) => {
         return {
           date: d.date,
           label: d.label,
+          isHoliday: Boolean(d.isHoliday),
           status: rec?.status || null,
           amount: Number(rec?.dailyAmount || 0),
           photoUrl: rec?.photoUrl || '',
+          photoUrl2: rec?.photoUrl2 || '',
           notes: rec?.notes || '',
           isPaid: Boolean(rec?.isPaid)
         };
@@ -413,7 +440,7 @@ export const getWeeklySummary = async (req, res) => {
 export const markWeekPaid = async (req, res) => {
   try {
     const { weekEnd, welderId, cycle, paymentMode = 'Cash' } = req.body || {};
-    const useCycle = cycle === 'sun-sat' || cycle === 'mon-sat' ? cycle : await readStoredCycle();
+    const useCycle = VALID_CYCLES.includes(cycle) ? cycle : await readStoredCycle();
     const { weekStart, weekEnd: resolvedEnd } = getWeekDates(weekEnd || getTodayIST(), useCycle);
     const mode = ['Cash', 'UPI', 'Bank'].includes(paymentMode) ? paymentMode : 'Cash';
 

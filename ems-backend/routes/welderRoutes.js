@@ -41,7 +41,10 @@ const upload = multer({
 });
 
 const handlePhotoUpload = (req, res, next) => {
-  upload.single('photo')(req, res, (err) => {
+  upload.fields([
+    { name: 'photo', maxCount: 1 },
+    { name: 'photo2', maxCount: 1 }
+  ])(req, res, (err) => {
     if (err) {
       return res.status(400).json({ success: false, message: err.message || 'Photo upload error.' });
     }

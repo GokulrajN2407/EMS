@@ -59,14 +59,25 @@ const formatShortDate = (dateStr) => {
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 };
 
+const getFridayForDate = (dateStr) => {
+  const [y, m, d] = String(dateStr || getTodayStr()).split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const diff = (5 - dt.getDay() + 7) % 7;
+  dt.setDate(dt.getDate() + diff);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
+const getWeekEndForCycle = (dateStr, cycle) =>
+  cycle === 'sat-fri' ? getFridayForDate(dateStr) : getSaturdayForDate(dateStr);
+
 const WeldersAttendancePage = () => {
   const backendBase = getBackendBaseUrl();
   const [activeTab, setActiveTab] = useState('daily'); // 'daily' | 'weekly' | 'advances' | 'welders'
 
-  // Week Cycle ('mon-sat' | 'sun-sat')
-  const [weekCycle, setWeekCycle] = useState('mon-sat');
+  // Week Cycle ('sat-fri' | 'mon-sat' | 'sun-sat')
+  const [weekCycle, setWeekCycle] = useState('sat-fri');
   const [selectedDate, setSelectedDate] = useState(getTodayStr());
-  const [weekEnd, setWeekEnd] = useState(getSaturdayForDate(getTodayStr()));
+  const [weekEnd, setWeekEnd] = useState(getFridayForDate(getTodayStr()));
 
   // Data
   const [dailyRows, setDailyRows] = useState([]);
@@ -114,8 +125,10 @@ const WeldersAttendancePage = () => {
   useEffect(() => {
     API.get('/welders/settings')
       .then((res) => {
-        if (res.data?.cycle === 'sun-sat' || res.data?.cycle === 'mon-sat') {
-          setWeekCycle(res.data.cycle);
+        const c = res.data?.cycle;
+        if (c === 'sat-fri' || c === 'sun-sat' || c === 'mon-sat') {
+          setWeekCycle(c);
+          setWeekEnd(getWeekEndForCycle(getTodayStr(), c));
         }
       })
       .catch(() => {});
@@ -139,6 +152,9 @@ const WeldersAttendancePage = () => {
           photoUrl: attendance?.photoUrl || '',
           photoFile: null,
           photoPreview: '',
+          photoUrl2: attendance?.photoUrl2 || '',
+          photoFile2: null,
+          photoPreview2: '',
           isSaved: Boolean(attendance)
         };
       });
@@ -204,7 +220,14 @@ const WeldersAttendancePage = () => {
     try {
       await API.put('/welders/settings', { cycle: nextCycle });
       setWeekCycle(nextCycle);
-      toast.success(`Week cycle set to ${nextCycle === 'sun-sat' ? 'Sun – Sat' : 'Mon – Sat'}`);
+      setWeekEnd(getWeekEndForCycle(getTodayStr(), nextCycle));
+      const label =
+        nextCycle === 'sat-fri'
+          ? 'Sat – Fri (Sunday Holiday)'
+          : nextCycle === 'sun-sat'
+          ? 'Sun – Sat'
+          : 'Mon – Sat';
+      toast.success(`Week cycle set to ${label}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save week cycle');
     }
@@ -226,14 +249,23 @@ const WeldersAttendancePage = () => {
     updateDraft(welder._id, { status: newStatus, dailyAmount: nextAmt });
   };
 
-  const handlePhotoPick = (welderId, file) => {
+  const handlePhotoPick = (welderId, file, slot = 1) => {
     if (!file) return;
-    const prev = drafts[welderId]?.photoPreview;
-    if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
-    updateDraft(welderId, {
-      photoFile: file,
-      photoPreview: URL.createObjectURL(file)
-    });
+    if (slot === 2) {
+      const prev = drafts[welderId]?.photoPreview2;
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      updateDraft(welderId, {
+        photoFile2: file,
+        photoPreview2: URL.createObjectURL(file)
+      });
+    } else {
+      const prev = drafts[welderId]?.photoPreview;
+      if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      updateDraft(welderId, {
+        photoFile: file,
+        photoPreview: URL.createObjectURL(file)
+      });
+    }
   };
 
   const handleSaveAttendance = async (welder) => {
@@ -241,8 +273,9 @@ const WeldersAttendancePage = () => {
     if (!d) return;
 
     const needsPhoto = d.status === 'Present' || d.status === 'Half Day';
-    if (needsPhoto && !d.photoFile && !d.photoUrl) {
-      toast.error(`Photo is mandatory to mark ${welder.name} as ${d.status}!`);
+    const hasAnyPhoto = Boolean(d.photoFile || d.photoUrl || d.photoFile2 || d.photoUrl2);
+    if (needsPhoto && !hasAnyPhoto) {
+      toast.error(`At least 1 photo is mandatory to mark ${welder.name} as ${d.status}!`);
       return;
     }
 
@@ -255,6 +288,7 @@ const WeldersAttendancePage = () => {
       fd.append('dailyAmount', d.status === 'Absent' ? '0' : String(Number(d.dailyAmount) || 0));
       fd.append('notes', d.notes || '');
       if (d.photoFile) fd.append('photo', d.photoFile);
+      if (d.photoFile2) fd.append('photo2', d.photoFile2);
 
       const res = await API.post('/welders/attendance', fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -265,6 +299,9 @@ const WeldersAttendancePage = () => {
         photoUrl: saved?.photoUrl || d.photoUrl,
         photoFile: null,
         photoPreview: '',
+        photoUrl2: saved?.photoUrl2 || d.photoUrl2,
+        photoFile2: null,
+        photoPreview2: '',
         isSaved: true
       });
       toast.success(`${welder.name} attendance saved!`);
@@ -609,45 +646,89 @@ const WeldersAttendancePage = () => {
                       </div>
                     </div>
 
-                    {/* Photo Proof (Mandatory for Present / Half Day) */}
-                    <div className={`flex items-center justify-between gap-3 p-3 rounded-xl border ${
-                      missingPhoto ? 'border-red-300 bg-red-50/60' : 'border-slate-200 bg-slate-50'
-                    }`}>
-                      <div className="flex items-center gap-3 min-w-0">
-                        {previewSrc ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — ${selectedDate}` })}
-                            className="w-12 h-12 rounded-lg overflow-hidden border border-slate-300 shrink-0"
-                          >
-                            <img src={previewSrc} alt={welder.name} className="w-full h-full object-cover" />
-                          </button>
-                        ) : (
-                          <div className="w-12 h-12 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
-                            <Camera className="w-5 h-5" />
+                    {/* 2 Photo Proof Slots (Photo 1 mandatory for Present / Half Day, Photo 2 optional) */}
+                    {(() => {
+                      const previewSrc2 = d.photoPreview2 || resolvePhotoUrl(d.photoUrl2);
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border ${
+                            missingPhoto && !previewSrc2 ? 'border-red-300 bg-red-50/60' : 'border-slate-200 bg-slate-50'
+                          }`}>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {previewSrc ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — ${selectedDate} (Photo 1)` })}
+                                  className="w-11 h-11 rounded-lg overflow-hidden border border-slate-300 shrink-0"
+                                >
+                                  <img src={previewSrc} alt={`${welder.name} 1`} className="w-full h-full object-cover" />
+                                </button>
+                              ) : (
+                                <div className="w-11 h-11 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
+                                  <Camera className="w-4 h-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className={`text-xs font-bold ${missingPhoto && !previewSrc2 ? 'text-red-700' : 'text-slate-800'}`}>
+                                  {previewSrc ? 'Photo 1 Attached' : (d.status === 'Absent' ? 'Photo 1' : 'Photo 1 *')}
+                                </p>
+                                <p className="text-[10px] text-slate-500 truncate">
+                                  {previewSrc ? 'Tap to view' : 'Morning / Proof'}
+                                </p>
+                              </div>
+                            </div>
+                            <label className="cursor-pointer px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 shrink-0 inline-flex items-center gap-1">
+                              <Camera className="w-3 h-3" />
+                              {previewSrc ? 'Retake' : 'Add'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                className="hidden"
+                                onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 1)}
+                              />
+                            </label>
                           </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className={`text-xs font-bold ${missingPhoto ? 'text-red-700' : 'text-slate-700'}`}>
-                            {previewSrc ? 'Photo Attached' : (d.status === 'Absent' ? 'Photo Optional' : 'Photo Required *')}
-                          </p>
-                          <p className="text-[11px] text-slate-500 truncate">
-                            {previewSrc ? 'Click thumbnail to preview' : 'Take live photo or upload'}
-                          </p>
+
+                          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {previewSrc2 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewPhoto({ url: previewSrc2, title: `${welder.name} — ${selectedDate} (Photo 2)` })}
+                                  className="w-11 h-11 rounded-lg overflow-hidden border border-slate-300 shrink-0"
+                                >
+                                  <img src={previewSrc2} alt={`${welder.name} 2`} className="w-full h-full object-cover" />
+                                </button>
+                              ) : (
+                                <div className="w-11 h-11 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
+                                  <Camera className="w-4 h-4" />
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-800">
+                                  {previewSrc2 ? 'Photo 2 Attached' : 'Photo 2'}
+                                </p>
+                                <p className="text-[10px] text-slate-500 truncate">
+                                  {previewSrc2 ? 'Tap to view' : 'Evening / Extra'}
+                                </p>
+                              </div>
+                            </div>
+                            <label className="cursor-pointer px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 shrink-0 inline-flex items-center gap-1">
+                              <Camera className="w-3 h-3" />
+                              {previewSrc2 ? 'Retake' : 'Add'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                className="hidden"
+                                onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 2)}
+                              />
+                            </label>
+                          </div>
                         </div>
-                      </div>
-                      <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800 shrink-0 inline-flex items-center gap-1.5">
-                        <Camera className="w-3.5 h-3.5" />
-                        {previewSrc ? 'Retake' : 'Take Photo'}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          className="hidden"
-                          onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0])}
-                        />
-                      </label>
-                    </div>
+                      );
+                    })()}
 
                     <button
                       onClick={() => handleSaveAttendance(welder)}
@@ -678,7 +759,11 @@ const WeldersAttendancePage = () => {
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="text-sm font-bold text-slate-900 px-2">
-                {weeklyData ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)} (Saturday)` : `Ending ${weekEnd}`}
+                {weeklyData
+                  ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)} (${
+                      weekCycle === 'sat-fri' ? 'Sat–Fri • Sun Holiday' : weekCycle === 'sun-sat' ? 'Sun–Sat' : 'Mon–Sat'
+                    })`
+                  : `Ending ${weekEnd}`}
               </div>
               <button
                 onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))}
@@ -690,8 +775,14 @@ const WeldersAttendancePage = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Configurable Mon-Sat / Sun-Sat Cycle */}
+              {/* Configurable Sat-Fri (Sun Holiday) / Mon-Sat / Sun-Sat Cycle */}
               <div className="inline-flex rounded-xl border border-slate-300 overflow-hidden text-xs font-semibold">
+                <button
+                  onClick={() => handleCycleChange('sat-fri')}
+                  className={`px-3 py-1.5 ${weekCycle === 'sat-fri' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+                >
+                  Sat – Fri
+                </button>
                 <button
                   onClick={() => handleCycleChange('mon-sat')}
                   className={`px-3 py-1.5 ${weekCycle === 'mon-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
@@ -761,9 +852,14 @@ const WeldersAttendancePage = () => {
                   <tr>
                     <th className="px-4 py-3 font-bold">Welder</th>
                     {weeklyData.days.map((d) => (
-                      <th key={d.date} className="px-2 py-3 text-center font-bold">
+                      <th
+                        key={d.date}
+                        className={`px-2 py-3 text-center font-bold ${d.isHoliday ? 'bg-amber-50/70 text-amber-800' : ''}`}
+                      >
                         <div>{d.label}</div>
-                        <div className="text-[10px] font-medium text-slate-400">{formatShortDate(d.date)}</div>
+                        <div className="text-[10px] font-medium text-slate-400">
+                          {d.isHoliday ? 'Holiday' : formatShortDate(d.date)}
+                        </div>
                       </th>
                     ))}
                     <th className="px-3 py-3 text-right font-bold">Earned</th>
@@ -782,7 +878,10 @@ const WeldersAttendancePage = () => {
                         </div>
                       </td>
                       {item.days.map((d) => (
-                        <td key={d.date} className="px-2 py-3 text-center">
+                        <td
+                          key={d.date}
+                          className={`px-2 py-3 text-center ${d.isHoliday ? 'bg-amber-50/40' : ''}`}
+                        >
                           {d.status ? (
                             <div className="inline-flex flex-col items-center gap-0.5">
                               <span
@@ -797,15 +896,31 @@ const WeldersAttendancePage = () => {
                                 {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : 'A'}
                               </span>
                               <span className="text-[10px] text-slate-600 font-medium">₹{d.amount}</span>
-                              {d.photoUrl && (
-                                <button
-                                  onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date}` })}
-                                  className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                                >
-                                  <Eye className="w-2.5 h-2.5" /> Photo
-                                </button>
+                              {(d.photoUrl || d.photoUrl2) && (
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  {d.photoUrl && (
+                                    <button
+                                      onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date} (Photo 1)` })}
+                                      className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                    >
+                                      <Eye className="w-2.5 h-2.5" /> P1
+                                    </button>
+                                  )}
+                                  {d.photoUrl2 && (
+                                    <button
+                                      onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl2), title: `${item.welder.name} — ${d.date} (Photo 2)` })}
+                                      className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                                    >
+                                      <Eye className="w-2.5 h-2.5" /> P2
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
+                          ) : d.isHoliday ? (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-semibold">
+                              Holiday
+                            </span>
                           ) : (
                             <span className="text-slate-300">-</span>
                           )}
