@@ -154,7 +154,8 @@ const TaskManagement = () => {
     if (files.length === 0) return;
     try {
       const fd = new FormData();
-      fd.append('status', task.status);
+      const nextStatus = task.status === 'Completed' ? task.status : 'Pending Review';
+      fd.append('status', nextStatus);
       files.forEach((f) => fd.append('attachments', f.file || f));
       setCardUploadProgress((prev) => ({ ...prev, [task._id]: 1 }));
       const res = await API.patch(`/tasks/${task._id}/status`, fd, {
@@ -166,14 +167,20 @@ const TaskManagement = () => {
           }
         }
       });
+      clearApiCache();
       setCardUploadProgress((prev) => ({ ...prev, [task._id]: 100 }));
       setTimeout(() => setCardUploadProgress((prev) => ({ ...prev, [task._id]: 0 })), 1200);
       setCardProofFiles((prev) => ({ ...prev, [task._id]: [] }));
       if (res?.data?._id) {
         setTasks((prev) => prev.map((t) => (t._id === task._id ? res.data : t)));
       }
+      window.dispatchEvent(new CustomEvent('ems:tasks-updated'));
       if (customFiles) closeUploadModal();
-      setSuccessBanner(`Uploaded ${files.length} proof document(s) for "${task.title}"`);
+      setSuccessBanner(
+        nextStatus === 'Pending Review'
+          ? `Uploaded ${files.length} proof document(s) for "${task.title}" and sent for review.`
+          : `Uploaded ${files.length} proof document(s) for "${task.title}".`
+      );
     } catch (err) {
       console.error('Failed to upload proof', err);
       setCardUploadProgress((prev) => ({ ...prev, [task._id]: 0 }));

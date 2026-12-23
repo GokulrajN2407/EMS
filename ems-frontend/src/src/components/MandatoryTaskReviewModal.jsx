@@ -78,7 +78,11 @@ const MandatoryTaskReviewModal = () => {
     if (!eligible || !userId || !isTasksPage) return;
     fetchPendingReviews();
     const interval = setInterval(fetchPendingReviews, 30000);
-    return () => clearInterval(interval);
+    window.addEventListener('ems:tasks-updated', fetchPendingReviews);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('ems:tasks-updated', fetchPendingReviews);
+    };
   }, [eligible, userId, isTasksPage, fetchPendingReviews]);
 
   // Block Escape key while mandatory review modal is open
