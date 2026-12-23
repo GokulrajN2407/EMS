@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import API, { clearApiCache } from '../services/api';
 import { 
   CheckSquare, 
@@ -381,9 +382,15 @@ const EmployeeMyTasks = () => {
         </div>
       )}
 
-      {viewTaskDocs && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-6xl w-full p-6 space-y-4 shadow-2xl border-2 border-slate-200 max-h-[92vh] flex flex-col">
+      {viewTaskDocs && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setViewTaskDocs(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-6xl w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b pb-3 shrink-0">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">{viewTaskDocs.title}</h3>
@@ -479,7 +486,8 @@ const EmployeeMyTasks = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
