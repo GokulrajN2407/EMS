@@ -12,25 +12,16 @@ import {
   ArrowLeft,
   ShieldAlert
 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import API, { clearApiCache } from '../services/api';
 
 const normalize = (val = '') => String(val || '').trim().toLowerCase();
 
-const DEFAULT_HEAD_NAMES = new Set([
-  'sankarganesh rathinavel',
-  'p.ganga',
-  's raja'
-]);
-
-const isTaskReviewerEligible = (user) => {
+const isSankarganesh = (user) => {
   if (!user) return false;
-  const role = normalize(user.role);
-  if (role === 'admin' || role === 'superadmin') return true;
   const name = normalize(user.name);
-  if (name.includes('sankarganesh')) return true;
-  if (DEFAULT_HEAD_NAMES.has(name)) return true;
-  return false;
+  return name.includes('sankarganesh');
 };
 
 const PRIORITY_STYLE = {
@@ -49,6 +40,7 @@ const formatDueDate = (dateVal) => {
 
 const MandatoryTaskReviewModal = () => {
   const { user } = useContext(AuthContext);
+  const location = useLocation();
   const [queue, setQueue] = useState([]);
   const [activeDoc, setActiveDoc] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null); // { task, action: 'approve' | 'revise' }
@@ -56,7 +48,8 @@ const MandatoryTaskReviewModal = () => {
   const [errorMsg, setErrorMsg] = useState('');
 
   const userId = String(user?._id || user?.id || '');
-  const eligible = isTaskReviewerEligible(user);
+  const eligible = isSankarganesh(user);
+  const isTasksPage = location.pathname.includes('/tasks');
 
   const fetchPendingReviews = useCallback(async () => {
     if (!eligible || !userId) return;
@@ -81,15 +74,15 @@ const MandatoryTaskReviewModal = () => {
   }, [eligible, userId]);
 
   useEffect(() => {
-    if (!eligible || !userId) return;
+    if (!eligible || !userId || !isTasksPage) return;
     fetchPendingReviews();
     const interval = setInterval(fetchPendingReviews, 30000);
     return () => clearInterval(interval);
-  }, [eligible, userId, fetchPendingReviews]);
+  }, [eligible, userId, isTasksPage, fetchPendingReviews]);
 
   // Block Escape key while mandatory review modal is open
   useEffect(() => {
-    if (queue.length === 0) return;
+    if (!isTasksPage || queue.length === 0) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (confirmAction) {
@@ -128,7 +121,7 @@ const MandatoryTaskReviewModal = () => {
     }
   };
 
-  if (!eligible || queue.length === 0) return null;
+  if (!eligible || !isTasksPage || queue.length === 0) return null;
 
   const currentTask = queue[0];
   const backendOrigin = (API.defaults.baseURL || '').replace(/\/api\/?$/, '');
