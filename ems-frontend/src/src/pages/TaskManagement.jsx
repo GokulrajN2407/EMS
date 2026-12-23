@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import API, { clearApiCache } from '../services/api';
+import { downloadFile } from '../utils/downloadFile';
 import LogoSpinner from '../components/LogoSpinner';
 import useDepartments from '../hooks/useDepartments';
 import { 
@@ -1374,15 +1375,13 @@ const TaskManagement = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 shrink-0">
                       <span className="text-xs font-bold text-slate-800 truncate">{att.originalName}</span>
                       <div className="flex items-center gap-2">
-                        <a
-                          href={fileUrl}
-                          download={att.originalName}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-lg"
+                        <button
+                          type="button"
+                          onClick={() => downloadFile(fileUrl, att.originalName)}
+                          className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-lg cursor-pointer"
                         >
                           Download
-                        </a>
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteTaskDoc(viewTaskDocs._id, selectedDocIdx, viewTaskDocs._viewerMode)}
@@ -1400,9 +1399,13 @@ const TaskManagement = () => {
                       ) : (
                         <div className="text-center space-y-2 p-6">
                           <p className="text-sm font-bold text-slate-700">{att.originalName}</p>
-                          <a href={fileUrl} download={att.originalName} className="inline-block px-4 py-2 bg-blue-600 text-white text-xs font-semibold rounded-lg">
+                          <button
+                            type="button"
+                            onClick={() => downloadFile(fileUrl, att.originalName)}
+                            className="inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                          >
                             Download Document
-                          </a>
+                          </button>
                         </div>
                       )}
                     </div>

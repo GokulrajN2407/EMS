@@ -15,6 +15,7 @@ import {
 import { useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import API, { clearApiCache } from '../services/api';
+import { downloadFile } from '../utils/downloadFile';
 
 const normalize = (val = '') => String(val || '').trim().toLowerCase();
 
@@ -206,15 +207,13 @@ const MandatoryTaskReviewModal = () => {
                 <span className="text-xs font-bold text-slate-700 truncate max-w-[260px] sm:max-w-md">
                   {activeDoc.originalName}
                 </span>
-                <a
-                  href={resolveUrl(activeDoc.url)}
-                  download={activeDoc.originalName}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-semibold"
+                <button
+                  type="button"
+                  onClick={() => downloadFile(resolveUrl(activeDoc.url), activeDoc.originalName)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-semibold cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" /> Download
-                </a>
+                </button>
               </div>
               <div className="bg-slate-100 rounded-xl border border-slate-200 p-2 flex items-center justify-center min-h-[360px]">
                 {activeDoc.isImg ? (
@@ -233,13 +232,13 @@ const MandatoryTaskReviewModal = () => {
                   <div className="text-center p-8 space-y-2">
                     <FileText className="w-10 h-10 text-slate-400 mx-auto" />
                     <p className="text-sm font-bold text-slate-700">{activeDoc.originalName}</p>
-                    <a
-                      href={resolveUrl(activeDoc.url)}
-                      download={activeDoc.originalName}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+                    <button
+                      type="button"
+                      onClick={() => downloadFile(resolveUrl(activeDoc.url), activeDoc.originalName)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" /> Download File
-                    </a>
+                    </button>
                   </div>
                 )}
               </div>
