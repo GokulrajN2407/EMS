@@ -220,6 +220,7 @@ const Layout = ({ children }) => {
         { name: 'Attendance', path: '/admin/attendance', icon: Calendar },
         { name: 'Welders Attendance', path: '/admin/welders', icon: Wrench },
         { name: 'Tasks Board', path: '/admin/tasks', icon: CheckSquare },
+        { name: 'Request Support', path: '/admin/support-requests', icon: LifeBuoy },
       ]
     },
     {
@@ -244,7 +245,6 @@ const Layout = ({ children }) => {
       title: 'Workforce & HR',
       items: [
         { name: 'Estimations', path: '/admin/estimations', icon: Calculator },
-        { name: 'Request Support', path: '/admin/support-requests', icon: LifeBuoy },
         { name: 'Department Heads', path: '/admin/department-heads', icon: Users },
         { name: 'Employees', path: '/admin/employees', icon: Users },
         { name: 'Requests & Claims', path: '/admin/requests', icon: FileCheck2 },
@@ -274,6 +274,7 @@ const Layout = ({ children }) => {
         ...(isAccountant ? [{ name: 'All Attendance', path: '/employee/all-attendance', icon: Users }] : []),
         ...(isDeepakOrAdmin ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
         { name: 'My Tasks', path: '/employee/tasks', icon: CheckSquare },
+        { name: 'Request Support', path: '/employee/support-requests', icon: LifeBuoy },
       ]
     },
     {
@@ -308,7 +309,6 @@ const Layout = ({ children }) => {
         { name: 'My ID Card', path: '/employee/id-card', icon: CreditCard },
         { name: 'NPC Document', path: '/employee/npc-document', icon: FileCheck },
         { name: 'Estimations', path: '/employee/estimations', icon: Calculator },
-        { name: 'Request Support', path: '/employee/support-requests', icon: LifeBuoy },
         { name: 'Assign Team Task', path: '/employee/assign-tasks', icon: CheckSquare },
       ]
     },
