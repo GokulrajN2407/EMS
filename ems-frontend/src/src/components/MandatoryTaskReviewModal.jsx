@@ -82,7 +82,7 @@ const MandatoryTaskReviewModal = () => {
 
   // Block Escape key while mandatory review modal is open
   useEffect(() => {
-    if (!isTasksPage || queue.length === 0) return;
+    if (!eligible || !isTasksPage || queue.length === 0) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (confirmAction) {
@@ -97,7 +97,35 @@ const MandatoryTaskReviewModal = () => {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [queue.length, activeDoc, confirmAction]);
+  }, [eligible, isTasksPage, queue.length, activeDoc, confirmAction]);
+
+  // Block Browser Back/Forward button and warn on refresh/tab close until reviewed
+  useEffect(() => {
+    if (!eligible || !isTasksPage || queue.length === 0) return;
+    const lockedUrl = window.location.href;
+
+    // Push a guard state onto history so Back triggers popstate instead of leaving
+    window.history.pushState({ mandatoryReviewLock: true }, '', lockedUrl);
+
+    const handlePopState = () => {
+      window.history.pushState({ mandatoryReviewLock: true }, '', lockedUrl);
+      setErrorMsg('Please Approve or Revise this task before going back.');
+    };
+
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [eligible, isTasksPage, queue.length]);
 
   const handleDecision = async () => {
     if (!confirmAction?.task) return;
