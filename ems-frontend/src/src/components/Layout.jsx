@@ -45,6 +45,7 @@ import {
 import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
 import EmsAssistantWidget from './EmsAssistantWidget';
+import SupportAlertPopup from './SupportAlertPopup';
 
 const Layout = ({ children }) => {
   const { user, logout } = useContext(AuthContext);
@@ -108,6 +109,12 @@ const Layout = ({ children }) => {
   };
 
   const handleLogout = () => {
+    try {
+      const uid = user?._id || user?.id || user?.employeeId || '';
+      if (uid) sessionStorage.removeItem(`ems_support_popup_seen_${uid}`);
+    } catch {
+      // ignore
+    }
     logout();
     navigate('/login');
   };
@@ -763,6 +770,9 @@ const Layout = ({ children }) => {
           </>
         )}
       </div>
+
+      {/* Support Request Login Alert Popup */}
+      <SupportAlertPopup />
 
       {/* Built-in Live EMS Chatbot Assistant (Zero External API Key) */}
       <EmsAssistantWidget />
