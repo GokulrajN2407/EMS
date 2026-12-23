@@ -5,10 +5,12 @@ export const recalculateProductStock = (prod) => {
   const open = Math.max(0, Number(prod.openingStock || 0));
   const sales = Math.max(0, Number(prod.salesCount || 0));
   const transit = Math.max(0, Number(prod.transitCount || 0));
+  const delivered = Math.max(0, Number(prod.deliveredCount || 0));
   const live = Math.max(0, open - sales - transit);
   prod.openingStock = open;
   prod.salesCount = sales;
   prod.transitCount = transit;
+  prod.deliveredCount = delivered;
   prod.stock = live;
   prod.warehouseStock = live;
   return prod;
@@ -99,6 +101,7 @@ export const applyOrderDeliveredToStock = async (items, fromStage, note, actor) 
       prod.stockOut = Math.max(0, Number(prod.stockOut || 0)) + qty;
     }
     prod.salesCount = Math.max(0, Number(prod.salesCount || 0)) + qty;
+    prod.deliveredCount = Math.max(0, Number(prod.deliveredCount || 0)) + qty;
     recalculateProductStock(prod);
     pushStockLog(prod, 'out', qty, `${note} [Delivered / Sold]`, actor);
     await prod.save();

@@ -439,7 +439,7 @@ export const syncSriTechProducts = async (req, res) => {
  */
 export const recordStockMovement = async (req, res) => {
   try {
-    const { action, quantity, note = '' } = req.body;
+    const { action, quantity, note = '', unitNames } = req.body;
     const qty = Number(quantity);
     if (!['opening', 'in', 'out', 'requirement'].includes(action) || Number.isNaN(qty) || qty < 0) {
       return res.status(400).json({ message: 'Valid action (opening, in, out, requirement) and non-negative quantity required.' });
@@ -450,9 +450,41 @@ export const recordStockMovement = async (req, res) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
+    const actor = req.user?.name || req.user?.employeeId || 'Admin';
+    let logNote = String(note || '').trim();
+
     if (action === 'opening') {
       product.openingStock = qty;
     } else if (action === 'in') {
+      if (Array.isArray(unitNames) && unitNames.length > 0) {
+        const cleaned = unitNames.map((n) => String(n || '').trim()).filter(Boolean);
+        if (cleaned.length !== qty) {
+          return res.status(400).json({ message: `Please enter a unique name for all ${qty} stove unit(s).` });
+        }
+        const existingLower = new Set((product.stoveUnits || []).map((u) => String(u.unitName || '').trim().toLowerCase()));
+        const batchLower = new Set();
+        for (const uName of cleaned) {
+          const lower = uName.toLowerCase();
+          if (batchLower.has(lower)) {
+            return res.status(400).json({ message: `Duplicate stove unit name in batch: "${uName}".` });
+          }
+          if (existingLower.has(lower)) {
+            return res.status(400).json({ message: `Stove unit name already exists: "${uName}". Please use a unique name.` });
+          }
+          batchLower.add(lower);
+        }
+        if (!Array.isArray(product.stoveUnits)) product.stoveUnits = [];
+        for (const uName of cleaned) {
+          product.stoveUnits.push({
+            unitName: uName,
+            status: 'In Stock',
+            addedBy: actor,
+            addedAt: new Date(),
+            note: logNote
+          });
+        }
+        logNote = logNote ? `${logNote} | Units: ${cleaned.join(', ')}` : `Units: ${cleaned.join(', ')}`;
+      }
       product.openingStock = (product.openingStock || 0) + qty;
       product.stockIn = (product.stockIn || 0) + qty;
     } else if (action === 'out') {
@@ -463,7 +495,7 @@ export const recordStockMovement = async (req, res) => {
     }
 
     recalculateProductStock(product);
-    pushStockLog(product, action, qty, note, req.user?.name || req.user?.employeeId || 'Admin');
+    pushStockLog(product, action, qty, logNote, actor);
 
     await product.save();
     res.json({ success: true, product });
@@ -488,9 +520,11 @@ export const resetAllStock = async (req, res) => {
           stockOut: 0,
           salesCount: 0,
           transitCount: 0,
+          deliveredCount: 0,
           warehouseStock: 0,
           requirements: 0,
-          stockLogs: []
+          stockLogs: [],
+          stoveUnits: []
         }
       }
     );
