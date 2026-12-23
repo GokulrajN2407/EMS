@@ -63,6 +63,10 @@ const EmployeeDashboard = () => {
   const assignedCount = tasks.length;
   const pendingCount = tasks.filter(t => t.status === 'In Progress' || t.status === 'Pending Review' || t.status === 'Pending').length;
   const completedCount = tasks.filter(t => t.status === 'Completed').length;
+  const completedPoints = tasks
+    .filter(t => t.status === 'Completed')
+    .reduce((sum, t) => sum + (Number(t.points) || 0), 0);
+  const displayPoints = Math.max(Number(user?.totalPoints || 0), completedPoints);
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in pb-12">
@@ -247,7 +251,7 @@ const EmployeeDashboard = () => {
           </div>
           <div className="mt-2">
             <div className="text-xl sm:text-2xl font-black text-slate-950 tabular-nums tracking-tight">
-              {user?.totalPoints || 0} <span className="text-xs font-bold text-purple-700 uppercase">pts</span>
+              {displayPoints} <span className="text-xs font-bold text-purple-700 uppercase">pts</span>
             </div>
             <p className="text-[11px] font-semibold text-slate-700 mt-0.5 truncate">Performance score</p>
           </div>
