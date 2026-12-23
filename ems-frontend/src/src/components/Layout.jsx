@@ -46,6 +46,7 @@ import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
 import EmsAssistantWidget from './EmsAssistantWidget';
 import SupportAlertPopup from './SupportAlertPopup';
+import MandatoryTaskReviewModal from './MandatoryTaskReviewModal';
 
 const Layout = ({ children }) => {
   const { user, logout } = useContext(AuthContext);
@@ -770,6 +771,9 @@ const Layout = ({ children }) => {
           </>
         )}
       </div>
+
+      {/* Mandatory Task Review Popup for Assigner (Approve / Revise required) */}
+      <MandatoryTaskReviewModal />
 
       {/* Support Request Login Alert Popup */}
       <SupportAlertPopup />
