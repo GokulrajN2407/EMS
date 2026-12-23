@@ -14,6 +14,8 @@ const expenseSchema = new mongoose.Schema({
   category: {
     type: String,
     enum: [
+      'Daily Allowance',
+      'Advance',
       'Travel & Commute',
       'Meals & Entertainment',
       'Office Supplies',
@@ -34,6 +36,9 @@ const expenseSchema = new mongoose.Schema({
   expenseDate: {
     type: Date,
     default: Date.now
+  },
+  requiredDate: {
+    type: Date
   },
   description: {
     type: String,

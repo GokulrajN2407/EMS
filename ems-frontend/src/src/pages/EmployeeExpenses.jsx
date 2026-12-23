@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 
 const CATEGORIES = [
+  'Daily Allowance',
+  'Advance',
   'Travel & Commute',
   'Meals & Entertainment',
   'Office Supplies',
@@ -31,9 +33,16 @@ const CATEGORIES = [
   'Other'
 ];
 
+const getDefaultAdvanceDate = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 2);
+  return d.toISOString().split('T')[0];
+};
+
 const EmployeeExpenses = () => {
   const [expenses, setExpenses] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [policy, setPolicy] = useState(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
@@ -49,6 +58,7 @@ const EmployeeExpenses = () => {
     category: 'Travel & Commute',
     amount: '',
     expenseDate: new Date().toISOString().split('T')[0],
+    requiredDate: getDefaultAdvanceDate(),
     description: '',
     receiptUrl: ''
   });
@@ -64,6 +74,7 @@ const EmployeeExpenses = () => {
       });
       setExpenses(res.data.expenses || []);
       setSummary(res.data.summary || null);
+      setPolicy(res.data.policy || null);
     } catch (err) {
       console.error('Failed to fetch expenses', err);
     } finally {
@@ -128,17 +139,47 @@ const EmployeeExpenses = () => {
       return;
     }
 
+    if (formData.category === 'Daily Allowance' && Number(formData.amount) > 300) {
+      setFormError('Daily Allowance limit is ₹300 per day.');
+      return;
+    }
+
+    if (formData.category === 'Advance') {
+      const amt = Number(formData.amount);
+      if (policy && !policy.attendanceEligible) {
+        setFormError(`Advance requires attendance above 80%. Your current attendance is ${policy.attendancePercent}% (${policy.presentDays}/${policy.workingDaysSoFar} working days).`);
+        return;
+      }
+      if (policy && policy.monthlyAdvanceCount >= 2) {
+        setFormError('Advance can only be claimed 2 times per month. You have already used 2/2.');
+        return;
+      }
+      if (amt > 3000) {
+        setFormError('Maximum limit for a single Advance claim is ₹3,000.');
+        return;
+      }
+      if (policy && policy.monthlyAdvanceUsed + amt > 5000) {
+        setFormError(`Monthly Advance limit is ₹5,000. You have ₹${policy.monthlyAdvanceRemaining.toLocaleString('en-IN')} remaining this month.`);
+        return;
+      }
+    }
+
     try {
       setSubmitting(true);
       await API.post('/expenses', formData);
       clearApiCache('/expenses');
-      setSuccessMsg('Expense claim submitted successfully!');
+      setSuccessMsg(
+        formData.category === 'Advance'
+          ? 'Advance request submitted! Wait 2 days for approval.'
+          : 'Expense claim submitted successfully!'
+      );
       setIsModalOpen(false);
       setFormData({
         title: '',
         category: 'Travel & Commute',
         amount: '',
         expenseDate: new Date().toISOString().split('T')[0],
+        requiredDate: policy?.minRequiredDate || getDefaultAdvanceDate(),
         description: '',
         receiptUrl: ''
       });
@@ -391,6 +432,21 @@ const EmployeeExpenses = () => {
                   </span>
                 </div>
 
+                {exp.category === 'Advance' && exp.status === 'Pending' && (
+                  <div className={`p-2 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                    exp.waitDaysLeft > 0
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  }`}>
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {exp.waitDaysLeft > 0
+                        ? `Wait ${exp.waitDaysLeft} day(s) · Eligible on ${new Date(exp.advanceEligibleDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                        : 'Waiting period complete — ready for approval'}
+                    </span>
+                  </div>
+                )}
+
                 {exp.description && (
                   <p className="text-xs font-medium text-slate-600 line-clamp-2 bg-slate-50/80 p-2 rounded-xl border border-slate-100">
                     {exp.description}
@@ -524,15 +580,63 @@ const EmployeeExpenses = () => {
                         name="amount"
                         required
                         min="1"
+                        max={formData.category === 'Daily Allowance' ? 300 : formData.category === 'Advance' ? 3000 : undefined}
                         step="any"
                         value={formData.amount}
                         onChange={handleInputChange}
-                        placeholder="0.00"
+                        placeholder={formData.category === 'Daily Allowance' ? 'Max 300' : formData.category === 'Advance' ? 'Max 3000' : '0.00'}
                         className="w-full pl-8 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#DC2C2B]"
                       />
                     </div>
                   </div>
                 </div>
+
+                {/* Daily Allowance Rule Banner */}
+                {formData.category === 'Daily Allowance' && (
+                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 font-semibold">
+                    Daily Allowance limit: <strong>₹300 per day</strong> (1 claim per date).
+                  </div>
+                )}
+
+                {/* Advance Eligibility & Notice Banner */}
+                {formData.category === 'Advance' && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2 text-xs">
+                    <div className="font-bold text-amber-950">Advance Rules & Your Eligibility</div>
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className={`p-2 rounded-lg border ${policy?.attendanceEligible ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
+                        <span className="block font-semibold">Attendance (must be &gt; 80%)</span>
+                        <span className="font-black text-sm">{policy ? `${policy.attendancePercent}%` : '—'}</span>
+                        {policy && <span className="ml-1 text-[10px]">({policy.presentDays}/{policy.workingDaysSoFar} days)</span>}
+                      </div>
+                      <div className="p-2 rounded-lg bg-white border border-amber-200 text-slate-800">
+                        <span className="block font-semibold">Monthly Claims Used</span>
+                        <span className="font-black text-sm">{policy ? `${policy.monthlyAdvanceCount} / 2` : '0 / 2'}</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white border border-amber-200 text-slate-800">
+                        <span className="block font-semibold">Monthly Limit Remaining</span>
+                        <span className="font-black text-sm">₹{policy ? policy.monthlyAdvanceRemaining.toLocaleString('en-IN') : '5,000'} / ₹5,000</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-white border border-amber-200 text-slate-800">
+                        <span className="block font-semibold">Max Per Request</span>
+                        <span className="font-black text-sm">₹3,000</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-amber-950 mb-1">
+                        Advance Needed Date * (minimum 2 days from today)
+                      </label>
+                      <input
+                        type="date"
+                        name="requiredDate"
+                        required
+                        min={policy?.minRequiredDate || getDefaultAdvanceDate()}
+                        value={formData.requiredDate || policy?.minRequiredDate || getDefaultAdvanceDate()}
+                        onChange={handleInputChange}
+                        className="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {/* Expense Date */}
                 <div>

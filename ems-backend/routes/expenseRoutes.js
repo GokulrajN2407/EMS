@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  getExpensePolicy,
   getMyExpenses,
   createExpense,
   deleteExpense,
@@ -11,6 +12,7 @@ import { protect, adminOnly } from '../middleware/auth.js';
 const router = express.Router();
 
 // Employee routes
+router.get('/policy', protect, getExpensePolicy);
 router.get('/my', protect, getMyExpenses);
 router.post('/', protect, createExpense);
 router.delete('/:id', protect, deleteExpense);

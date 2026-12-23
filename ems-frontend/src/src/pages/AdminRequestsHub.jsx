@@ -662,6 +662,20 @@ const AdminRequestsHub = () => {
                               {exp.description}
                             </p>
                           )}
+                          {exp.category === 'Advance' && exp.status === 'Pending' && (
+                            <div className={`mt-2 text-xs font-bold p-2 rounded-xl border flex items-center gap-1.5 ${
+                              exp.waitDaysLeft > 0
+                                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            }`}>
+                              <Clock className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {exp.waitDaysLeft > 0
+                                  ? `Wait ${exp.waitDaysLeft} day(s) (eligible ${new Date(exp.advanceEligibleDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })})`
+                                  : 'Waiting period complete — Ready to approve'}
+                              </span>
+                            </div>
+                          )}
                           {exp.adminRemarks && (
                             <div className="mt-2 text-xs font-bold p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
                               <span className="text-[10px] font-black text-slate-500 block uppercase">Admin Remark:</span>
@@ -694,13 +708,21 @@ const AdminRequestsHub = () => {
                           {exp.status === 'Pending' && (
                             <>
                               <button
+                                disabled={exp.category === 'Advance' && exp.waitDaysLeft > 0}
                                 onClick={() => {
                                   setActionItem({ type: 'expense', data: exp, action: 'Approve' });
                                   setActionRemarks('');
                                 }}
-                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-colors"
+                                title={
+                                  exp.category === 'Advance' && exp.waitDaysLeft > 0
+                                    ? `Wait ${exp.waitDaysLeft} more day(s) before approving`
+                                    : 'Approve claim'
+                                }
+                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-xs font-black transition-colors"
                               >
-                                Approve
+                                {exp.category === 'Advance' && exp.waitDaysLeft > 0
+                                  ? `Wait ${exp.waitDaysLeft}d`
+                                  : 'Approve'}
                               </button>
                               <button
                                 onClick={() => {
