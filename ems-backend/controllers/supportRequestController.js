@@ -331,27 +331,43 @@ export const uploadSupportProof = async (req, res) => {
     if (!['approved_for_member', 'in_progress'].includes(doc.status)) {
       return res.status(400).json({ success: false, message: `Cannot upload proof in status '${doc.status}'` });
     }
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ success: false, message: 'Please upload at least one proof document' });
+    const rawLink = String(req.body?.proofDriveLink || '').trim();
+    const hasFiles = Array.isArray(req.files) && req.files.length > 0;
+
+    if (rawLink && !/^https?:\/\//i.test(rawLink)) {
+      return res.status(400).json({ success: false, message: 'Drive link must start with https:// or http://' });
+    }
+    if (!hasFiles && !rawLink) {
+      return res.status(400).json({ success: false, message: 'Please upload at least one proof document or attach a Drive link' });
     }
 
-    const uploaded = req.files.map((file) => ({
-      filename: file.filename,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      size: file.size,
-      url: `/uploads/support/${file.filename}`
-    }));
+    const uploaded = hasFiles
+      ? req.files.map((file) => ({
+          filename: file.filename,
+          originalName: file.originalname,
+          mimeType: file.mimetype,
+          size: file.size,
+          url: `/uploads/support/${file.filename}`
+        }))
+      : [];
 
-    doc.proofAttachments = [...(doc.proofAttachments || []), ...uploaded];
+    if (uploaded.length > 0) {
+      doc.proofAttachments = [...(doc.proofAttachments || []), ...uploaded];
+    }
+    if (rawLink) {
+      doc.proofDriveLink = rawLink;
+    }
     doc.proofRemark = '';
     doc.status = 'pending_requester_verify';
+    const parts = [];
+    if (uploaded.length > 0) parts.push(`${uploaded.length} proof document(s)`);
+    if (rawLink) parts.push('Drive link');
     doc.approvalHistory.push({
       stage: 'member_action',
       action: 'resolved',
       byName: req.user.name || req.user.email,
       byId: req.user._id,
-      remarks: `Uploaded ${uploaded.length} proof document(s)`
+      remarks: `Submitted ${parts.join(' + ')}`
     });
 
     await doc.save();

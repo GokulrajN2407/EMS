@@ -98,6 +98,11 @@ const supportRequestSchema = new mongoose.Schema({
     type: [attachmentSchema],
     default: []
   },
+  proofDriveLink: {
+    type: String,
+    default: '',
+    trim: true
+  },
   proofRemark: {
     type: String,
     default: '',
