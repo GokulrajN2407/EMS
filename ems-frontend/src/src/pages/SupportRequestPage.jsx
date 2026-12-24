@@ -79,24 +79,24 @@ const FLOW_STEPS = [
     key: 'target_head',
     label: 'Target Head',
     Icon: Target,
-    activeCls: 'bg-indigo-700 border-indigo-700 text-white',
-    labelCls: 'text-indigo-800',
-    lineCls: 'bg-indigo-600'
+    activeCls: 'bg-purple-700 border-purple-700 text-white',
+    labelCls: 'text-purple-800',
+    lineCls: 'bg-purple-600'
   },
   {
     key: 'work',
     label: 'Proof Upload',
     Icon: UploadCloud,
-    activeCls: 'bg-teal-700 border-teal-700 text-white',
-    labelCls: 'text-teal-800',
-    lineCls: 'bg-teal-600'
+    activeCls: 'bg-slate-800 border-slate-800 text-white',
+    labelCls: 'text-slate-900',
+    lineCls: 'bg-slate-700'
   },
   {
     key: 'done',
     label: 'Resolved',
     Icon: Flag,
-    activeCls: 'bg-emerald-700 border-emerald-700 text-white',
-    labelCls: 'text-emerald-800',
+    activeCls: 'bg-emerald-600 border-emerald-600 text-white',
+    labelCls: 'text-emerald-700',
     lineCls: 'bg-emerald-600'
   }
 ];
