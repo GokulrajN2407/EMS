@@ -838,18 +838,6 @@ export const updateLead = async (req, res) => {
     await lead.save();
     await lead.populate('assignedTo', 'name employeeId department designation email phone');
 
-    // Audit log
-    try {
-      await ActivityLog.create({
-        action: 'UPDATE_MARKETING_LEAD',
-        performedBy: `${req.user.role === 'admin' ? 'Admin' : 'Employee'}: ${req.user.name} (${req.user.employeeId || 'Admin'})`,
-        employeeId: req.user.role === 'employee' ? req.user._id : undefined,
-        description: `Updated lead for "${lead.customerName}" (${lead.phoneNumber}) - Current Status: ${lead.status}.`
-      });
-    } catch (logErr) {
-      console.error('Activity Log Error:', logErr);
-    }
-
     res.json({
       success: true,
       message: 'Lead updated successfully!',
