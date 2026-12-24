@@ -596,9 +596,11 @@ export default function SupportRequestPage() {
             );
             const assignCandidates = targetDeptEmployees.length > 0 ? targetDeptEmployees : employees;
 
+            const myEmpRecord = employees.find((e) => String(e._id) === String(user?._id));
+            const effectiveUserDept = user?.department || myEmpRecord?.department || '';
             const canTargetTeamUpload =
               ['approved_for_member', 'in_progress'].includes(req.status) &&
-              (norm(user?.department) === norm(req.department) ||
+              (norm(effectiveUserDept) === norm(req.department) ||
                 norm(user?.name) === norm(req.supportTeamHeadName) ||
                 (req.assignedMemberName && norm(user?.name) === norm(req.assignedMemberName)) ||
                 (req.targetTeamLeaderName && norm(user?.name) === norm(req.targetTeamLeaderName)));
