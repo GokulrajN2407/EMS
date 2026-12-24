@@ -241,11 +241,11 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   const totalRooms = (showGlobal ? 1 : 0) + teams.length + people.length;
 
   const renderSidebar = () => (
-    <div
-      className={`${
-        compact ? 'w-full h-full' : 'w-full md:w-[300px] border-r border-slate-200'
-      } flex flex-col bg-slate-50/70 shrink-0 min-h-0`}
-    >
+        <div
+          className={`${
+            compact ? 'w-full h-full' : 'w-full md:w-[300px] border-r border-slate-300'
+          } flex flex-col bg-slate-50/70 shrink-0 min-h-0`}
+        >
       {/* Header */}
       <div className="px-4 py-3.5 bg-white border-b border-slate-200/90 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2">
@@ -269,13 +269,13 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
       {/* Search & Filter */}
       <div className="p-3 space-y-2.5 bg-white border-b border-slate-100 shrink-0">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search people or groups..."
-            className="w-full pl-8.5 pr-3 py-1.5 rounded-lg bg-slate-100/90 border border-transparent focus:bg-white focus:border-blue-300 text-xs text-slate-900 placeholder:text-slate-400 outline-none transition"
+            className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-500 text-xs text-slate-900 placeholder:text-slate-400 outline-none transition"
           />
         </div>
 
@@ -289,10 +289,10 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
               key={tab.id}
               type="button"
               onClick={() => setListFilter(tab.id)}
-              className={`px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
                 listFilter === tab.id
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
               {tab.label}
@@ -317,7 +317,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
             className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition cursor-pointer ${
               activeRoom.roomType === 'global'
                 ? 'bg-blue-50 border border-blue-200'
-                : 'border border-transparent hover:bg-white hover:border-slate-200/70'
+                : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
             }`}
           >
             <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -356,7 +356,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                     className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
                       selected
                         ? 'bg-blue-50 border border-blue-200'
-                        : 'border border-transparent hover:bg-white hover:border-slate-200/70'
+                        : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
@@ -396,7 +396,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                     className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
                       selected
                         ? 'bg-blue-50 border border-blue-200'
-                        : 'border border-transparent hover:bg-white hover:border-slate-200/70'
+                        : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
                     }`}
                   >
                     <div
@@ -598,7 +598,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                         className={`px-3.5 py-2 text-[13px] whitespace-pre-wrap break-words leading-relaxed ${
                           isMine
                             ? 'bg-blue-600 text-white rounded-2xl rounded-br-sm shadow-[0_2px_6px_rgba(37,99,235,0.2)]'
-                            : 'bg-white border border-slate-200/90 text-slate-800 rounded-2xl rounded-bl-sm shadow-[0_1px_2px_rgba(15,23,42,0.04)]'
+                            : 'bg-white border border-slate-300 text-slate-800 rounded-2xl rounded-bl-sm shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
                         }`}
                       >
                         {msg.text}
@@ -635,7 +635,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         {/* Modern Pill Composer */}
         <form
           onSubmit={handleSend}
-          className="flex items-center gap-2 px-3.5 py-3 bg-white border-t border-slate-200 shrink-0"
+          className="flex items-center gap-2.5 px-4 py-3 bg-white border-t border-slate-300 shrink-0"
         >
           <input
             type="text"
@@ -643,12 +643,12 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
             onChange={(e) => setText(e.target.value)}
             placeholder={`Write a message to ${activeRoom.name}...`}
             maxLength={2000}
-            className="flex-1 px-4 py-2.5 rounded-full bg-slate-100 border border-transparent focus:bg-white focus:border-blue-300 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition"
+            className="flex-1 px-4 py-2.5 rounded-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-500 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition"
           />
           <button
             type="submit"
             disabled={!text.trim() || sending}
-            className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-full bg-blue-600 hover:bg-blue-700 border border-blue-700 disabled:bg-slate-100 disabled:border-slate-300 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
             aria-label="Send"
           >
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
@@ -668,7 +668,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   }
 
   return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-110px)] md:h-[calc(100vh-56px)] bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="flex flex-col md:flex-row h-[calc(100vh-110px)] md:h-[calc(100vh-56px)] bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
       {renderSidebar()}
       {renderChatWindow()}
     </div>

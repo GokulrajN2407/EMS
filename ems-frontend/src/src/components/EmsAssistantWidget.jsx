@@ -325,6 +325,7 @@ const EmsAssistantWidget = () => {
   };
 
   if (!user) return null;
+  if (typeof window !== 'undefined' && window.location.pathname.includes('/chat')) return null;
 
   return (
     <>
