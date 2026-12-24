@@ -316,19 +316,21 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
             }
             className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition cursor-pointer ${
               activeRoom.roomType === 'global'
-                ? 'bg-blue-50 border border-blue-200'
+                ? 'bg-blue-600 text-white border border-blue-700 shadow-sm'
                 : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
             }`}
           >
-            <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+              activeRoom.roomType === 'global' ? 'bg-white/20 text-white' : 'bg-blue-600 text-white shadow-xs'
+            }`}>
               <Users className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[13px] font-bold text-slate-900 truncate">Everyone</span>
-                <span className="text-[10px] font-semibold text-blue-700">Common</span>
+                <span className={`text-[13px] font-bold truncate ${activeRoom.roomType === 'global' ? 'text-white' : 'text-slate-900'}`}>Everyone</span>
+                <span className={`text-[10px] font-semibold ${activeRoom.roomType === 'global' ? 'text-blue-100' : 'text-blue-700'}`}>Common</span>
               </div>
-              <p className="text-[11px] text-slate-500 truncate">All staff & admin</p>
+              <p className={`text-[11px] truncate ${activeRoom.roomType === 'global' ? 'text-blue-100' : 'text-slate-500'}`}>All staff & admin</p>
             </div>
           </button>
         )}
@@ -355,16 +357,18 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                     }
                     className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
                       selected
-                        ? 'bg-blue-50 border border-blue-200'
+                        ? 'bg-blue-600 text-white border border-blue-700 shadow-sm'
                         : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                    <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                      selected ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
+                    }`}>
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-semibold text-slate-900 truncate">{dept}</div>
-                      <p className="text-[11px] text-slate-500 truncate">Team group</p>
+                      <div className={`text-[13px] font-semibold truncate ${selected ? 'text-white' : 'text-slate-900'}`}>{dept}</div>
+                      <p className={`text-[11px] truncate ${selected ? 'text-blue-100' : 'text-slate-500'}`}>Team group</p>
                     </div>
                   </button>
                 );
@@ -395,28 +399,29 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                     }
                     className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-left transition cursor-pointer ${
                       selected
-                        ? 'bg-blue-50 border border-blue-200'
+                        ? 'bg-blue-600 text-white border border-blue-700 shadow-sm'
                         : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
                     }`}
                   >
                     <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${getAvatarColor(
-                        p.name,
-                        p.role
-                      )}`}
+                      className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                        selected ? 'bg-white/20 text-white' : getAvatarColor(p.name, p.role)
+                      }`}
                     >
                       {getInitials(p.name)}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[13px] font-semibold text-slate-900 truncate">{p.name}</span>
+                        <span className={`text-[13px] font-semibold truncate ${selected ? 'text-white' : 'text-slate-900'}`}>{p.name}</span>
                         {p.role === 'admin' && (
-                          <span className="text-[9.5px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded-full">
+                          <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${
+                            selected ? 'bg-white/20 text-white' : 'text-blue-700 bg-blue-100'
+                          }`}>
                             Admin
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate">
+                      <p className={`text-[11px] truncate ${selected ? 'text-blue-100' : 'text-slate-500'}`}>
                         {p.role === 'admin' ? 'Admin' : p.department || p.employeeId}
                       </p>
                     </div>
