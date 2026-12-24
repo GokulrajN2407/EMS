@@ -40,7 +40,8 @@ import {
   Bell,
   Calculator,
   ArrowRightLeft,
-  Wrench
+  Wrench,
+  MessageSquare
 } from 'lucide-react';
 import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
@@ -221,6 +222,7 @@ const Layout = ({ children }) => {
         { name: 'Welders Attendance', path: '/admin/welders', icon: Wrench },
         { name: 'Tasks Board', path: '/admin/tasks', icon: CheckSquare },
         { name: 'Request Support', path: '/admin/support-requests', icon: LifeBuoy },
+        { name: 'Team Chat', path: '/admin/chat', icon: MessageSquare },
       ]
     },
     {
@@ -275,6 +277,7 @@ const Layout = ({ children }) => {
         ...(isDeepakOrAdmin ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
         { name: 'My Tasks', path: '/employee/tasks', icon: CheckSquare },
         { name: 'Request Support', path: '/employee/support-requests', icon: LifeBuoy },
+        { name: 'Team Chat', path: '/employee/chat', icon: MessageSquare },
       ]
     },
     {

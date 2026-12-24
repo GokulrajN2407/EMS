@@ -41,6 +41,7 @@ const QRScannerPage = lazy(() => import('./pages/QRScannerPage'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const EstimationPage = lazy(() => import('./pages/EstimationPage'));
 const SupportRequestPage = lazy(() => import('./pages/SupportRequestPage'));
+const TeamChatPage = lazy(() => import('./pages/TeamChatPage'));
 const DepartmentHeadsPage = lazy(() => import('./pages/DepartmentHeadsPage'));
 const AdminMarketingLeads = lazy(() => import('./pages/AdminMarketingLeads'));
 const EmployeeManagement = lazy(() => import('./pages/EmployeeManagement'));
@@ -116,6 +117,7 @@ function App() {
                 <Route path="/admin" element={<Layout><AdminDashboard /></Layout>} />
                 <Route path="/admin/estimations" element={<Layout><EstimationPage /></Layout>} />
                 <Route path="/admin/support-requests" element={<Layout><SupportRequestPage /></Layout>} />
+                <Route path="/admin/chat" element={<Layout><TeamChatPage /></Layout>} />
                 <Route path="/admin/department-heads" element={<Layout><DepartmentHeadsPage /></Layout>} />
                 <Route path="/admin/leads" element={<Layout><AdminMarketingLeads /></Layout>} />
                 <Route path="/admin/coi-leads" element={<Layout><CoiTrainerLeadsPage /></Layout>} />
@@ -167,6 +169,7 @@ function App() {
                 <Route path="/employee/stoves" element={<Layout><StoveMediaCataloguePage isAdmin={false} /></Layout>} />
                 <Route path="/employee/estimations" element={<Layout><EstimationPage /></Layout>} />
                 <Route path="/employee/support-requests" element={<Layout><SupportRequestPage /></Layout>} />
+                <Route path="/employee/chat" element={<Layout><TeamChatPage /></Layout>} />
                 <Route path="/employee/assign-tasks" element={<Layout><TaskManagement /></Layout>} />
                 <Route path="/employee/invoices" element={<Layout><EmployeeBillingContainer type="invoices" /></Layout>} />
                 <Route path="/employee/invoices/new" element={<Layout><CreateInvoice /></Layout>} />

@@ -47,6 +47,7 @@ import estimationRoutes from './routes/estimationRoutes.js';
 import supportRequestRoutes from './routes/supportRequestRoutes.js';
 import commerceRoutes from './routes/commerceRoutes.js';
 import welderRoutes from './routes/welderRoutes.js';
+import chatRoutes from './routes/chatRoutes.js';
 
 import { syncAllEmployeePasswords } from './utils/syncEmployeePasswords.js';
 import { startAutoCheckOutCron } from './services/autoCheckoutCron.js';
@@ -140,6 +141,7 @@ app.use('/api/commerce', commerceRoutes);
 app.use('/api/estimations', estimationRoutes);
 app.use('/api/support-requests', supportRequestRoutes);
 app.use('/api/welders', welderRoutes);
+app.use('/api/chat', chatRoutes);
 
 app.get('/', (req, res) => {
   res.send('API is running...');
