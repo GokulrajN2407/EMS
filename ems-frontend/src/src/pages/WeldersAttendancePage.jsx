@@ -683,7 +683,6 @@ const WeldersAttendancePage = () => {
                               <input
                                 type="file"
                                 accept="image/*"
-                                capture="environment"
                                 className="hidden"
                                 onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 1)}
                               />
@@ -720,7 +719,6 @@ const WeldersAttendancePage = () => {
                               <input
                                 type="file"
                                 accept="image/*"
-                                capture="environment"
                                 className="hidden"
                                 onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 2)}
                               />
