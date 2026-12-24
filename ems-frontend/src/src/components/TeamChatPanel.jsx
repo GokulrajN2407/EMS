@@ -1,15 +1,14 @@
 import React, { useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
-  MessageSquare,
   Send,
   Trash2,
   Loader2,
-  Users,
   Search,
   ArrowLeft,
   X,
-  Building2,
-  CheckCheck
+  Hash,
+  Users,
+  MessageSquare
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
@@ -18,7 +17,7 @@ const formatTime = (iso) => {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
 };
 
 const formatDateLabel = (iso) => {
@@ -40,19 +39,19 @@ const getInitials = (name = '') => {
   return parts[0]?.[0]?.toUpperCase() || 'U';
 };
 
-const SENDER_NAME_COLORS = [
-  'text-[#067568]',
-  'text-[#1D4ED8]',
-  'text-[#B45309]',
-  'text-[#7C3AED]',
-  'text-[#BE185D]',
-  'text-[#047857]'
+const AVATAR_TONES = [
+  'bg-slate-800 text-white',
+  'bg-zinc-700 text-white',
+  'bg-stone-700 text-white',
+  'bg-neutral-800 text-white',
+  'bg-slate-600 text-white'
 ];
 
-const getSenderColor = (name = '') => {
+const getAvatarTone = (name = '', role = '') => {
+  if (role === 'admin') return 'bg-[#DC2C2B] text-white';
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return SENDER_NAME_COLORS[Math.abs(hash) % SENDER_NAME_COLORS.length];
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
 };
 
 const TeamChatPanel = ({ compact = false, onClose }) => {
@@ -60,12 +59,12 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   const [teams, setTeams] = useState([]);
   const [people, setPeople] = useState([]);
   const [search, setSearch] = useState('');
-  const [listFilter, setListFilter] = useState('all'); // 'all' | 'groups' | 'people'
+  const [listFilter, setListFilter] = useState('all'); // 'all' | 'channels' | 'people'
   const [activeRoom, setActiveRoom] = useState({
     roomType: 'global',
     target: '',
     name: 'Everyone',
-    subtitle: 'All staff & admin'
+    subtitle: 'Company-wide channel · All staff & admin'
   });
   const [showListOnCompact, setShowListOnCompact] = useState(compact);
 
@@ -222,7 +221,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   }, [teams, search, listFilter]);
 
   const filteredPeople = useMemo(() => {
-    if (listFilter === 'groups') return [];
+    if (listFilter === 'channels') return [];
     const q = search.trim().toLowerCase();
     if (!q) return people;
     return people.filter(
@@ -235,32 +234,28 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
 
   const showGlobal =
     listFilter !== 'people' &&
-    (!search.trim() || 'everyone common group'.includes(search.trim().toLowerCase()));
-
-  let lastDateLabel = '';
+    (!search.trim() || 'everyone common channel'.includes(search.trim().toLowerCase()));
 
   const renderSidebar = () => (
     <div
       className={`${
-        compact ? 'w-full h-full' : 'w-full md:w-[320px] border-r border-[#E9EDEF]'
-      } flex flex-col bg-white shrink-0 min-h-0`}
+        compact ? 'w-full h-full' : 'w-full md:w-72 border-r border-slate-200'
+      } flex flex-col bg-slate-50/70 shrink-0 min-h-0`}
     >
-      {/* EMS Brand Header */}
-      <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#DC2C2B] flex items-center justify-center text-xs font-bold">
-            {getInitials(user?.name || 'SM')}
+      {/* Sidebar Header */}
+      <div className="px-4 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#DC2C2B]" />
+            <h2 className="text-[14px] font-bold text-slate-900 tracking-tight">Workspace Chat</h2>
           </div>
-          <div>
-            <div className="text-[15px] font-semibold leading-tight">SM Groups Chat</div>
-            <div className="text-[10.5px] text-slate-300 leading-tight">Everyone • Teams • Direct</div>
-          </div>
+          <p className="text-[11px] text-slate-500 mt-0.5 pl-4">The SM Groups</p>
         </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
             aria-label="Close chat"
           >
             <X className="w-4 h-4" />
@@ -268,34 +263,33 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         )}
       </div>
 
-      {/* Search Bar */}
-      <div className="px-2.5 py-2 bg-white border-b border-[#F0F2F5] shrink-0 space-y-2">
+      {/* Search + Segmented Control */}
+      <div className="p-3 space-y-2.5 border-b border-slate-200/80 bg-white shrink-0">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#54656F] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search or start new chat"
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#F0F2F5] text-[13px] text-[#111B21] placeholder:text-[#667781] outline-none"
+            placeholder="Find channel or member..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-slate-400 transition"
           />
         </div>
 
-        {/* WhatsApp Filter Chips */}
-        <div className="flex items-center gap-1.5">
+        <div className="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100 border border-slate-200/70">
           {[
             { id: 'all', label: 'All' },
-            { id: 'groups', label: 'Groups' },
+            { id: 'channels', label: 'Channels' },
             { id: 'people', label: 'People' }
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setListFilter(tab.id)}
-              className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition cursor-pointer ${
+              className={`py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
                 listFilter === tab.id
-                  ? 'bg-slate-900 text-white font-semibold'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               {tab.label}
@@ -304,283 +298,340 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         </div>
       </div>
 
-      {/* Chat Rows */}
-      <div className="flex-1 overflow-y-auto bg-white">
-        {showGlobal && (
-          <button
-            type="button"
-            onClick={() =>
-              handleSelectRoom({
-                roomType: 'global',
-                target: '',
-                name: 'Everyone',
-                subtitle: 'All staff & admin'
-              })
-            }
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 border-b border-[#F0F2F5] text-left transition cursor-pointer ${
-              activeRoom.roomType === 'global' ? 'bg-[#F0F2F5]' : 'hover:bg-[#F5F6F6]'
-            }`}
-          >
-            <div className="w-11 h-11 rounded-full bg-[#DC2C2B] text-white flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[14px] font-medium text-[#111B21] truncate">Everyone</span>
-                <span className="text-[10px] font-semibold text-[#DC2C2B] bg-red-50 px-1.5 py-0.5 rounded-full">
-                  Common
-                </span>
-              </div>
-              <p className="text-[12px] text-[#667781] truncate">All SM Groups staff & admin</p>
-            </div>
-          </button>
-        )}
+      {/* Channel & Member Directory */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-4">
+        {(showGlobal || filteredTeams.length > 0) && (
+          <div className="space-y-0.5">
+            <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Channels
+            </p>
 
-        {filteredTeams.map((dept) => {
-          const selected = activeRoom.roomType === 'team' && activeRoom.target === dept;
-          return (
-            <button
-              key={dept}
-              type="button"
-              onClick={() =>
-                handleSelectRoom({
-                  roomType: 'team',
-                  target: dept,
-                  name: dept,
-                  subtitle: 'Team group chat'
-                })
-              }
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 border-b border-[#F0F2F5] text-left transition cursor-pointer ${
-                selected ? 'bg-[#F0F2F5]' : 'hover:bg-[#F5F6F6]'
-              }`}
-            >
-              <div className="w-11 h-11 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">
-                <Building2 className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[14px] font-medium text-[#111B21] truncate">{dept}</span>
-                  <span className="text-[10px] text-[#667781]">Group</span>
-                </div>
-                <p className="text-[12px] text-[#667781] truncate">Department team chat</p>
-              </div>
-            </button>
-          );
-        })}
-
-        {filteredPeople.map((p) => {
-          const selected = activeRoom.roomType === 'direct' && String(activeRoom.target) === String(p._id);
-          return (
-            <button
-              key={p._id}
-              type="button"
-              onClick={() =>
-                handleSelectRoom({
-                  roomType: 'direct',
-                  target: String(p._id),
-                  name: p.name,
-                  subtitle: p.role === 'admin' ? 'Admin' : p.department || p.designation || 'Staff'
-                })
-              }
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 border-b border-[#F0F2F5] text-left transition cursor-pointer ${
-                selected ? 'bg-[#F0F2F5]' : 'hover:bg-[#F5F6F6]'
-              }`}
-            >
-              <div
-                className={`w-11 h-11 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0 ${
-                  p.role === 'admin' ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-700'
+            {showGlobal && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleSelectRoom({
+                    roomType: 'global',
+                    target: '',
+                    name: 'Everyone',
+                    subtitle: 'Company-wide channel · All staff & admin'
+                  })
+                }
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition cursor-pointer relative ${
+                  activeRoom.roomType === 'global'
+                    ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80'
+                    : 'text-slate-700 hover:bg-slate-200/50'
                 }`}
               >
-                {getInitials(p.name)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[14px] font-medium text-[#111B21] truncate">{p.name}</span>
-                  {p.role === 'admin' && (
-                    <span className="text-[9.5px] font-semibold text-[#DC2C2B] bg-red-50 px-1.5 py-0.5 rounded-full">
-                      Admin
-                    </span>
-                  )}
-                </div>
-                <p className="text-[12px] text-[#667781] truncate">
-                  {p.role === 'admin' ? 'Administrator' : p.department || p.employeeId}
-                </p>
-              </div>
-            </button>
-          );
-        })}
-
-        {!showGlobal && filteredTeams.length === 0 && filteredPeople.length === 0 && (
-          <p className="text-xs text-[#667781] text-center py-8">No chats found.</p>
-        )}
-      </div>
-    </div>
-  );
-
-  const renderChatWindow = () => (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-slate-50">
-      {/* EMS Active Chat Header */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900 text-white shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {compact && (
-            <button
-              type="button"
-              onClick={() => setShowListOnCompact(true)}
-              className="p-1.5 rounded-full hover:bg-white/15 text-white cursor-pointer shrink-0"
-              aria-label="Back to chats"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          )}
-          <div className="w-9 h-9 rounded-full bg-[#DC2C2B] flex items-center justify-center text-xs font-semibold shrink-0">
-            {activeRoom.roomType === 'global' ? (
-              <Users className="w-4 h-4" />
-            ) : activeRoom.roomType === 'team' ? (
-              <Building2 className="w-4 h-4" />
-            ) : (
-              getInitials(activeRoom.name)
-            )}
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-[14px] font-semibold leading-tight truncate">{activeRoom.name}</h3>
-            <p className="text-[11px] text-slate-300 leading-tight truncate">{activeRoom.subtitle}</p>
-          </div>
-        </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/15 cursor-pointer shrink-0"
-            aria-label="Close chat"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-
-      {errorMsg && (
-        <div className="px-3.5 py-2 bg-rose-50 border-b border-rose-200 text-xs font-semibold text-rose-700 flex items-center justify-between">
-          <span className="truncate">{errorMsg}</span>
-          <button type="button" onClick={() => setErrorMsg('')} className="underline ml-2 cursor-pointer">
-            OK
-          </button>
-        </div>
-      )}
-
-      {/* Message Area */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-1.5"
-      >
-        {loadingMsgs ? (
-          <div className="h-full flex items-center justify-center gap-2 text-slate-500 text-xs">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading messages...
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center px-6">
-            <div className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 text-[11.5px]">
-              No messages yet. Say hi to start the conversation!
-            </div>
-          </div>
-        ) : (
-          messages.map((msg) => {
-            const isMine = String(msg.senderId) === userId;
-            const dateLabel = formatDateLabel(msg.createdAt);
-            const showDateDivider = dateLabel !== lastDateLabel;
-            lastDateLabel = dateLabel;
-            const canDelete = isMine || isAdmin;
-            const showSenderName = !isMine && activeRoom.roomType !== 'direct';
-
-            return (
-              <React.Fragment key={msg._id}>
-                {showDateDivider && (
-                  <div className="flex items-center justify-center my-2">
-                    <span className="px-3 py-1 rounded-lg bg-white/95 text-[#54656F] text-[10.5px] font-medium shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]">
-                      {dateLabel}
-                    </span>
-                  </div>
+                {activeRoom.roomType === 'global' && (
+                  <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#DC2C2B]" />
                 )}
+                <div className="w-7 h-7 rounded-md bg-[#DC2C2B]/10 text-[#DC2C2B] flex items-center justify-center shrink-0">
+                  <Users className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] font-semibold truncate">Everyone</div>
+                  <div className="text-[10.5px] text-slate-400 truncate">All staff & admin</div>
+                </div>
+              </button>
+            )}
 
-                <div className={`group flex items-end gap-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
-                  {canDelete && isMine && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(msg._id)}
-                      title="Delete message"
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded-full text-[#667781] hover:text-rose-600 cursor-pointer transition mb-1"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+            {filteredTeams.map((dept) => {
+              const selected = activeRoom.roomType === 'team' && activeRoom.target === dept;
+              return (
+                <button
+                  key={dept}
+                  type="button"
+                  onClick={() =>
+                    handleSelectRoom({
+                      roomType: 'team',
+                      target: dept,
+                      name: dept,
+                      subtitle: 'Department team channel'
+                    })
+                  }
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition cursor-pointer relative ${
+                    selected
+                      ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80'
+                      : 'text-slate-700 hover:bg-slate-200/50'
+                  }`}
+                >
+                  {selected && (
+                    <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#DC2C2B]" />
                   )}
+                  <div className="w-7 h-7 rounded-md bg-slate-200/70 text-slate-600 flex items-center justify-center shrink-0">
+                    <Hash className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-[12.5px] font-medium truncate">{dept}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
+        {filteredPeople.length > 0 && (
+          <div className="space-y-0.5">
+            <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Direct Messages
+            </p>
+            {filteredPeople.map((p) => {
+              const selected = activeRoom.roomType === 'direct' && String(activeRoom.target) === String(p._id);
+              return (
+                <button
+                  key={p._id}
+                  type="button"
+                  onClick={() =>
+                    handleSelectRoom({
+                      roomType: 'direct',
+                      target: String(p._id),
+                      name: p.name,
+                      subtitle: p.role === 'admin' ? 'Administrator · Private' : `${p.department || 'Staff'} · Private`
+                    })
+                  }
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition cursor-pointer relative ${
+                    selected
+                      ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80'
+                      : 'text-slate-700 hover:bg-slate-200/50'
+                  }`}
+                >
+                  {selected && (
+                    <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-[#DC2C2B]" />
+                  )}
                   <div
-                    className={`max-w-[82%] sm:max-w-[72%] px-3 py-1.5 rounded-xl shadow-[0_1px_1px_rgba(15,23,42,0.06)] ${
-                      isMine
-                        ? 'bg-slate-900 text-white rounded-tr-none'
-                        : 'bg-white border border-slate-200 text-slate-900 rounded-tl-none'
-                    }`}
+                    className={`w-7 h-7 rounded-md flex items-center justify-center text-[10.5px] font-bold shrink-0 ${getAvatarTone(
+                      p.name,
+                      p.role
+                    )}`}
                   >
-                    {showSenderName && (
-                      <div className={`text-[11px] font-semibold leading-tight mb-0.5 ${getSenderColor(msg.senderName)}`}>
-                        {msg.senderName}
-                        {msg.senderRole === 'admin' && (
-                          <span className="ml-1 text-[9px] font-semibold text-slate-500">(Admin)</span>
-                        )}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-end gap-x-2">
-                      <span className="text-[13px] whitespace-pre-wrap break-words leading-snug">
-                        {msg.text}
-                      </span>
-                      <span className={`text-[9.5px] ml-auto inline-flex items-center gap-0.5 leading-none pb-0.5 shrink-0 ${isMine ? 'text-slate-300' : 'text-slate-400'}`}>
-                        {formatTime(msg.createdAt)}
-                        {isMine && <CheckCheck className="w-3 h-3 text-slate-300" />}
-                      </span>
+                    {getInitials(p.name)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-medium truncate">{p.name}</div>
+                    <div className="text-[10.5px] text-slate-400 truncate">
+                      {p.role === 'admin' ? 'Admin' : p.department || p.employeeId}
                     </div>
                   </div>
-
-                  {canDelete && !isMine && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(msg._id)}
-                      title="Delete message"
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded-full text-[#667781] hover:text-rose-600 cursor-pointer transition mb-1"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              </React.Fragment>
-            );
-          })
+                </button>
+              );
+            })}
+          </div>
         )}
-        <div ref={bottomRef} />
-      </div>
 
-      {/* WhatsApp Input Bar */}
-      <form
-        onSubmit={handleSend}
-        className="flex items-center gap-2 px-2.5 py-2 bg-[#F0F2F5] shrink-0"
-      >
-        <input
-          type="text"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Type a message"
-          maxLength={2000}
-          className="flex-1 px-4 py-2 rounded-full bg-white text-[13.5px] text-[#111B21] placeholder:text-[#667781] outline-none shadow-[0_1px_1px_rgba(11,20,26,0.06)]"
-        />
-        <button
-          type="submit"
-          disabled={!text.trim() || sending}
-          className="w-10 h-10 rounded-full bg-[#DC2C2B] hover:bg-[#b82221] disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs"
-          aria-label="Send"
-        >
-          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-        </button>
-      </form>
+        {!showGlobal && filteredTeams.length === 0 && filteredPeople.length === 0 && (
+          <p className="text-xs text-slate-400 text-center py-8">No matching channels or members.</p>
+        )}
+      </div>
     </div>
   );
+
+  const renderChatWindow = () => {
+    let lastDateLabel = '';
+    let prevSenderId = '';
+    let prevCreatedAt = 0;
+
+    return (
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-white">
+        {/* Clean Editorial Header */}
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-white shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {compact && (
+              <button
+                type="button"
+                onClick={() => setShowListOnCompact(true)}
+                className="p-1.5 -ml-1 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
+                aria-label="Back to channels"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                activeRoom.roomType === 'global'
+                  ? 'bg-[#DC2C2B]/10 text-[#DC2C2B]'
+                  : activeRoom.roomType === 'team'
+                  ? 'bg-slate-100 text-slate-700'
+                  : 'bg-slate-900 text-white'
+              }`}
+            >
+              {activeRoom.roomType === 'global' ? (
+                <Users className="w-4 h-4" />
+              ) : activeRoom.roomType === 'team' ? (
+                <Hash className="w-4 h-4" />
+              ) : (
+                getInitials(activeRoom.name)
+              )}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[14px] font-bold text-slate-900 leading-tight truncate">
+                {activeRoom.name}
+              </h3>
+              <p className="text-[11px] text-slate-500 leading-tight truncate">
+                {activeRoom.subtitle}
+              </p>
+            </div>
+          </div>
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer shrink-0"
+              aria-label="Close chat"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {errorMsg && (
+          <div className="px-4 py-2 bg-rose-50 border-b border-rose-200 text-xs font-medium text-rose-700 flex items-center justify-between">
+            <span className="truncate">{errorMsg}</span>
+            <button type="button" onClick={() => setErrorMsg('')} className="underline ml-2 cursor-pointer">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Unified Left-Aligned Message Feed (Unique to SM Groups — NOT WhatsApp bubbles) */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3">
+          {loadingMsgs ? (
+            <div className="h-full flex items-center justify-center gap-2 text-slate-400 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin" /> Loading conversation...
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center px-6">
+              <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mb-3">
+                <MessageSquare className="w-5 h-5 text-slate-400" />
+              </div>
+              <p className="text-sm font-semibold text-slate-800">
+                Start talking in {activeRoom.name}
+              </p>
+              <p className="text-xs text-slate-400 mt-1 max-w-xs">
+                Messages here are visible only to {activeRoom.roomType === 'global' ? 'SM Groups staff & admin' : activeRoom.roomType === 'team' ? `the ${activeRoom.name} team` : `you and ${activeRoom.name}`}.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              {messages.map((msg) => {
+                const isMine = String(msg.senderId) === userId;
+                const dateLabel = formatDateLabel(msg.createdAt);
+                const showDateDivider = dateLabel !== lastDateLabel;
+                const msgTimeMs = new Date(msg.createdAt).getTime();
+                const isGrouped =
+                  !showDateDivider &&
+                  prevSenderId === String(msg.senderId) &&
+                  msgTimeMs - prevCreatedAt < 5 * 60 * 1000;
+
+                lastDateLabel = dateLabel;
+                prevSenderId = String(msg.senderId);
+                prevCreatedAt = msgTimeMs;
+                const canDelete = isMine || isAdmin;
+
+                return (
+                  <React.Fragment key={msg._id}>
+                    {showDateDivider && (
+                      <div className="flex items-center gap-3 my-4">
+                        <div className="h-px bg-slate-200 flex-1" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {dateLabel}
+                        </span>
+                        <div className="h-px bg-slate-200 flex-1" />
+                      </div>
+                    )}
+
+                    <div
+                      className={`group relative flex items-start gap-3 px-2.5 -mx-2.5 rounded-lg transition-colors hover:bg-slate-50 ${
+                        isGrouped ? 'py-0.5' : 'pt-2.5 pb-1'
+                      } ${isMine ? 'border-l-2 border-[#DC2C2B]/70 bg-red-50/20 hover:bg-red-50/40' : ''}`}
+                    >
+                      {/* Avatar Column (only shown on first message of a group) */}
+                      <div className="w-8 shrink-0 flex justify-center">
+                        {isGrouped ? (
+                          <span className="text-[9.5px] text-slate-300 opacity-0 group-hover:opacity-100 leading-5 tabular-nums select-none">
+                            {formatTime(msg.createdAt).replace(' AM', '').replace(' PM', '')}
+                          </span>
+                        ) : (
+                          <div
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-bold ${getAvatarTone(
+                              msg.senderName,
+                              msg.senderRole
+                            )}`}
+                          >
+                            {getInitials(msg.senderName)}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Content Column */}
+                      <div className="flex-1 min-w-0">
+                        {!isGrouped && (
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mb-0.5">
+                            <span className="text-[13px] font-bold text-slate-900">
+                              {isMine ? 'You' : msg.senderName}
+                            </span>
+                            {msg.senderRole === 'admin' ? (
+                              <span className="text-[10px] font-semibold text-[#DC2C2B]">Admin</span>
+                            ) : msg.senderDepartment ? (
+                              <span className="text-[10.5px] text-slate-400">{msg.senderDepartment}</span>
+                            ) : null}
+                            <span className="text-[10.5px] text-slate-400 tabular-nums">
+                              {formatTime(msg.createdAt)}
+                            </span>
+                          </div>
+                        )}
+                        <p className="text-[13.5px] text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+                          {msg.text}
+                        </p>
+                      </div>
+
+                      {/* Hover Delete Action */}
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(msg._id)}
+                          title="Delete message"
+                          className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Clean Composer Card */}
+        <div className="p-3 bg-white border-t border-slate-100 shrink-0">
+          <form
+            onSubmit={handleSend}
+            className="flex items-center gap-2 pl-3.5 pr-1.5 py-1.5 rounded-xl bg-white border border-slate-200 focus-within:border-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition"
+          >
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={`Message ${activeRoom.roomType === 'direct' ? activeRoom.name : `# ${activeRoom.name}`}...`}
+              maxLength={2000}
+              className="flex-1 bg-transparent text-[13.5px] text-slate-900 placeholder:text-slate-400 outline-none py-1"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || sending}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-[#DC2C2B] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold transition cursor-pointer shrink-0"
+              aria-label="Send"
+            >
+              {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              {!compact && <span>Send</span>}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  };
 
   if (compact) {
     return (
@@ -591,7 +642,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   }
 
   return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-110px)] md:h-[calc(100vh-56px)] bg-white rounded-2xl border border-[#E9EDEF] shadow-sm overflow-hidden">
+    <div className="flex flex-col md:flex-row h-[calc(100vh-110px)] md:h-[calc(100vh-56px)] bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
       {renderSidebar()}
       {renderChatWindow()}
     </div>
