@@ -26,7 +26,7 @@ const FloatingTeamChat = () => {
         onClick={() => setOpen((v) => !v)}
         title={open ? 'Close Team Chat' : 'Open Team Chat (Everyone / Team / Person)'}
         aria-label="Open Team Chat"
-        className="fixed bottom-[198px] md:bottom-[152px] right-4 md:right-6 z-[70] w-12 h-12 rounded-full bg-slate-900 hover:bg-[#DC2C2B] text-white shadow-lg border-2 border-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
+        className="fixed bottom-[198px] md:bottom-[152px] right-4 md:right-6 z-[70] w-12 h-12 rounded-full bg-[#00A884] hover:bg-[#008F6F] text-white shadow-lg border-2 border-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer"
       >
         {open ? <X className="w-5 h-5" /> : <MessageSquare className="w-5 h-5" />}
       </button>
