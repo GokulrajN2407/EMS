@@ -307,21 +307,33 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   const filteredTeams = useMemo(() => {
     if (listFilter === 'people') return [];
     const q = search.trim().toLowerCase();
-    if (!q) return teams;
-    return teams.filter((t) => t.toLowerCase().includes(q));
-  }, [teams, search, listFilter]);
+    const list = q ? teams.filter((t) => t.toLowerCase().includes(q)) : [...teams];
+    return list.sort((a, b) => {
+      const tA = new Date(summaries[getRoomKeyForUi('team', a, userId)]?.lastMessage?.createdAt || 0).getTime();
+      const tB = new Date(summaries[getRoomKeyForUi('team', b, userId)]?.lastMessage?.createdAt || 0).getTime();
+      if (tB !== tA) return tB - tA;
+      return String(a).localeCompare(String(b));
+    });
+  }, [teams, search, listFilter, summaries, userId]);
 
   const filteredPeople = useMemo(() => {
     if (listFilter === 'groups') return [];
     const q = search.trim().toLowerCase();
-    if (!q) return people;
-    return people.filter(
-      (p) =>
-        String(p.name || '').toLowerCase().includes(q) ||
-        String(p.department || '').toLowerCase().includes(q) ||
-        String(p.employeeId || '').toLowerCase().includes(q)
-    );
-  }, [people, search, listFilter]);
+    const list = q
+      ? people.filter(
+          (p) =>
+            String(p.name || '').toLowerCase().includes(q) ||
+            String(p.department || '').toLowerCase().includes(q) ||
+            String(p.employeeId || '').toLowerCase().includes(q)
+        )
+      : [...people];
+    return list.sort((a, b) => {
+      const tA = new Date(summaries[getRoomKeyForUi('direct', String(a._id), userId)]?.lastMessage?.createdAt || 0).getTime();
+      const tB = new Date(summaries[getRoomKeyForUi('direct', String(b._id), userId)]?.lastMessage?.createdAt || 0).getTime();
+      if (tB !== tA) return tB - tA;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }, [people, search, listFilter, summaries, userId]);
 
   const showGlobal =
     listFilter !== 'people' &&
