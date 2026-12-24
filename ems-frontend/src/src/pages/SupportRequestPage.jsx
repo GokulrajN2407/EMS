@@ -763,7 +763,7 @@ export default function SupportRequestPage() {
                       {req.requestNumber}
                     </span>
                     <span className="text-slate-300">|</span>
-                    <span className="text-slate-700 font-medium">
+                    <span className="text-slate-800 font-semibold">
                       {req.department}
                     </span>
                     {req.priority && PRIORITY_STYLES[String(req.priority).toLowerCase()] && (
@@ -786,8 +786,8 @@ export default function SupportRequestPage() {
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     {req.createdAt && (
-                      <div className="text-xs text-slate-500 inline-flex items-center gap-1.5 font-medium">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <div className="text-xs text-slate-700 inline-flex items-center gap-1.5 font-semibold">
+                        <Clock className="w-3.5 h-3.5 text-slate-600" />
                         <span>
                           {new Date(req.createdAt).toLocaleString('en-IN', {
                             day: '2-digit',
@@ -818,10 +818,10 @@ export default function SupportRequestPage() {
                   {/* Title & Description */}
                   <div className="space-y-1">
                     <h3 className="text-[15px] font-bold text-slate-900 leading-snug">{req.title}</h3>
-                    <p className="text-[13px] text-slate-600 leading-relaxed">{req.description}</p>
+                    <p className="text-[13px] text-slate-800 leading-relaxed">{req.description}</p>
                     {req.referenceData && (
-                      <p className="text-xs text-slate-600 pt-0.5">
-                        <span className="font-semibold text-slate-800">Reference Note:</span> {req.referenceData}
+                      <p className="text-xs text-slate-800 pt-0.5">
+                        <span className="font-semibold text-slate-900">Reference Note:</span> {req.referenceData}
                       </p>
                     )}
                     {req.proofRemark && (
@@ -840,7 +840,7 @@ export default function SupportRequestPage() {
                       { label: 'Assigned To', value: req.assignedMemberName || req.targetTeamLeaderName || 'All Team Members' }
                     ].map((col) => (
                       <div key={col.label} className="text-center px-2.5 py-0.5 min-w-0">
-                        <div className="text-[10.5px] font-medium text-slate-400">{col.label}</div>
+                        <div className="text-[10.5px] font-semibold text-slate-600">{col.label}</div>
                         <div className="text-xs font-bold text-slate-900 truncate mt-0.5">{col.value}</div>
                       </div>
                     ))}
@@ -863,7 +863,7 @@ export default function SupportRequestPage() {
                                       ? 'bg-slate-900 border-slate-900 text-white'
                                       : current
                                       ? 'bg-[#DC2C2B] border-[#DC2C2B] text-white ring-2 ring-red-100'
-                                      : 'bg-white border-slate-300 text-slate-400'
+                                      : 'bg-white border-slate-400 text-slate-600'
                                   }`}
                                 >
                                   <StepIcon className="w-3.5 h-3.5" />
@@ -874,7 +874,7 @@ export default function SupportRequestPage() {
                                       ? 'text-slate-900'
                                       : current
                                       ? 'text-[#DC2C2B]'
-                                      : 'text-slate-400'
+                                      : 'text-slate-600'
                                   }`}
                                 >
                                   {step.label}
