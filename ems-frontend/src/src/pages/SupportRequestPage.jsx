@@ -336,7 +336,7 @@ export default function SupportRequestPage() {
       await api.patch(`/support-requests/${id}/requester-verify`, { action, remark: remarkText });
       toast.success(
         action === 'approve'
-          ? 'Verified! Sent to Admin for final approval'
+          ? 'Proof accepted & request marked Resolved!'
           : 'Remark sent back to team for re-upload'
       );
       setRemarkInput('');
@@ -939,16 +939,16 @@ export default function SupportRequestPage() {
                       <button
                         onClick={() =>
                           setConfirmAction({
-                            title: 'Verify Proof & Send to Admin?',
-                            message: `Confirm you checked the proof documents for ${req.requestNumber} — ${req.title}. This will forward it to Admin for final approval.`,
-                            confirmLabel: 'Yes, Verify & Send',
+                            title: 'Accept Proof & Resolve?',
+                            message: `Confirm you checked the proof documents for ${req.requestNumber} — ${req.title}. This will mark the request Approved & Resolved immediately.`,
+                            confirmLabel: 'Yes, Accept & Resolve',
                             variant: 'teal',
                             onConfirm: () => handleRequesterVerify(req._id, 'approve')
                           })
                         }
                         className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Verify Proof & Send to Admin
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Accept Proof & Resolve
                       </button>
                       <button
                         onClick={() => {
@@ -1120,16 +1120,16 @@ export default function SupportRequestPage() {
                             type="button"
                             onClick={() =>
                               setConfirmAction({
-                                title: 'Verify Proof & Send to Admin?',
-                                message: `Confirm you checked the proof documents for ${viewDocsReq.req.requestNumber}. This will forward it to Admin for final approval.`,
-                                confirmLabel: 'Yes, Verify & Send',
+                                title: 'Accept Proof & Resolve?',
+                                message: `Confirm you checked the proof documents for ${viewDocsReq.req.requestNumber}. This will mark the request Approved & Resolved immediately.`,
+                                confirmLabel: 'Yes, Accept & Resolve',
                                 variant: 'teal',
                                 onConfirm: () => handleRequesterVerify(viewDocsReq.req._id, 'approve')
                               })
                             }
                             className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg"
                           >
-                            Verify & Send to Admin
+                            Accept Proof & Resolve
                           </button>
                         </div>
                       )}

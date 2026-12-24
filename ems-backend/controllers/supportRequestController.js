@@ -373,14 +373,14 @@ export const requesterVerifyAction = async (req, res) => {
     }
 
     if (action === 'approve') {
-      doc.status = 'pending_admin_approval';
+      doc.status = 'resolved';
       doc.proofRemark = '';
       doc.approvalHistory.push({
         stage: 'department_head',
         action: 'approved',
         byName: req.user.name || req.user.email,
         byId: req.user._id,
-        remarks: 'Proof verified by raised team'
+        remarks: 'Proof verified & accepted (Final Approval) by requesting team'
       });
     } else if (action === 'remark') {
       const text = String(remark || '').trim();
