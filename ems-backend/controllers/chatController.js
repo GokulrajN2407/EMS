@@ -117,11 +117,18 @@ export const getMessages = async (req, res) => {
     if (after) {
       const afterDate = new Date(after);
       if (!Number.isNaN(afterDate.getTime())) {
-        const newer = await ChatMessage.find({ ...baseFilter, createdAt: { $gt: afterDate } })
-          .sort({ createdAt: 1 })
-          .limit(100)
-          .lean();
-        return res.json({ messages: newer });
+        const [newer, myReceipts] = await Promise.all([
+          ChatMessage.find({ ...baseFilter, createdAt: { $gt: afterDate } })
+            .sort({ createdAt: 1 })
+            .limit(100)
+            .lean(),
+          ChatMessage.find({ ...baseFilter, senderId: req.user._id })
+            .sort({ createdAt: -1 })
+            .limit(60)
+            .select('_id readBy')
+            .lean()
+        ]);
+        return res.json({ messages: newer, readReceipts: myReceipts });
       }
     }
 
@@ -175,12 +182,139 @@ export const sendMessage = async (req, res) => {
       senderDepartment: req.user.department || (req.user.role === 'admin' ? 'Admin' : ''),
       recipientId: resolved.recipientId || null,
       recipientName,
-      text
+      text,
+      readBy: [req.user._id]
     });
 
     res.status(201).json({ success: true, message: msg });
   } catch (err) {
     res.status(500).json({ message: 'Failed to send message', error: err.message });
+  }
+};
+
+// GET /api/chat/summary — last message & unread badge count per accessible room
+export const getSummary = async (req, res) => {
+  try {
+    const myId = String(req.user._id);
+    const myObjId = new mongoose.Types.ObjectId(myId);
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+
+    const accessibleOr = [
+      { roomKey: 'global' },
+      { roomKey: { $exists: false } },
+      { roomType: 'direct', senderId: myObjId },
+      { roomType: 'direct', recipientId: myObjId }
+    ];
+
+    if (isAdmin) {
+      accessibleOr.push({ roomType: 'team' });
+    } else if (req.user.department && String(req.user.department).trim()) {
+      accessibleOr.push({ roomKey: `team:${normDept(req.user.department)}` });
+    }
+
+    const matchStage = { $or: accessibleOr };
+
+    const [lastMsgs, unreadAgg] = await Promise.all([
+      ChatMessage.aggregate([
+        { $match: matchStage },
+        {
+          $addFields: {
+            effectiveRoomKey: { $ifNull: ['$roomKey', 'global'] }
+          }
+        },
+        { $sort: { createdAt: -1 } },
+        {
+          $group: {
+            _id: '$effectiveRoomKey',
+            lastMessage: {
+              $first: {
+                _id: '$_id',
+                text: '$text',
+                senderId: '$senderId',
+                senderName: '$senderName',
+                createdAt: '$createdAt',
+                roomType: '$roomType'
+              }
+            }
+          }
+        }
+      ]),
+      ChatMessage.aggregate([
+        {
+          $match: {
+            $and: [
+              matchStage,
+              { senderId: { $ne: myObjId } },
+              { readBy: { $ne: myObjId } }
+            ]
+          }
+        },
+        {
+          $addFields: {
+            effectiveRoomKey: { $ifNull: ['$roomKey', 'global'] }
+          }
+        },
+        {
+          $group: {
+            _id: '$effectiveRoomKey',
+            count: { $sum: 1 }
+          }
+        }
+      ])
+    ]);
+
+    const rooms = {};
+    for (const item of lastMsgs) {
+      rooms[item._id] = {
+        lastMessage: item.lastMessage,
+        unreadCount: 0
+      };
+    }
+
+    let totalUnread = 0;
+    for (const item of unreadAgg) {
+      if (!rooms[item._id]) {
+        rooms[item._id] = { lastMessage: null, unreadCount: 0 };
+      }
+      rooms[item._id].unreadCount = item.count;
+      totalUnread += item.count;
+    }
+
+    res.json({ rooms, totalUnread });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load chat summary', error: err.message });
+  }
+};
+
+// PATCH /api/chat/read
+export const markRoomRead = async (req, res) => {
+  try {
+    const roomType = String(req.body?.roomType || 'global').trim();
+    const target = String(req.body?.target || '').trim();
+    const resolved = buildRoomKey(req.user, roomType, target);
+    if (resolved.error) {
+      return res.status(403).json({ message: resolved.error });
+    }
+
+    const baseFilter =
+      resolved.roomType === 'global'
+        ? { $or: [{ roomKey: 'global' }, { roomKey: { $exists: false } }] }
+        : { roomKey: resolved.roomKey };
+
+    const result = await ChatMessage.updateMany(
+      {
+        ...baseFilter,
+        senderId: { $ne: req.user._id },
+        readBy: { $ne: req.user._id }
+      },
+      {
+        $addToSet: { readBy: req.user._id }
+      }
+    );
+
+    res.json({ success: true, modifiedCount: result.modifiedCount || 0 });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to mark messages read', error: err.message });
   }
 };
 

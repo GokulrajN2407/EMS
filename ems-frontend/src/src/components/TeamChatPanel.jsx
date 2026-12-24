@@ -8,7 +8,9 @@ import {
   X,
   Users,
   Building2,
-  MessageCircle
+  MessageCircle,
+  Check,
+  CheckCheck
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
@@ -56,10 +58,43 @@ const getAvatarColor = (name = '', role = '') => {
   return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
 };
 
+const getRoomKeyForUi = (roomType, target, userId) => {
+  if (roomType === 'team') return `team:${String(target || '').trim().toLowerCase()}`;
+  if (roomType === 'direct' && target && userId) {
+    return `dm:${[String(userId), String(target)].sort().join(':')}`;
+  }
+  return 'global';
+};
+
+const formatPreviewTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) {
+    return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  }
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};
+
+const formatLastPreview = (lastMsg, roomType, userId) => {
+  if (!lastMsg?.text) return '';
+  if (String(lastMsg.senderId) === String(userId)) return `You: ${lastMsg.text}`;
+  if (roomType !== 'direct') {
+    const first = String(lastMsg.senderName || 'Staff').trim().split(/\s+/)[0];
+    return `${first}: ${lastMsg.text}`;
+  }
+  return lastMsg.text;
+};
+
 const TeamChatPanel = ({ compact = false, onClose }) => {
   const { user } = useContext(AuthContext);
   const [teams, setTeams] = useState([]);
   const [people, setPeople] = useState([]);
+  const [summaries, setSummaries] = useState({});
   const [search, setSearch] = useState('');
   const [listFilter, setListFilter] = useState('all'); // 'all' | 'groups' | 'people'
   const [activeRoom, setActiveRoom] = useState({
@@ -94,6 +129,33 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
     return el.scrollHeight - el.scrollTop - el.clientHeight < 140;
   };
 
+  const fetchSummary = useCallback(async () => {
+    try {
+      const res = await API.get('/chat/summary', { headers: { 'x-skip-cache': 'true' } });
+      if (res.data?.rooms && typeof res.data.rooms === 'object') {
+        setSummaries(res.data.rooms);
+      }
+    } catch {
+      // silent
+    }
+  }, []);
+
+  const markRoomAsRead = useCallback(async (room) => {
+    const key = getRoomKeyForUi(room.roomType, room.target, userId);
+    setSummaries((prev) => {
+      if (!prev[key]?.unreadCount) return prev;
+      return {
+        ...prev,
+        [key]: { ...prev[key], unreadCount: 0 }
+      };
+    });
+    try {
+      await API.patch('/chat/read', { roomType: room.roomType, target: room.target });
+    } catch {
+      // silent
+    }
+  }, [userId]);
+
   useEffect(() => {
     let active = true;
     API.get('/chat/contacts', { headers: { 'x-skip-cache': 'true' } })
@@ -103,10 +165,13 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         setPeople(Array.isArray(res.data?.people) ? res.data.people : []);
       })
       .catch(() => {});
+    fetchSummary();
+    const sumTimer = setInterval(fetchSummary, 4000);
     return () => {
       active = false;
+      clearInterval(sumTimer);
     };
-  }, []);
+  }, [fetchSummary]);
 
   const loadRoomMessages = useCallback(async (room) => {
     const currentKey = `${room.roomType}:${room.target}`;
@@ -125,6 +190,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
       if (list.length > 0) {
         lastTimestampRef.current = list[list.length - 1].createdAt;
       }
+      markRoomAsRead(room);
       setTimeout(() => scrollToBottom(false), 50);
     } catch (err) {
       if (roomKeyRef.current === currentKey) {
@@ -134,7 +200,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
     } finally {
       if (roomKeyRef.current === currentKey) setLoadingMsgs(false);
     }
-  }, []);
+  }, [markRoomAsRead]);
 
   const pollRoomMessages = useCallback(async () => {
     const room = activeRoom;
@@ -146,23 +212,41 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
       const res = await API.get(`/chat?${params.toString()}`, { headers: { 'x-skip-cache': 'true' } });
       if (roomKeyRef.current !== currentKey) return;
       const incoming = Array.isArray(res.data?.messages) ? res.data.messages : [];
-      if (incoming.length === 0) return;
+      const readReceipts = Array.isArray(res.data?.readReceipts) ? res.data.readReceipts : [];
 
-      const shouldScroll = isNearBottom();
-      setMessages((prev) => {
-        const seen = new Set(prev.map((m) => m._id));
-        const merged = [...prev];
-        incoming.forEach((m) => {
-          if (!seen.has(m._id)) merged.push(m);
+      if (incoming.length > 0 || readReceipts.length > 0) {
+        const shouldScroll = incoming.length > 0 && isNearBottom();
+        const receiptMap = new Map(readReceipts.map((r) => [String(r._id), r.readBy || []]));
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => String(m._id)));
+          let changed = false;
+          const merged = prev.map((m) => {
+            const updatedReadBy = receiptMap.get(String(m._id));
+            if (updatedReadBy && updatedReadBy.length !== (m.readBy?.length || 0)) {
+              changed = true;
+              return { ...m, readBy: updatedReadBy };
+            }
+            return m;
+          });
+          incoming.forEach((m) => {
+            if (!seen.has(String(m._id))) {
+              merged.push(m);
+              changed = true;
+            }
+          });
+          return changed ? merged : prev;
         });
-        return merged;
-      });
-      lastTimestampRef.current = incoming[incoming.length - 1].createdAt;
-      if (shouldScroll) setTimeout(() => scrollToBottom(true), 40);
+        if (incoming.length > 0) {
+          lastTimestampRef.current = incoming[incoming.length - 1].createdAt;
+          const hasFromOthers = incoming.some((m) => String(m.senderId) !== userId);
+          if (hasFromOthers) markRoomAsRead(room);
+          if (shouldScroll) setTimeout(() => scrollToBottom(true), 40);
+        }
+      }
     } catch {
       // silent poll
     }
-  }, [activeRoom]);
+  }, [activeRoom, userId, markRoomAsRead]);
 
   useEffect(() => {
     loadRoomMessages(activeRoom);
@@ -195,6 +279,11 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
       if (newMsg?._id) {
         setMessages((prev) => (prev.some((m) => m._id === newMsg._id) ? prev : [...prev, newMsg]));
         lastTimestampRef.current = newMsg.createdAt;
+        const rKey = getRoomKeyForUi(activeRoom.roomType, activeRoom.target, userId);
+        setSummaries((prev) => ({
+          ...prev,
+          [rKey]: { lastMessage: newMsg, unreadCount: 0 }
+        }));
       }
       setText('');
       setTimeout(() => scrollToBottom(true), 40);
@@ -303,37 +392,65 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
 
       {/* Rooms & People List */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {showGlobal && (
-          <button
-            type="button"
-            onClick={() =>
-              handleSelectRoom({
-                roomType: 'global',
-                target: '',
-                name: 'Everyone',
-                subtitle: `Company-wide group · ${people.length + 1} members`
-              })
-            }
-            className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition cursor-pointer ${
-              activeRoom.roomType === 'global'
-                ? 'bg-blue-600 text-white border border-blue-700 shadow-sm'
-                : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
-            }`}
-          >
-            <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-              activeRoom.roomType === 'global' ? 'bg-white/20 text-white' : 'bg-blue-600 text-white shadow-xs'
-            }`}>
-              <Users className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-1.5">
-                <span className={`text-[13px] font-bold truncate ${activeRoom.roomType === 'global' ? 'text-white' : 'text-slate-900'}`}>Everyone</span>
-                <span className={`text-[10px] font-semibold ${activeRoom.roomType === 'global' ? 'text-blue-100' : 'text-blue-700'}`}>Common</span>
+        {showGlobal && (() => {
+          const sum = summaries.global;
+          const lastPreview = formatLastPreview(sum?.lastMessage, 'global', userId);
+          const unread = activeRoom.roomType === 'global' ? 0 : (sum?.unreadCount || 0);
+          return (
+            <button
+              type="button"
+              onClick={() =>
+                handleSelectRoom({
+                  roomType: 'global',
+                  target: '',
+                  name: 'Everyone',
+                  subtitle: `Company-wide group · ${people.length + 1} members`
+                })
+              }
+              className={`w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl text-left transition cursor-pointer ${
+                activeRoom.roomType === 'global'
+                  ? 'bg-blue-600 text-white border border-blue-700 shadow-sm'
+                  : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
+              }`}
+            >
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                activeRoom.roomType === 'global' ? 'bg-white/20 text-white' : 'bg-blue-600 text-white shadow-xs'
+              }`}>
+                <Users className="w-4 h-4" />
               </div>
-              <p className={`text-[11px] truncate ${activeRoom.roomType === 'global' ? 'text-blue-100' : 'text-slate-500'}`}>All staff & admin</p>
-            </div>
-          </button>
-        )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className={`text-[13px] font-bold truncate ${activeRoom.roomType === 'global' ? 'text-white' : 'text-slate-900'}`}>Everyone</span>
+                  <span className={`text-[10px] font-medium shrink-0 tabular-nums ${
+                    activeRoom.roomType === 'global'
+                      ? 'text-blue-100'
+                      : unread > 0
+                      ? 'text-emerald-600 font-bold'
+                      : 'text-slate-400'
+                  }`}>
+                    {sum?.lastMessage ? formatPreviewTime(sum.lastMessage.createdAt) : 'Common'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                  <p className={`text-[11px] truncate ${
+                    activeRoom.roomType === 'global'
+                      ? 'text-blue-100'
+                      : unread > 0
+                      ? 'text-slate-800 font-semibold'
+                      : 'text-slate-500'
+                  }`}>
+                    {lastPreview || 'All staff & admin'}
+                  </p>
+                  {unread > 0 && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                      {unread > 99 ? '99+' : unread}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </button>
+          );
+        })()}
 
         {filteredTeams.length > 0 && (
           <div className="pt-2">
@@ -343,6 +460,10 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
             <div className="space-y-0.5">
               {filteredTeams.map((dept) => {
                 const selected = activeRoom.roomType === 'team' && activeRoom.target === dept;
+                const rKey = getRoomKeyForUi('team', dept, userId);
+                const sum = summaries[rKey];
+                const lastPreview = formatLastPreview(sum?.lastMessage, 'team', userId);
+                const unread = selected ? 0 : (sum?.unreadCount || 0);
                 return (
                   <button
                     key={dept}
@@ -367,8 +488,28 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className={`text-[13px] font-semibold truncate ${selected ? 'text-white' : 'text-slate-900'}`}>{dept}</div>
-                      <p className={`text-[11px] truncate ${selected ? 'text-blue-100' : 'text-slate-500'}`}>Team group</p>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className={`text-[13px] font-semibold truncate ${selected ? 'text-white' : 'text-slate-900'}`}>{dept}</span>
+                        {sum?.lastMessage && (
+                          <span className={`text-[10px] shrink-0 tabular-nums ${
+                            selected ? 'text-blue-100' : unread > 0 ? 'text-emerald-600 font-bold' : 'text-slate-400'
+                          }`}>
+                            {formatPreviewTime(sum.lastMessage.createdAt)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                        <p className={`text-[11px] truncate ${
+                          selected ? 'text-blue-100' : unread > 0 ? 'text-slate-800 font-semibold' : 'text-slate-500'
+                        }`}>
+                          {lastPreview || 'Team group'}
+                        </p>
+                        {unread > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                            {unread > 99 ? '99+' : unread}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );
@@ -385,6 +526,10 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
             <div className="space-y-0.5">
               {filteredPeople.map((p) => {
                 const selected = activeRoom.roomType === 'direct' && String(activeRoom.target) === String(p._id);
+                const rKey = getRoomKeyForUi('direct', String(p._id), userId);
+                const sum = summaries[rKey];
+                const lastPreview = formatLastPreview(sum?.lastMessage, 'direct', userId);
+                const unread = selected ? 0 : (sum?.unreadCount || 0);
                 return (
                   <button
                     key={p._id}
@@ -413,17 +558,32 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className={`text-[13px] font-semibold truncate ${selected ? 'text-white' : 'text-slate-900'}`}>{p.name}</span>
-                        {p.role === 'admin' && (
+                        {sum?.lastMessage ? (
+                          <span className={`text-[10px] shrink-0 tabular-nums ${
+                            selected ? 'text-blue-100' : unread > 0 ? 'text-emerald-600 font-bold' : 'text-slate-400'
+                          }`}>
+                            {formatPreviewTime(sum.lastMessage.createdAt)}
+                          </span>
+                        ) : p.role === 'admin' ? (
                           <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${
                             selected ? 'bg-white/20 text-white' : 'text-blue-700 bg-blue-100'
                           }`}>
                             Admin
                           </span>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                        <p className={`text-[11px] truncate ${
+                          selected ? 'text-blue-100' : unread > 0 ? 'text-slate-800 font-semibold' : 'text-slate-500'
+                        }`}>
+                          {lastPreview || (p.role === 'admin' ? 'Admin' : p.department || p.employeeId)}
+                        </p>
+                        {unread > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                            {unread > 99 ? '99+' : unread}
+                          </span>
                         )}
                       </div>
-                      <p className={`text-[11px] truncate ${selected ? 'text-blue-100' : 'text-slate-500'}`}>
-                        {p.role === 'admin' ? 'Admin' : p.department || p.employeeId}
-                      </p>
                     </div>
                   </button>
                 );
@@ -609,13 +769,38 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                         {msg.text}
                       </div>
 
-                      <span
-                        className={`text-[10px] text-slate-400 mt-0.5 px-1 tabular-nums ${
-                          isGrouped ? 'hidden group-hover:inline' : ''
-                        }`}
-                      >
-                        {formatTime(msg.createdAt)}
-                      </span>
+                      {(() => {
+                        const seenByOthers = isMine
+                          ? (Array.isArray(msg.readBy) ? msg.readBy : []).filter(
+                              (id) => String(id) !== userId
+                            ).length
+                          : 0;
+                        const isSeen = seenByOthers > 0;
+                        const seenTitle =
+                          activeRoom.roomType === 'direct'
+                            ? isSeen
+                              ? 'Seen'
+                              : 'Sent'
+                            : isSeen
+                            ? `Seen by ${seenByOthers}`
+                            : 'Sent';
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] text-slate-400 mt-0.5 px-1 tabular-nums ${
+                              isGrouped && !isMine ? 'hidden group-hover:inline-flex' : ''
+                            }`}
+                            title={isMine ? seenTitle : undefined}
+                          >
+                            <span>{formatTime(msg.createdAt)}</span>
+                            {isMine &&
+                              (isSeen ? (
+                                <CheckCheck className="w-3.5 h-3.5 text-sky-500" />
+                              ) : (
+                                <Check className="w-3.5 h-3.5 text-slate-400" />
+                              ))}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     {/* Delete button (right of other's bubble for Admin) */}

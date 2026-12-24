@@ -47,9 +47,13 @@ const chatMessageSchema = new mongoose.Schema({
     required: [true, 'Message text is required'],
     trim: true,
     maxlength: 2000
-  }
+  },
+  readBy: [{
+    type: mongoose.Schema.Types.ObjectId
+  }]
 }, { timestamps: true });
 
 chatMessageSchema.index({ roomKey: 1, createdAt: -1 });
+chatMessageSchema.index({ recipientId: 1, createdAt: -1 });
 
 export default mongoose.model('ChatMessage', chatMessageSchema);
