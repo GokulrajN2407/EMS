@@ -17,7 +17,7 @@ import * as XLSX from 'xlsx';
 import { downloadFile } from '../utils/downloadFile';
 import toast from 'react-hot-toast';
 import api from '../services/api';
-import useAuthStore from '../store/authStore';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_BADGES = {
   pending_dept_head: 'bg-amber-100 text-amber-800',
@@ -142,7 +142,7 @@ function ExcelPreview({ url }) {
 }
 
 export default function SupportRequestPage() {
-  const { user } = useAuthStore();
+  const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -562,9 +562,8 @@ export default function SupportRequestPage() {
               }}
               onDragLeave={() => setDragActive(false)}
               onDrop={handleDrop}
-              className={`relative border-2 border-dashed rounded-2xl p-6 text-center transition ${
-                dragActive ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-gray-50 hover:border-gray-300'
-              }`}
+              className={`relative border-2 border-dashed rounded-2xl p-6 text-center transition ${dragActive ? 'border-red-500 bg-red-50' : 'border-gray-200 bg-gray-50 hover:border-gray-300'
+                }`}
             >
               <UploadCloud className="w-8 h-8 mx-auto text-red-500 mb-2" />
               <p className="text-sm font-semibold text-gray-700">
@@ -659,17 +658,15 @@ export default function SupportRequestPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                statusTab === tab.id
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${statusTab === tab.id
+                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold tabular-nums ${
-                  statusTab === tab.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-                }`}
+                className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold tabular-nums ${statusTab === tab.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                  }`}
               >
                 {tab.count}
               </span>
@@ -825,33 +822,30 @@ export default function SupportRequestPage() {
                           <React.Fragment key={step.key}>
                             <div className="flex items-center gap-1.5 shrink-0">
                               <span
-                                className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                                  done
-                                    ? 'bg-emerald-600 text-white'
-                                    : current
+                                className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${done
+                                  ? 'bg-emerald-600 text-white'
+                                  : current
                                     ? 'bg-blue-600 text-white'
                                     : 'bg-slate-200 text-slate-500'
-                                }`}
+                                  }`}
                               >
                                 {done ? '✓' : i + 1}
                               </span>
                               <span
-                                className={`text-[11px] font-medium ${
-                                  done
-                                    ? 'text-slate-800'
-                                    : current
+                                className={`text-[11px] font-medium ${done
+                                  ? 'text-slate-800'
+                                  : current
                                     ? 'text-blue-700 font-semibold'
                                     : 'text-slate-400'
-                                }`}
+                                  }`}
                               >
                                 {step.label}
                               </span>
                             </div>
                             {i < FLOW_STEPS.length - 1 && (
                               <div
-                                className={`flex-1 min-w-[20px] h-[1px] ${
-                                  activeStep > i ? 'bg-emerald-500' : 'bg-slate-200'
-                                }`}
+                                className={`flex-1 min-w-[20px] h-[1px] ${activeStep > i ? 'bg-emerald-500' : 'bg-slate-200'
+                                  }`}
                               />
                             )}
                           </React.Fragment>
@@ -865,329 +859,327 @@ export default function SupportRequestPage() {
                   )}
 
                   <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-                  {req.attachments?.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedDocIdx(0);
-                        setViewDocsReq({ req, mode: 'reference', docs: req.attachments });
-                      }}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-400 hover:border-blue-600 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5 shrink-0" />
-                      <span>View Reference Docs</span>
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold">
-                        {req.attachments.length}
-                      </span>
-                    </button>
-                  )}
-                  {req.proofAttachments?.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedDocIdx(0);
-                        setRemarkInput('');
-                        setViewDocsReq({ req, mode: 'proof', docs: req.proofAttachments });
-                      }}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-500 hover:border-emerald-600 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5 shrink-0" />
-                      <span>View Proof Docs</span>
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                        {req.proofAttachments.length}
-                      </span>
-                    </button>
-                  )}
-                </div>
-
-                {showAssignDropdown && (
-                  <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-blue-900">
-                      Assign Target Team Leader / Member ({req.department}):
-                    </span>
-                    <select
-                      value={assignMemberMap[req._id] || ''}
-                      onChange={(e) =>
-                        setAssignMemberMap((prev) => ({ ...prev, [req._id]: e.target.value }))
-                      }
-                      className="flex-1 min-w-[200px] px-3 py-1.5 border border-blue-200 rounded-lg text-xs bg-white"
-                    >
-                      <option value="">Default (Team Leader / All Team Members)</option>
-                      {assignCandidates.map((emp) => (
-                        <option key={emp._id} value={emp._id}>
-                          {emp.name} {emp.designation ? `(${emp.designation})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {canTargetTeamUpload && (
-                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700">
-                        Upload Completion Proof Docs <span className="text-red-600">* Required</span>
-                      </span>
-                    </div>
-                    <div
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setProofDragReqId(req._id);
-                      }}
-                      onDragLeave={() => setProofDragReqId(null)}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        setProofDragReqId(null);
-                        if (e.dataTransfer?.files?.length) {
-                          addProofFiles(req._id, e.dataTransfer.files);
-                        }
-                      }}
-                      className={`border-2 border-dashed rounded-xl p-4 text-center transition ${
-                        proofDragReqId === req._id
-                          ? 'border-red-500 bg-red-50'
-                          : 'border-slate-300 hover:border-red-400 bg-white'
-                      }`}
-                    >
-                      <UploadCloud className="w-6 h-6 mx-auto text-red-500 mb-1" />
-                      <p className="text-xs font-semibold text-gray-700">
-                        Upload Completion Proof Docs — Drag & drop here, or{' '}
-                        <label className="text-red-600 hover:underline cursor-pointer">
-                          browse
-                          <input
-                            type="file"
-                            multiple
-                            accept="image/*,.pdf,.xls,.xlsx,.csv,.doc,.docx,.txt"
-                            onChange={(e) => {
-                              addProofFiles(req._id, e.target.files);
-                              e.target.value = '';
-                            }}
-                            className="hidden"
-                          />
-                        </label>
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        At least 1 document is required before submitting completion proof (max 10 files)
-                      </p>
-                    </div>
-                    {queuedProofs.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                        {queuedProofs.map((entry, idx) => {
-                          const f = entry.file || entry;
-                          const previewUrl = entry.previewUrl || '';
-                          const isImage = f.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name || '');
-                          const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
-                          return (
-                            <div
-                              key={`${f.name}-${idx}`}
-                              className="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-xl shadow-sm"
-                            >
-                              {isImage && previewUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setPrePreview({ url: previewUrl, name: f.name, isImage: true, isPdf: false })}
-                                  className="w-12 h-12 rounded-lg overflow-hidden border border-slate-200 shrink-0 hover:opacity-90"
-                                  title="Click to preview"
-                                >
-                                  <img
-                                    src={previewUrl}
-                                    alt={f.name}
-                                    className="w-full h-full object-cover"
-                                  />
-                                </button>
-                              ) : (
-                                <div className="w-12 h-12 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
-                                  <FileText className="w-5 h-5" />
-                                </div>
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-slate-800 truncate" title={f.name}>{f.name}</p>
-                                <p className="text-[10px] text-slate-400">{formatBytes(f.size)}</p>
-                                {(isImage || isPdf) && previewUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setPrePreview({ url: previewUrl, name: f.name, isImage, isPdf })}
-                                    className="text-[11px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1 mt-0.5"
-                                  >
-                                    <Eye className="w-3 h-3" /> Preview
-                                  </button>
-                                )}
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => removeProofFile(req._id, idx)}
-                                className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg shrink-0"
-                                title="Remove file"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {proofUploadProgress[req._id] > 0 && (
-                      <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 space-y-1">
-                        <div className="flex justify-between text-[11px] font-bold text-blue-800">
-                          <span>
-                            {proofUploadProgress[req._id] < 100 ? '⏳ Uploading proof documents...' : '✅ Upload Complete!'}
-                          </span>
-                          <span>{proofUploadProgress[req._id]}%</span>
-                        </div>
-                        <div className="w-full h-2 bg-blue-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-blue-600 transition-all duration-200"
-                            style={{ width: `${proofUploadProgress[req._id]}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-600">
-                        {queuedProofs.length > 0
-                          ? `${queuedProofs.length} file(s) ready to submit`
-                          : 'No proof files selected yet'}
-                      </span>
+                    {req.attachments?.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => handleUploadProof(req._id)}
-                        className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl"
+                        onClick={() => {
+                          setSelectedDocIdx(0);
+                          setViewDocsReq({ req, mode: 'reference', docs: req.attachments });
+                        }}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-400 hover:border-blue-600 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
                       >
-                        Submit Proof to Raised Team ({queuedProofs.length})
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>View Reference Docs</span>
+                        <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[11px] font-bold">
+                          {req.attachments.length}
+                        </span>
                       </button>
-                    </div>
+                    )}
+                    {req.proofAttachments?.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDocIdx(0);
+                          setRemarkInput('');
+                          setViewDocsReq({ req, mode: 'proof', docs: req.proofAttachments });
+                        }}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-white hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-500 hover:border-emerald-600 rounded-lg text-xs font-semibold shadow-sm active:scale-[0.98] transition cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
+                        <span>View Proof Docs</span>
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                          {req.proofAttachments.length}
+                        </span>
+                      </button>
+                    )}
                   </div>
-                )}
 
-                <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
-                  {canDeptHead && (
-                    <>
+                  {showAssignDropdown && (
+                    <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-blue-900">
+                        Assign Target Team Leader / Member ({req.department}):
+                      </span>
+                      <select
+                        value={assignMemberMap[req._id] || ''}
+                        onChange={(e) =>
+                          setAssignMemberMap((prev) => ({ ...prev, [req._id]: e.target.value }))
+                        }
+                        className="flex-1 min-w-[200px] px-3 py-1.5 border border-blue-200 rounded-lg text-xs bg-white"
+                      >
+                        <option value="">Default (Team Leader / All Team Members)</option>
+                        {assignCandidates.map((emp) => (
+                          <option key={emp._id} value={emp._id}>
+                            {emp.name} {emp.designation ? `(${emp.designation})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {canTargetTeamUpload && (
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-700">
+                          Upload Completion Proof Docs <span className="text-red-600">* Required</span>
+                        </span>
+                      </div>
+                      <div
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setProofDragReqId(req._id);
+                        }}
+                        onDragLeave={() => setProofDragReqId(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          setProofDragReqId(null);
+                          if (e.dataTransfer?.files?.length) {
+                            addProofFiles(req._id, e.dataTransfer.files);
+                          }
+                        }}
+                        className={`border-2 border-dashed rounded-xl p-4 text-center transition ${proofDragReqId === req._id
+                          ? 'border-red-500 bg-red-50'
+                          : 'border-slate-300 hover:border-red-400 bg-white'
+                          }`}
+                      >
+                        <UploadCloud className="w-6 h-6 mx-auto text-red-500 mb-1" />
+                        <p className="text-xs font-semibold text-gray-700">
+                          Upload Completion Proof Docs — Drag & drop here, or{' '}
+                          <label className="text-red-600 hover:underline cursor-pointer">
+                            browse
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/*,.pdf,.xls,.xlsx,.csv,.doc,.docx,.txt"
+                              onChange={(e) => {
+                                addProofFiles(req._id, e.target.files);
+                                e.target.value = '';
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          At least 1 document is required before submitting completion proof (max 10 files)
+                        </p>
+                      </div>
+                      {queuedProofs.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                          {queuedProofs.map((entry, idx) => {
+                            const f = entry.file || entry;
+                            const previewUrl = entry.previewUrl || '';
+                            const isImage = f.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name || '');
+                            const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+                            return (
+                              <div
+                                key={`${f.name}-${idx}`}
+                                className="flex items-center gap-2.5 p-2 bg-white border border-slate-200 rounded-xl shadow-sm"
+                              >
+                                {isImage && previewUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPrePreview({ url: previewUrl, name: f.name, isImage: true, isPdf: false })}
+                                    className="w-12 h-12 rounded-lg overflow-hidden border border-slate-200 shrink-0 hover:opacity-90"
+                                    title="Click to preview"
+                                  >
+                                    <img
+                                      src={previewUrl}
+                                      alt={f.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  </button>
+                                ) : (
+                                  <div className="w-12 h-12 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                                    <FileText className="w-5 h-5" />
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-semibold text-slate-800 truncate" title={f.name}>{f.name}</p>
+                                  <p className="text-[10px] text-slate-400">{formatBytes(f.size)}</p>
+                                  {(isImage || isPdf) && previewUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPrePreview({ url: previewUrl, name: f.name, isImage, isPdf })}
+                                      className="text-[11px] font-semibold text-blue-600 hover:underline inline-flex items-center gap-1 mt-0.5"
+                                    >
+                                      <Eye className="w-3 h-3" /> Preview
+                                    </button>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeProofFile(req._id, idx)}
+                                  className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg shrink-0"
+                                  title="Remove file"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {proofUploadProgress[req._id] > 0 && (
+                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-2.5 space-y-1">
+                          <div className="flex justify-between text-[11px] font-bold text-blue-800">
+                            <span>
+                              {proofUploadProgress[req._id] < 100 ? '⏳ Uploading proof documents...' : '✅ Upload Complete!'}
+                            </span>
+                            <span>{proofUploadProgress[req._id]}%</span>
+                          </div>
+                          <div className="w-full h-2 bg-blue-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-blue-600 transition-all duration-200"
+                              style={{ width: `${proofUploadProgress[req._id]}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-600">
+                          {queuedProofs.length > 0
+                            ? `${queuedProofs.length} file(s) ready to submit`
+                            : 'No proof files selected yet'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleUploadProof(req._id)}
+                          className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl"
+                        >
+                          Submit Proof to Raised Team ({queuedProofs.length})
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
+                    {canDeptHead && (
+                      <>
+                        <button
+                          onClick={() =>
+                            setConfirmAction({
+                              title: sameHead ? 'Confirm Dept Head Approval?' : 'Confirm Requester Head Approval?',
+                              message: `${req.requestNumber} — ${req.title}. ${sameHead
+                                ? 'This will approve the request and assign it to the selected target team.'
+                                : 'This will forward the request to the Target Department Head for assignment.'
+                                }`,
+                              confirmLabel: 'Yes, Approve',
+                              variant: 'emerald',
+                              onConfirm: () => handleDeptHeadAction(req, 'approve')
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />{' '}
+                          {sameHead ? 'Dept Head Approve & Assign Team' : 'Requester Head Approve'}
+                        </button>
+                        <button
+                          onClick={() =>
+                            setConfirmAction({
+                              title: 'Reject Support Request?',
+                              message: `Are you sure you want to reject ${req.requestNumber} — ${req.title}?`,
+                              confirmLabel: 'Yes, Reject',
+                              variant: 'red',
+                              onConfirm: () => handleDeptHeadAction(req, 'reject')
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Reject
+                        </button>
+                      </>
+                    )}
+                    {canSupportHead && (
+                      <>
+                        <button
+                          onClick={() =>
+                            setConfirmAction({
+                              title: 'Confirm Target Head Approval?',
+                              message: `Approve ${req.requestNumber} — ${req.title} and assign it to the selected team member?`,
+                              confirmLabel: 'Yes, Approve & Assign',
+                              variant: 'blue',
+                              onConfirm: () => handleSupportHeadAction(req, 'approve')
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Target Head Approve & Assign Team
+                        </button>
+                        <button
+                          onClick={() =>
+                            setConfirmAction({
+                              title: 'Reject Support Request?',
+                              message: `Are you sure you want to reject ${req.requestNumber} — ${req.title}?`,
+                              confirmLabel: 'Yes, Reject',
+                              variant: 'red',
+                              onConfirm: () => handleSupportHeadAction(req, 'reject')
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Reject
+                        </button>
+                      </>
+                    )}
+                    {canTargetTeamUpload && req.status === 'approved_for_member' && (
+                      <button
+                        onClick={() => handleMemberStatus(req._id, 'in_progress')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <Play className="w-3.5 h-3.5" /> Start Work
+                      </button>
+                    )}
+                    {canRequesterVerify && (
+                      <>
+                        <button
+                          onClick={() =>
+                            setConfirmAction({
+                              title: 'Accept Proof & Resolve?',
+                              message: `Confirm you checked the proof documents for ${req.requestNumber} — ${req.title}. This will mark the request Approved & Resolved immediately.`,
+                              confirmLabel: 'Yes, Accept & Resolve',
+                              variant: 'teal',
+                              onConfirm: () => handleRequesterVerify(req._id, 'approve')
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Accept Proof & Resolve
+                        </button>
+                        <button
+                          onClick={() => {
+                            const r = window.prompt('Enter remark for re-upload:');
+                            if (r && r.trim()) {
+                              setConfirmAction({
+                                title: 'Send Back for Re-upload?',
+                                message: `Send remark "${r.trim()}" back to the target team for ${req.requestNumber}?`,
+                                confirmLabel: 'Yes, Send Remark',
+                                variant: 'amber',
+                                onConfirm: () => handleRequesterVerify(req._id, 'remark', r.trim())
+                              });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg"
+                        >
+                          <Clock className="w-3.5 h-3.5" /> Remark & Re-upload
+                        </button>
+                      </>
+                    )}
+                    {canAdminApprove && (
                       <button
                         onClick={() =>
                           setConfirmAction({
-                            title: sameHead ? 'Confirm Dept Head Approval?' : 'Confirm Requester Head Approval?',
-                            message: `${req.requestNumber} — ${req.title}. ${
-                              sameHead
-                                ? 'This will approve the request and assign it to the selected target team.'
-                                : 'This will forward the request to the Target Department Head for assignment.'
-                            }`,
-                            confirmLabel: 'Yes, Approve',
+                            title: 'Confirm Final Admin Approval?',
+                            message: `This will mark ${req.requestNumber} — ${req.title} as Resolved & Approved.`,
+                            confirmLabel: 'Yes, Final Approve',
                             variant: 'emerald',
-                            onConfirm: () => handleDeptHeadAction(req, 'approve')
+                            onConfirm: () => handleAdminApprove(req._id)
                           })
                         }
                         className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />{' '}
-                        {sameHead ? 'Dept Head Approve & Assign Team' : 'Requester Head Approve'}
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Admin Final Approve
                       </button>
-                      <button
-                        onClick={() =>
-                          setConfirmAction({
-                            title: 'Reject Support Request?',
-                            message: `Are you sure you want to reject ${req.requestNumber} — ${req.title}?`,
-                            confirmLabel: 'Yes, Reject',
-                            variant: 'red',
-                            onConfirm: () => handleDeptHeadAction(req, 'reject')
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <XCircle className="w-3.5 h-3.5" /> Reject
-                      </button>
-                    </>
-                  )}
-                  {canSupportHead && (
-                    <>
-                      <button
-                        onClick={() =>
-                          setConfirmAction({
-                            title: 'Confirm Target Head Approval?',
-                            message: `Approve ${req.requestNumber} — ${req.title} and assign it to the selected team member?`,
-                            confirmLabel: 'Yes, Approve & Assign',
-                            variant: 'blue',
-                            onConfirm: () => handleSupportHeadAction(req, 'approve')
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Target Head Approve & Assign Team
-                      </button>
-                      <button
-                        onClick={() =>
-                          setConfirmAction({
-                            title: 'Reject Support Request?',
-                            message: `Are you sure you want to reject ${req.requestNumber} — ${req.title}?`,
-                            confirmLabel: 'Yes, Reject',
-                            variant: 'red',
-                            onConfirm: () => handleSupportHeadAction(req, 'reject')
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <XCircle className="w-3.5 h-3.5" /> Reject
-                      </button>
-                    </>
-                  )}
-                  {canTargetTeamUpload && req.status === 'approved_for_member' && (
-                    <button
-                      onClick={() => handleMemberStatus(req._id, 'in_progress')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"
-                    >
-                      <Play className="w-3.5 h-3.5" /> Start Work
-                    </button>
-                  )}
-                  {canRequesterVerify && (
-                    <>
-                      <button
-                        onClick={() =>
-                          setConfirmAction({
-                            title: 'Accept Proof & Resolve?',
-                            message: `Confirm you checked the proof documents for ${req.requestNumber} — ${req.title}. This will mark the request Approved & Resolved immediately.`,
-                            confirmLabel: 'Yes, Accept & Resolve',
-                            variant: 'teal',
-                            onConfirm: () => handleRequesterVerify(req._id, 'approve')
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Accept Proof & Resolve
-                      </button>
-                      <button
-                        onClick={() => {
-                          const r = window.prompt('Enter remark for re-upload:');
-                          if (r && r.trim()) {
-                            setConfirmAction({
-                              title: 'Send Back for Re-upload?',
-                              message: `Send remark "${r.trim()}" back to the target team for ${req.requestNumber}?`,
-                              confirmLabel: 'Yes, Send Remark',
-                              variant: 'amber',
-                              onConfirm: () => handleRequesterVerify(req._id, 'remark', r.trim())
-                            });
-                          }
-                        }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <Clock className="w-3.5 h-3.5" /> Remark & Re-upload
-                      </button>
-                    </>
-                  )}
-                  {canAdminApprove && (
-                    <button
-                      onClick={() =>
-                        setConfirmAction({
-                          title: 'Confirm Final Admin Approval?',
-                          message: `This will mark ${req.requestNumber} — ${req.title} as Resolved & Approved.`,
-                          confirmLabel: 'Yes, Final Approve',
-                          variant: 'emerald',
-                          onConfirm: () => handleAdminApprove(req._id)
-                        })
-                      }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Admin Final Approve
-                    </button>
-                  )}
-                </div>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -1223,9 +1215,8 @@ export default function SupportRequestPage() {
                       key={i}
                       type="button"
                       onClick={() => setSelectedDocIdx(i)}
-                      className={`w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border transition ${
-                        active ? 'bg-red-50 border-red-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                      }`}
+                      className={`w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border transition ${active ? 'bg-red-50 border-red-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                        }`}
                     >
                       {isImg ? (
                         <img src={fileUrl} alt={att.originalName} className="w-10 h-10 object-cover rounded-lg border shrink-0" />
@@ -1299,47 +1290,47 @@ export default function SupportRequestPage() {
                         (isAdmin ||
                           String(viewDocsReq.req.requestedBy?._id || viewDocsReq.req.requestedBy) === String(user?._id) ||
                           norm(user?.name) === norm(viewDocsReq.req.departmentHeadName)) && (
-                        <div className="pt-2.5 mt-2 border-t border-slate-200 flex items-center gap-2 shrink-0">
-                          <input
-                            type="text"
-                            placeholder="Add remark if doc needs correction..."
-                            value={remarkInput}
-                            onChange={(e) => setRemarkInput(e.target.value)}
-                            className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                          />
-                          <button
-                            type="button"
-                            disabled={!remarkInput.trim()}
-                            onClick={() =>
-                              setConfirmAction({
-                                title: 'Send Back for Re-upload?',
-                                message: `Send remark "${remarkInput.trim()}" back to the target team for ${viewDocsReq.req.requestNumber}?`,
-                                confirmLabel: 'Yes, Send Remark',
-                                variant: 'amber',
-                                onConfirm: () => handleRequesterVerify(viewDocsReq.req._id, 'remark', remarkInput)
-                              })
-                            }
-                            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg disabled:opacity-50"
-                          >
-                            Remark & Re-upload
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setConfirmAction({
-                                title: 'Accept Proof & Resolve?',
-                                message: `Confirm you checked the proof documents for ${viewDocsReq.req.requestNumber}. This will mark the request Approved & Resolved immediately.`,
-                                confirmLabel: 'Yes, Accept & Resolve',
-                                variant: 'teal',
-                                onConfirm: () => handleRequesterVerify(viewDocsReq.req._id, 'approve')
-                              })
-                            }
-                            className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg"
-                          >
-                            Accept Proof & Resolve
-                          </button>
-                        </div>
-                      )}
+                          <div className="pt-2.5 mt-2 border-t border-slate-200 flex items-center gap-2 shrink-0">
+                            <input
+                              type="text"
+                              placeholder="Add remark if doc needs correction..."
+                              value={remarkInput}
+                              onChange={(e) => setRemarkInput(e.target.value)}
+                              className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={!remarkInput.trim()}
+                              onClick={() =>
+                                setConfirmAction({
+                                  title: 'Send Back for Re-upload?',
+                                  message: `Send remark "${remarkInput.trim()}" back to the target team for ${viewDocsReq.req.requestNumber}?`,
+                                  confirmLabel: 'Yes, Send Remark',
+                                  variant: 'amber',
+                                  onConfirm: () => handleRequesterVerify(viewDocsReq.req._id, 'remark', remarkInput)
+                                })
+                              }
+                              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg disabled:opacity-50"
+                            >
+                              Remark & Re-upload
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmAction({
+                                  title: 'Accept Proof & Resolve?',
+                                  message: `Confirm you checked the proof documents for ${viewDocsReq.req.requestNumber}. This will mark the request Approved & Resolved immediately.`,
+                                  confirmLabel: 'Yes, Accept & Resolve',
+                                  variant: 'teal',
+                                  onConfirm: () => handleRequesterVerify(viewDocsReq.req._id, 'approve')
+                                })
+                              }
+                              className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-lg"
+                            >
+                              Accept Proof & Resolve
+                            </button>
+                          </div>
+                        )}
                     </>
                   );
                 })()}
@@ -1424,17 +1415,16 @@ export default function SupportRequestPage() {
                   setConfirmAction(null);
                   if (fn) await fn();
                 }}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold text-white transition ${
-                  confirmAction.variant === 'red'
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : confirmAction.variant === 'amber'
+                className={`px-4 py-2 rounded-xl text-xs font-semibold text-white transition ${confirmAction.variant === 'red'
+                  ? 'bg-red-600 hover:bg-red-700'
+                  : confirmAction.variant === 'amber'
                     ? 'bg-amber-600 hover:bg-amber-700'
                     : confirmAction.variant === 'blue'
-                    ? 'bg-blue-600 hover:bg-blue-700'
-                    : confirmAction.variant === 'teal'
-                    ? 'bg-teal-600 hover:bg-teal-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
+                      ? 'bg-blue-600 hover:bg-blue-700'
+                      : confirmAction.variant === 'teal'
+                        ? 'bg-teal-600 hover:bg-teal-700'
+                        : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
               >
                 {confirmAction.confirmLabel || 'Confirm'}
               </button>
