@@ -1093,7 +1093,11 @@ export default function SupportRequestPage() {
                           </div>
                         )}
                       </div>
-                      {viewDocsReq.mode === 'proof' && viewDocsReq.req.status === 'pending_requester_verify' && (
+                      {viewDocsReq.mode === 'proof' &&
+                        viewDocsReq.req.status === 'pending_requester_verify' &&
+                        (isAdmin ||
+                          String(viewDocsReq.req.requestedBy?._id || viewDocsReq.req.requestedBy) === String(user?._id) ||
+                          norm(user?.name) === norm(viewDocsReq.req.departmentHeadName)) && (
                         <div className="pt-2.5 mt-2 border-t border-slate-200 flex items-center gap-2 shrink-0">
                           <input
                             type="text"

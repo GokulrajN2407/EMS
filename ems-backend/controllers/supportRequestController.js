@@ -372,6 +372,18 @@ export const requesterVerifyAction = async (req, res) => {
       return res.status(400).json({ success: false, message: `Cannot verify in status '${doc.status}'` });
     }
 
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isRequester = String(doc.requestedBy) === String(req.user._id);
+    const isRequesterHead =
+      doc.departmentHeadName &&
+      normalize(req.user.name) === normalize(doc.departmentHeadName);
+    if (!isAdmin && !isRequester && !isRequesterHead) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the requesting team or their Team Head can verify and accept this proof'
+      });
+    }
+
     if (action === 'approve') {
       doc.status = 'resolved';
       doc.proofRemark = '';
