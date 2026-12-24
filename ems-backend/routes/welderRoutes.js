@@ -12,6 +12,7 @@ import {
   saveDailyAttendance,
   getAdvances,
   createAdvance,
+  updateAdvanceStatus,
   deleteAdvance,
   getWeeklySummary,
   markWeekPaid
@@ -68,6 +69,7 @@ router.post('/attendance', handlePhotoUpload, saveDailyAttendance);
 // Advance Ledger
 router.get('/advances', getAdvances);
 router.post('/advances', createAdvance);
+router.patch('/advances/:id/status', updateAdvanceStatus);
 router.delete('/advances/:id', deleteAdvance);
 
 // Weekly Saturday Settlement

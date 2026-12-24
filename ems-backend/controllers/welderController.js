@@ -295,6 +295,7 @@ export const createAdvance = async (req, res) => {
       amount: amt,
       paymentMode: mode,
       notes: String(notes || '').trim(),
+      isDeducted: Boolean(req.body.isDeducted),
       givenBy: req.user?._id || null,
       givenByName: req.user?.name || req.user?.employeeId || 'Admin'
     });
@@ -303,6 +304,28 @@ export const createAdvance = async (req, res) => {
     res.status(201).json({ success: true, advance: populated, message: 'Advance recorded successfully!' });
   } catch (err) {
     res.status(500).json({ message: 'Failed to record advance', error: err.message });
+  }
+};
+
+// PATCH /api/welders/advances/:id/status
+export const updateAdvanceStatus = async (req, res) => {
+  try {
+    const adv = await WelderAdvance.findById(req.params.id);
+    if (!adv) return res.status(404).json({ message: 'Advance entry not found.' });
+
+    const nextPaid = req.body.isDeducted !== undefined ? Boolean(req.body.isDeducted) : !adv.isDeducted;
+    adv.isDeducted = nextPaid;
+    adv.settledWeekEnd = nextPaid ? (adv.settledWeekEnd || getTodayIST()) : '';
+    await adv.save();
+
+    const populated = await WelderAdvance.findById(adv._id).populate('welderId', 'name phone').lean();
+    res.json({
+      success: true,
+      advance: populated,
+      message: nextPaid ? 'Advance marked as Paid!' : 'Advance marked as Not Paid (Pending).'
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update advance status', error: err.message });
   }
 };
 

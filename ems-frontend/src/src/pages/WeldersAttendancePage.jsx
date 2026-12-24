@@ -105,7 +105,8 @@ const WeldersAttendancePage = () => {
     date: getTodayStr(),
     amount: '',
     paymentMode: 'Cash',
-    notes: ''
+    notes: '',
+    isDeducted: false
   });
   const [savingAdvance, setSavingAdvance] = useState(false);
 
@@ -377,7 +378,8 @@ const WeldersAttendancePage = () => {
       date: selectedDate || getTodayStr(),
       amount: '',
       paymentMode: 'Cash',
-      notes: ''
+      notes: '',
+      isDeducted: false
     });
     setAdvanceModal(true);
   };
@@ -403,6 +405,21 @@ const WeldersAttendancePage = () => {
       toast.error(err.response?.data?.message || 'Failed to save advance');
     } finally {
       setSavingAdvance(false);
+    }
+  };
+
+  const handleToggleAdvancePaid = async (adv) => {
+    const nextVal = !adv.isDeducted;
+    try {
+      const res = await API.patch(`/welders/advances/${adv._id}/status`, { isDeducted: nextVal });
+      if (res.data?.advance) {
+        setAdvances((prev) => prev.map((item) => (item._id === adv._id ? res.data.advance : item)));
+      } else {
+        setAdvances((prev) => prev.map((item) => (item._id === adv._id ? { ...item, isDeducted: nextVal } : item)));
+      }
+      toast.success(nextVal ? 'Marked as Paid!' : 'Marked as Not Paid (Pending).');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update status.');
     }
   };
 
@@ -1015,11 +1032,18 @@ const WeldersAttendancePage = () => {
                       <td className="px-4 py-3 text-slate-700">{a.paymentMode}</td>
                       <td className="px-4 py-3 text-slate-600">{a.notes || '-'}</td>
                       <td className="px-4 py-3">
-                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                          a.isDeducted ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
-                        }`}>
-                          {a.isDeducted ? 'Deducted' : 'Pending Sat'}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleAdvancePaid(a)}
+                          title="Click to toggle Paid / Not Paid"
+                          className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full border transition cursor-pointer ${
+                            a.isDeducted
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                              : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                          }`}
+                        >
+                          {a.isDeducted ? 'Paid ✓' : 'Not Paid'}
+                        </button>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button
@@ -1171,30 +1195,36 @@ const WeldersAttendancePage = () => {
       {advanceModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form onSubmit={handleSaveAdvance} className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900">Record Welder Advance</h3>
-              <button type="button" onClick={() => setAdvanceModal(false)} className="p-1 rounded-lg hover:bg-slate-100">
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Record Welder Advance</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Save money given to a welder. Mark it Paid or Not Paid anytime.
+                </p>
+              </div>
+              <button type="button" onClick={() => setAdvanceModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Welder *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">1. Select Welder *</label>
                 <select
                   required
                   value={advanceForm.welderId}
                   onChange={(e) => setAdvanceForm((p) => ({ ...p, welderId: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white"
                 >
-                  <option value="">-- Select Welder --</option>
+                  <option value="">-- Choose Welder --</option>
                   {allWeldersForDropdown.map((w) => (
                     <option key={w._id} value={w._id}>{w.name}</option>
                   ))}
                 </select>
               </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">2. Date *</label>
                   <input
                     type="date"
                     required
@@ -1204,37 +1234,92 @@ const WeldersAttendancePage = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Amount (₹) *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">3. Amount (₹) *</label>
                   <input
                     type="number"
                     min="1"
                     required
                     value={advanceForm.amount}
                     onChange={(e) => setAdvanceForm((p) => ({ ...p, amount: e.target.value }))}
-                    placeholder="e.g. 500"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
+                    placeholder="Enter amount"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-900"
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
-                <select
-                  value={advanceForm.paymentMode}
-                  onChange={(e) => setAdvanceForm((p) => ({ ...p, paymentMode: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Bank">Bank</option>
-                </select>
+
+              {/* Quick Amount Buttons */}
+              <div className="flex flex-wrap gap-1.5">
+                {[200, 500, 1000, 2000].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setAdvanceForm((p) => ({ ...p, amount: String(amt) }))}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                      String(advanceForm.amount) === String(amt)
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                    }`}
+                  >
+                    ₹{amt.toLocaleString('en-IN')}
+                  </button>
+                ))}
               </div>
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Notes / Reason</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">4. How Paid?</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {['Cash', 'UPI', 'Bank'].map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setAdvanceForm((p) => ({ ...p, paymentMode: mode }))}
+                      className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        advanceForm.paymentMode === mode
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">5. Payment Status</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAdvanceForm((p) => ({ ...p, isDeducted: false }))}
+                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      !advanceForm.isDeducted
+                        ? 'bg-amber-100 text-amber-900 border-amber-400'
+                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Not Paid Yet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdvanceForm((p) => ({ ...p, isDeducted: true }))}
+                    className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      advanceForm.isDeducted
+                        ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
+                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Already Paid ✓
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Reason (Optional)</label>
                 <input
                   type="text"
                   value={advanceForm.notes}
                   onChange={(e) => setAdvanceForm((p) => ({ ...p, notes: e.target.value }))}
-                  placeholder="Optional reason..."
+                  placeholder="e.g. Medical, fuel, personal..."
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
