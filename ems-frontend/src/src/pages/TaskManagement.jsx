@@ -363,6 +363,29 @@ const TaskManagement = () => {
     }
   };
 
+  const isAfter7PM = () => new Date().getHours() >= 19;
+
+  const getMinTaskDueDate = () => {
+    const d = new Date();
+    if (d.getHours() >= 19) d.setDate(d.getDate() + 1);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  const formatAssignedDateTime = (dateVal) => {
+    if (!dateVal) return '—';
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
   const resetForm = () => {
     setFormData({
       title: '',
@@ -370,7 +393,7 @@ const TaskManagement = () => {
       assignedTo: employees[0]?._id || '',
       points: 20,
       priority: 'Medium',
-      dueDate: '',
+      dueDate: getMinTaskDueDate(),
     });
     setFormError(null);
   };
@@ -686,6 +709,11 @@ const TaskManagement = () => {
                       <div className={`text-xs font-semibold ${overdue ? 'text-rose-600' : 'text-slate-700'}`}>
                         {new Date(task.dueDate).toLocaleDateString('en-GB')}
                       </div>
+                      {task.createdAt && (
+                        <div className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
+                          Assigned: {formatAssignedDateTime(task.createdAt)}
+                        </div>
+                      )}
                       {overdue && (
                         <span className="text-[10px] font-bold text-rose-600 uppercase">Overdue</span>
                       )}
@@ -889,6 +917,13 @@ const TaskManagement = () => {
                     <span>{overdue ? `Overdue · ${dueLabel}` : `Due ${dueLabel}`}</span>
                   </div>
                 </div>
+
+                {task.createdAt && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                    <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span>Assigned: {formatAssignedDateTime(task.createdAt)}</span>
+                  </div>
+                )}
 
                 {/* Tactile Clickable File Buttons */}
                 {(task.referenceDocs?.length > 0 || task.attachments?.length > 0 || task.status !== 'Completed') && (
@@ -1238,10 +1273,16 @@ const TaskManagement = () => {
                   <input
                     type="date"
                     required
+                    min={!editTask ? getMinTaskDueDate() : undefined}
                     value={formData.dueDate}
                     onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
                     className="input-saas text-sm w-full font-medium"
                   />
+                  {!editTask && isAfter7PM() && (
+                    <p className="text-[11px] font-semibold text-amber-700 mt-1">
+                      After 7:00 PM, due date must be tomorrow or later.
+                    </p>
+                  )}
                 </div>
               </div>
 

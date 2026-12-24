@@ -45,6 +45,40 @@ export const createTask = async (req, res) => {
       return res.status(400).json({ message: 'Task title and assigned employee are required.' });
     }
 
+    // 7:00 PM IST cutoff rule: tasks assigned at/after 19:00 IST must have due date >= tomorrow (IST)
+    const nowUtcMs = Date.now();
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const nowIst = new Date(nowUtcMs + istOffsetMs);
+    const istHour = nowIst.getUTCHours();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const todayIstStr = `${nowIst.getUTCFullYear()}-${pad2(nowIst.getUTCMonth() + 1)}-${pad2(nowIst.getUTCDate())}`;
+    const tomorrowIst = new Date(nowIst.getTime() + 24 * 60 * 60 * 1000);
+    const tomorrowIstStr = `${tomorrowIst.getUTCFullYear()}-${pad2(tomorrowIst.getUTCMonth() + 1)}-${pad2(tomorrowIst.getUTCDate())}`;
+    const minDueDateStr = istHour >= 19 ? tomorrowIstStr : todayIstStr;
+
+    let normalizedDueDateStr = '';
+    if (dueDate) {
+      const raw = String(dueDate).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+        normalizedDueDateStr = raw.slice(0, 10);
+      } else {
+        const parsed = new Date(raw);
+        if (!Number.isNaN(parsed.getTime())) {
+          const parsedIst = new Date(parsed.getTime() + istOffsetMs);
+          normalizedDueDateStr = `${parsedIst.getUTCFullYear()}-${pad2(parsedIst.getUTCMonth() + 1)}-${pad2(parsedIst.getUTCDate())}`;
+        }
+      }
+    }
+
+    if (istHour >= 19 && (!normalizedDueDateStr || normalizedDueDateStr < tomorrowIstStr)) {
+      return res.status(400).json({
+        message: 'After 7:00 PM, tasks cannot be due today. Please select tomorrow or a later date.'
+      });
+    }
+    if (!normalizedDueDateStr) {
+      normalizedDueDateStr = minDueDateStr;
+    }
+
     const referenceDocs = (req.files || []).map((f) => ({
       filename: f.filename,
       originalName: f.originalname,
@@ -61,7 +95,7 @@ export const createTask = async (req, res) => {
       department: department || '',
       points: points ? Number(points) : 20,
       priority: priority || 'Medium',
-      dueDate: dueDate || new Date(),
+      dueDate: new Date(`${normalizedDueDateStr}T00:00:00.000Z`),
       status: 'In Progress', // ALWAYS automatically set to 'In Progress' upon assignment
       createdBy: req.user._id
     });

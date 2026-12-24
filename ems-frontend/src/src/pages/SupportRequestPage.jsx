@@ -637,6 +637,21 @@ export default function SupportRequestPage() {
                     )}
                   </div>
                   <div className="text-right text-xs text-gray-500 space-y-0.5">
+                    {req.createdAt && (
+                      <div className="text-[11px] text-slate-500 font-medium inline-flex items-center gap-1 justify-end">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        <span>
+                          {new Date(req.createdAt).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true
+                          })}
+                        </span>
+                      </div>
+                    )}
                     <div>Raised by: <strong>{req.requestedByName || '-'}</strong></div>
                     <div>Requester Head: <strong>{req.departmentHeadName || '-'}</strong></div>
                     <div>Target Dept Head: <strong>{req.supportTeamHeadName || '-'}</strong></div>

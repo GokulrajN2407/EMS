@@ -199,6 +199,22 @@ const EmployeeMyTasks = () => {
                     <Calendar className="w-3.5 h-3.5 text-slate-600" />
                     <span>Due: {task.dueDate ? new Date(task.dueDate).toLocaleDateString('en-GB') : 'N/A'}</span>
                   </div>
+                  {task.createdAt && (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>
+                        Assigned:{' '}
+                        {new Date(task.createdAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: true
+                        })}
+                      </span>
+                    </div>
+                  )}
 
                   {task.department && (
                     <span className="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-bold">
