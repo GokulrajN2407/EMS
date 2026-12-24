@@ -59,11 +59,46 @@ const DEPT_HEAD_MAP = {
 };
 
 const FLOW_STEPS = [
-  { key: 'raised', label: 'Raised', Icon: User },
-  { key: 'req_head', label: 'Requester Head', Icon: Users },
-  { key: 'target_head', label: 'Target Head', Icon: Target },
-  { key: 'work', label: 'Proof Upload', Icon: UploadCloud },
-  { key: 'done', label: 'Resolved', Icon: Flag }
+  {
+    key: 'raised',
+    label: 'Raised',
+    Icon: User,
+    activeCls: 'bg-blue-700 border-blue-700 text-white',
+    labelCls: 'text-blue-800',
+    lineCls: 'bg-blue-600'
+  },
+  {
+    key: 'req_head',
+    label: 'Requester Head',
+    Icon: Users,
+    activeCls: 'bg-amber-600 border-amber-600 text-white',
+    labelCls: 'text-amber-800',
+    lineCls: 'bg-amber-500'
+  },
+  {
+    key: 'target_head',
+    label: 'Target Head',
+    Icon: Target,
+    activeCls: 'bg-indigo-700 border-indigo-700 text-white',
+    labelCls: 'text-indigo-800',
+    lineCls: 'bg-indigo-600'
+  },
+  {
+    key: 'work',
+    label: 'Proof Upload',
+    Icon: UploadCloud,
+    activeCls: 'bg-teal-700 border-teal-700 text-white',
+    labelCls: 'text-teal-800',
+    lineCls: 'bg-teal-600'
+  },
+  {
+    key: 'done',
+    label: 'Resolved',
+    Icon: Flag,
+    activeCls: 'bg-emerald-700 border-emerald-700 text-white',
+    labelCls: 'text-emerald-800',
+    lineCls: 'bg-emerald-600'
+  }
 ];
 
 const getStepIndex = (status) => {
@@ -858,23 +893,19 @@ export default function SupportRequestPage() {
                             <React.Fragment key={step.key}>
                               <div className="flex flex-col items-center relative z-10 w-24 shrink-0">
                                 <div
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center border-2 transition ${
-                                    done
-                                      ? 'bg-slate-900 border-slate-900 text-white'
-                                      : current
-                                      ? 'bg-[#DC2C2B] border-[#DC2C2B] text-white ring-2 ring-red-100'
-                                      : 'bg-white border-slate-400 text-slate-600'
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center border-2 ${
+                                    done || current
+                                      ? step.activeCls
+                                      : 'bg-white border-slate-300 text-slate-500'
                                   }`}
                                 >
                                   <StepIcon className="w-3.5 h-3.5" />
                                 </div>
                                 <span
                                   className={`text-[11px] font-semibold mt-1 text-center leading-tight ${
-                                    done
-                                      ? 'text-slate-900'
-                                      : current
-                                      ? 'text-[#DC2C2B]'
-                                      : 'text-slate-600'
+                                    done || current
+                                      ? step.labelCls
+                                      : 'text-slate-500'
                                   }`}
                                 >
                                   {step.label}
@@ -883,7 +914,7 @@ export default function SupportRequestPage() {
                               {i < FLOW_STEPS.length - 1 && (
                                 <div
                                   className={`flex-1 h-[2px] mt-[13px] -mx-4 ${
-                                    activeStep > i ? 'bg-slate-800' : 'bg-slate-200'
+                                    activeStep > i ? step.lineCls : 'bg-slate-200'
                                   }`}
                                 />
                               )}
