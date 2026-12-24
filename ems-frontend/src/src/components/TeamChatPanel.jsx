@@ -245,15 +245,15 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         compact ? 'w-full h-full' : 'w-full md:w-[320px] border-r border-[#E9EDEF]'
       } flex flex-col bg-white shrink-0 min-h-0`}
     >
-      {/* WhatsApp Header */}
-      <div className="px-4 py-3 bg-[#075E54] text-white flex items-center justify-between gap-2 shrink-0">
+      {/* EMS Brand Header */}
+      <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-xs font-bold">
+          <div className="w-8 h-8 rounded-full bg-[#DC2C2B] flex items-center justify-center text-xs font-bold">
             {getInitials(user?.name || 'SM')}
           </div>
           <div>
-            <div className="text-[15px] font-semibold leading-tight">SM Chat</div>
-            <div className="text-[10.5px] text-emerald-100 leading-tight">Everyone • Teams • Direct</div>
+            <div className="text-[15px] font-semibold leading-tight">SM Groups Chat</div>
+            <div className="text-[10.5px] text-slate-300 leading-tight">Everyone • Teams • Direct</div>
           </div>
         </div>
         {onClose && (
@@ -294,8 +294,8 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
               onClick={() => setListFilter(tab.id)}
               className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition cursor-pointer ${
                 listFilter === tab.id
-                  ? 'bg-[#D9FDD3] text-[#005C4B] font-semibold'
-                  : 'bg-[#F0F2F5] text-[#54656F] hover:bg-[#E9EDEF]'
+                  ? 'bg-slate-900 text-white font-semibold'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
               {tab.label}
@@ -321,13 +321,13 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
               activeRoom.roomType === 'global' ? 'bg-[#F0F2F5]' : 'hover:bg-[#F5F6F6]'
             }`}
           >
-            <div className="w-11 h-11 rounded-full bg-[#00A884] text-white flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-full bg-[#DC2C2B] text-white flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[14px] font-medium text-[#111B21] truncate">Everyone</span>
-                <span className="text-[10px] font-semibold text-[#00A884] bg-[#D9FDD3] px-1.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-semibold text-[#DC2C2B] bg-red-50 px-1.5 py-0.5 rounded-full">
                   Common
                 </span>
               </div>
@@ -354,7 +354,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                 selected ? 'bg-[#F0F2F5]' : 'hover:bg-[#F5F6F6]'
               }`}
             >
-              <div className="w-11 h-11 rounded-full bg-[#008069] text-white flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">
                 <Building2 className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -388,7 +388,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
             >
               <div
                 className={`w-11 h-11 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0 ${
-                  p.role === 'admin' ? 'bg-[#075E54] text-white' : 'bg-[#DFE5E7] text-[#54656F]'
+                  p.role === 'admin' ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-700'
                 }`}
               >
                 {getInitials(p.name)}
@@ -397,7 +397,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[14px] font-medium text-[#111B21] truncate">{p.name}</span>
                   {p.role === 'admin' && (
-                    <span className="text-[9.5px] font-semibold text-[#005C4B] bg-[#D9FDD3] px-1.5 py-0.5 rounded-full">
+                    <span className="text-[9.5px] font-semibold text-[#DC2C2B] bg-red-50 px-1.5 py-0.5 rounded-full">
                       Admin
                     </span>
                   )}
@@ -418,9 +418,9 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   );
 
   const renderChatWindow = () => (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#EFEAE2]">
-      {/* WhatsApp Active Chat Header */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#075E54] text-white shrink-0">
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-slate-50">
+      {/* EMS Active Chat Header */}
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-900 text-white shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           {compact && (
             <button
@@ -432,7 +432,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
-          <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-xs font-semibold shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#DC2C2B] flex items-center justify-center text-xs font-semibold shrink-0">
             {activeRoom.roomType === 'global' ? (
               <Users className="w-4 h-4" />
             ) : activeRoom.roomType === 'team' ? (
@@ -443,7 +443,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
           </div>
           <div className="min-w-0">
             <h3 className="text-[14px] font-semibold leading-tight truncate">{activeRoom.name}</h3>
-            <p className="text-[11px] text-emerald-100 leading-tight truncate">{activeRoom.subtitle}</p>
+            <p className="text-[11px] text-slate-300 leading-tight truncate">{activeRoom.subtitle}</p>
           </div>
         </div>
         {onClose && (
@@ -467,23 +467,18 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         </div>
       )}
 
-      {/* WhatsApp Wallpaper Message Area */}
+      {/* Message Area */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-1.5"
-        style={{
-          backgroundImage:
-            'radial-gradient(rgba(11, 20, 26, 0.045) 1px, transparent 1px)',
-          backgroundSize: '18px 18px'
-        }}
       >
         {loadingMsgs ? (
-          <div className="h-full flex items-center justify-center gap-2 text-[#54656F] text-xs">
+          <div className="h-full flex items-center justify-center gap-2 text-slate-500 text-xs">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading messages...
           </div>
         ) : messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-6">
-            <div className="px-4 py-2.5 rounded-xl bg-[#FFF3C4] text-[#54656F] text-[11.5px] shadow-2xs">
+            <div className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-500 text-[11.5px]">
               No messages yet. Say hi to start the conversation!
             </div>
           </div>
@@ -519,17 +514,17 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                   )}
 
                   <div
-                    className={`max-w-[82%] sm:max-w-[72%] px-2.5 pt-1.5 pb-1 rounded-lg shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
+                    className={`max-w-[82%] sm:max-w-[72%] px-3 py-1.5 rounded-xl shadow-[0_1px_1px_rgba(15,23,42,0.06)] ${
                       isMine
-                        ? 'bg-[#D9FDD3] text-[#111B21] rounded-tr-none'
-                        : 'bg-white text-[#111B21] rounded-tl-none'
+                        ? 'bg-slate-900 text-white rounded-tr-none'
+                        : 'bg-white border border-slate-200 text-slate-900 rounded-tl-none'
                     }`}
                   >
                     {showSenderName && (
                       <div className={`text-[11px] font-semibold leading-tight mb-0.5 ${getSenderColor(msg.senderName)}`}>
                         {msg.senderName}
                         {msg.senderRole === 'admin' && (
-                          <span className="ml-1 text-[9px] font-semibold text-[#54656F]">(Admin)</span>
+                          <span className="ml-1 text-[9px] font-semibold text-slate-500">(Admin)</span>
                         )}
                       </div>
                     )}
@@ -537,9 +532,9 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                       <span className="text-[13px] whitespace-pre-wrap break-words leading-snug">
                         {msg.text}
                       </span>
-                      <span className="text-[9.5px] text-[#667781] ml-auto inline-flex items-center gap-0.5 leading-none pb-0.5 shrink-0">
+                      <span className={`text-[9.5px] ml-auto inline-flex items-center gap-0.5 leading-none pb-0.5 shrink-0 ${isMine ? 'text-slate-300' : 'text-slate-400'}`}>
                         {formatTime(msg.createdAt)}
-                        {isMine && <CheckCheck className="w-3 h-3 text-[#53BDEB]" />}
+                        {isMine && <CheckCheck className="w-3 h-3 text-slate-300" />}
                       </span>
                     </div>
                   </div>
@@ -578,7 +573,7 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
         <button
           type="submit"
           disabled={!text.trim() || sending}
-          className="w-10 h-10 rounded-full bg-[#00A884] hover:bg-[#008F6F] disabled:bg-[#B2DFD5] disabled:cursor-not-allowed text-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs"
+          className="w-10 h-10 rounded-full bg-[#DC2C2B] hover:bg-[#b82221] disabled:bg-slate-300 disabled:cursor-not-allowed text-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs"
           aria-label="Send"
         >
           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
