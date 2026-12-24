@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   Send,
-  Trash2,
   Loader2,
   Search,
   ArrowLeft,
@@ -117,7 +116,6 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
   const roomKeyRef = useRef('global:');
 
   const userId = String(user?._id || user?.id || '');
-  const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
 
   const scrollToBottom = (smooth = true) => {
     bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
@@ -291,16 +289,6 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
       setErrorMsg(err?.response?.data?.message || 'Failed to send message.');
     } finally {
       setSending(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this message?')) return;
-    try {
-      await API.delete(`/chat/${id}`);
-      setMessages((prev) => prev.filter((m) => m._id !== id));
-    } catch (err) {
-      setErrorMsg(err?.response?.data?.message || 'Failed to delete message.');
     }
   };
 
@@ -712,7 +700,6 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
               lastDateLabel = dateLabel;
               prevSenderId = String(msg.senderId);
               prevCreatedAt = msgTimeMs;
-              const canDelete = isMine || isAdmin;
               const showHeader = !isMine && !isGrouped && activeRoom.roomType !== 'direct';
 
               return (
@@ -745,18 +732,6 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                           </div>
                         )}
                       </div>
-                    )}
-
-                    {/* Delete button (left of own bubble) */}
-                    {canDelete && isMine && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(msg._id)}
-                        title="Delete message"
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer mb-4"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
                     )}
 
                     <div className={`max-w-[78%] sm:max-w-[68%] flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
@@ -814,18 +789,6 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                         );
                       })()}
                     </div>
-
-                    {/* Delete button (right of other's bubble for Admin) */}
-                    {canDelete && !isMine && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(msg._id)}
-                        title="Delete message"
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer mb-4"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
                   </div>
                 </React.Fragment>
               );
