@@ -1,6 +1,17 @@
 import mongoose from 'mongoose';
 
 const chatMessageSchema = new mongoose.Schema({
+  roomType: {
+    type: String,
+    enum: ['global', 'team', 'direct'],
+    default: 'global',
+    index: true
+  },
+  roomKey: {
+    type: String,
+    default: 'global',
+    index: true
+  },
   senderId: {
     type: mongoose.Schema.Types.ObjectId,
     required: true,
@@ -23,6 +34,14 @@ const chatMessageSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  recipientId: {
+    type: mongoose.Schema.Types.ObjectId,
+    default: null
+  },
+  recipientName: {
+    type: String,
+    default: ''
+  },
   text: {
     type: String,
     required: [true, 'Message text is required'],
@@ -31,6 +50,6 @@ const chatMessageSchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-chatMessageSchema.index({ createdAt: -1 });
+chatMessageSchema.index({ roomKey: 1, createdAt: -1 });
 
 export default mongoose.model('ChatMessage', chatMessageSchema);

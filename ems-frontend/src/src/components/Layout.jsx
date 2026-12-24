@@ -48,6 +48,7 @@ import FestivalCelebrationPopup from './FestivalCelebrationPopup';
 import EmsAssistantWidget from './EmsAssistantWidget';
 import SupportAlertPopup from './SupportAlertPopup';
 import MandatoryTaskReviewModal from './MandatoryTaskReviewModal';
+import FloatingTeamChat from './FloatingTeamChat';
 
 const Layout = ({ children }) => {
   const { user, logout } = useContext(AuthContext);
@@ -780,6 +781,9 @@ const Layout = ({ children }) => {
 
       {/* Support Request Login Alert Popup */}
       <SupportAlertPopup />
+
+      {/* Floating WhatsApp-style Team Chat Widget */}
+      <FloatingTeamChat />
 
       {/* Built-in Live EMS Chatbot Assistant (Zero External API Key) */}
       <EmsAssistantWidget />
