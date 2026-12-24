@@ -11,7 +11,13 @@ import {
   FileText,
   X,
   Eye,
-  Search
+  Search,
+  User,
+  Users,
+  Target,
+  Flag,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { downloadFile } from '../utils/downloadFile';
@@ -51,11 +57,11 @@ const DEPT_HEAD_MAP = {
 };
 
 const FLOW_STEPS = [
-  { key: 'raised', label: 'Raised' },
-  { key: 'req_head', label: 'Requester Head' },
-  { key: 'target_head', label: 'Target Head' },
-  { key: 'work', label: 'Proof Upload' },
-  { key: 'done', label: 'Resolved' }
+  { key: 'raised', label: 'Raised', Icon: User },
+  { key: 'req_head', label: 'Requester Head', Icon: Users },
+  { key: 'target_head', label: 'Target Head', Icon: Target },
+  { key: 'work', label: 'Proof Upload', Icon: UploadCloud },
+  { key: 'done', label: 'Resolved', Icon: Flag }
 ];
 
 const getStepIndex = (status) => {
@@ -169,6 +175,8 @@ export default function SupportRequestPage() {
   const [confirmAction, setConfirmAction] = useState(null); // { title, message, confirmLabel, variant, onConfirm }
   const [statusTab, setStatusTab] = useState('all'); // all | active | verify | resolved | rejected
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedDetailsMap, setExpandedDetailsMap] = useState({});
+  const [collapsedCardsMap, setCollapsedCardsMap] = useState({});
 
   const fetchAll = async () => {
     try {
@@ -727,56 +735,79 @@ export default function SupportRequestPage() {
             const canAdminApprove = req.status === 'pending_admin_approval' && isAdmin;
             const queuedProofs = proofFilesMap[req._id] || [];
             const activeStep = getStepIndex(req.status);
+            const isCollapsed = !!collapsedCardsMap[req._id];
+            const showDetails = !!expandedDetailsMap[req._id];
 
             return (
               <div
                 key={req._id}
-                className="bg-white rounded-lg border border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden"
+                className="bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)] overflow-hidden"
               >
-                {/* Clean Top Row */}
-                <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                {/* Top Header Bar */}
+                <div className="px-5 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 flex-wrap text-xs">
-                    <span className="font-semibold text-slate-700 tracking-wide">
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <FileText className="w-3.5 h-3.5" />
+                    </div>
+                    <span className="font-bold text-slate-900 tracking-wide">
                       {req.requestNumber}
                     </span>
                     <span className="text-slate-300">|</span>
-                    <span className="text-slate-600 font-medium">
+                    <span className="text-slate-700 font-medium">
                       {req.department}
                     </span>
                     {req.priority && PRIORITY_STYLES[String(req.priority).toLowerCase()] && (
                       <>
                         <span className="text-slate-300">|</span>
-                        <span className={`capitalize ${PRIORITY_STYLES[String(req.priority).toLowerCase()]}`}>
+                        <span className={`px-2 py-0.5 rounded capitalize text-[11px] font-semibold ${
+                          String(req.priority).toLowerCase() === 'urgent'
+                            ? 'bg-rose-50 text-rose-700'
+                            : String(req.priority).toLowerCase() === 'high'
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}>
                           {req.priority}
                         </span>
                       </>
                     )}
-                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${STATUS_BADGES[req.status] || 'bg-slate-100 text-slate-700'}`}>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_BADGES[req.status] || 'bg-slate-100 text-slate-700'}`}>
                       {STATUS_LABELS[req.status] || req.status}
                     </span>
                   </div>
-                  {req.createdAt && (
-                    <div className="text-xs text-slate-500 inline-flex items-center gap-1.5 shrink-0">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span>
-                        {new Date(req.createdAt).toLocaleString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          hour12: true
-                        })}
-                      </span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-3 shrink-0">
+                    {req.createdAt && (
+                      <div className="text-xs text-slate-500 inline-flex items-center gap-1.5 font-medium">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <span>
+                          {new Date(req.createdAt).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true
+                          })}
+                        </span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsedCardsMap((prev) => ({ ...prev, [req._id]: !prev[req._id] }))
+                      }
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      title={isCollapsed ? 'Expand card' : 'Collapse card'}
+                    >
+                      {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
 
-                {/* Body */}
-                <div className="p-5 space-y-4">
+                {!isCollapsed && (
+                <div className="px-5 py-4 space-y-4">
                   {/* Title & Description */}
                   <div className="space-y-1.5">
-                    <h3 className="text-base font-bold text-slate-900 leading-snug">{req.title}</h3>
+                    <h3 className="text-[17px] font-bold text-slate-900 leading-snug">{req.title}</h3>
                     <p className="text-sm text-slate-600 leading-relaxed">{req.description}</p>
                     {req.referenceData && (
                       <p className="text-xs text-slate-600 pt-1">
@@ -790,67 +821,66 @@ export default function SupportRequestPage() {
                     )}
                   </div>
 
-                  {/* Flat Details Row — No nested boxes or circles */}
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-2.5 pt-3 border-t border-slate-200 text-xs">
-                    <div className="min-w-0">
-                      <div className="text-slate-400 font-medium">Raised By</div>
-                      <div className="text-slate-800 font-semibold truncate mt-0.5">{req.requestedByName || '-'}</div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-slate-400 font-medium">Requester Head</div>
-                      <div className="text-slate-800 font-semibold truncate mt-0.5">{req.departmentHeadName || '-'}</div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-slate-400 font-medium">Target Head</div>
-                      <div className="text-slate-800 font-semibold truncate mt-0.5">{req.supportTeamHeadName || '-'}</div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-slate-400 font-medium">Assigned To</div>
-                      <div className="text-slate-800 font-semibold truncate mt-0.5">
-                        {req.assignedMemberName || req.targetTeamLeaderName || 'All Team Members'}
+                  {/* Centered 4-Column People Row with thin dividers */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-slate-100 pt-4 divide-x divide-slate-200">
+                    {[
+                      { label: 'Raised By', value: req.requestedByName || '-' },
+                      { label: 'Requester Head', value: req.departmentHeadName || '-' },
+                      { label: 'Target Head', value: req.supportTeamHeadName || '-' },
+                      { label: 'Assigned To', value: req.assignedMemberName || req.targetTeamLeaderName || 'All Team Members' }
+                    ].map((col) => (
+                      <div key={col.label} className="text-center px-3 py-1 min-w-0">
+                        <div className="text-[11px] font-medium text-slate-400">{col.label}</div>
+                        <div className="text-xs font-bold text-slate-900 truncate mt-0.5">{col.value}</div>
                       </div>
-                    </div>
+                    ))}
                   </div>
 
-                  {/* Minimal Inline Step Tracker */}
+                  {/* Centered Icon Stepper — Labels below icons (EMS Slate/Indigo/Red palette) */}
                   {activeStep >= 0 ? (
-                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100 overflow-x-auto">
-                      {FLOW_STEPS.map((step, i) => {
-                        const done = activeStep > i;
-                        const current = activeStep === i;
-                        return (
-                          <React.Fragment key={step.key}>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span
-                                className={`w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center ${done
-                                  ? 'bg-emerald-600 text-white'
-                                  : current
-                                    ? 'bg-blue-600 text-white'
-                                    : 'bg-slate-200 text-slate-500'
+                    <div className="relative pt-2 pb-1 overflow-x-auto">
+                      <div className="flex items-start justify-between min-w-[460px] px-4 relative">
+                        {FLOW_STEPS.map((step, i) => {
+                          const StepIcon = step.Icon;
+                          const done = activeStep > i;
+                          const current = activeStep === i;
+                          return (
+                            <React.Fragment key={step.key}>
+                              <div className="flex flex-col items-center relative z-10 w-24 shrink-0">
+                                <div
+                                  className={`w-9 h-9 rounded-full flex items-center justify-center border-2 transition ${
+                                    done
+                                      ? 'bg-slate-900 border-slate-900 text-white'
+                                      : current
+                                      ? 'bg-[#DC2C2B] border-[#DC2C2B] text-white ring-4 ring-red-100'
+                                      : 'bg-white border-slate-300 text-slate-400'
                                   }`}
-                              >
-                                {done ? '✓' : i + 1}
-                              </span>
-                              <span
-                                className={`text-[11px] font-medium ${done
-                                  ? 'text-slate-800'
-                                  : current
-                                    ? 'text-blue-700 font-semibold'
-                                    : 'text-slate-400'
+                                >
+                                  <StepIcon className="w-4 h-4" />
+                                </div>
+                                <span
+                                  className={`text-[11.5px] font-semibold mt-2 text-center leading-tight ${
+                                    done
+                                      ? 'text-slate-900'
+                                      : current
+                                      ? 'text-[#DC2C2B]'
+                                      : 'text-slate-400'
                                   }`}
-                              >
-                                {step.label}
-                              </span>
-                            </div>
-                            {i < FLOW_STEPS.length - 1 && (
-                              <div
-                                className={`flex-1 min-w-[20px] h-[1px] ${activeStep > i ? 'bg-emerald-500' : 'bg-slate-200'
+                                >
+                                  {step.label}
+                                </span>
+                              </div>
+                              {i < FLOW_STEPS.length - 1 && (
+                                <div
+                                  className={`flex-1 h-[2px] mt-[17px] -mx-4 ${
+                                    activeStep > i ? 'bg-slate-800' : 'bg-slate-200'
                                   }`}
-                              />
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
+                                />
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-xs font-semibold text-rose-700 pt-1">
@@ -858,7 +888,7 @@ export default function SupportRequestPage() {
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-slate-100">
                     {req.attachments?.length > 0 && (
                       <button
                         type="button"
@@ -1179,8 +1209,54 @@ export default function SupportRequestPage() {
                         <CheckCircle2 className="w-3.5 h-3.5" /> Admin Final Approve
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedDetailsMap((prev) => ({ ...prev, [req._id]: !prev[req._id] }))
+                      }
+                      className="ml-auto inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      <span>{showDetails ? 'Hide Details' : 'View Details'}</span>
+                    </button>
                   </div>
+
+                  {showDetails && (
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Activity Timeline
+                      </p>
+                      {Array.isArray(req.approvalHistory) && req.approvalHistory.length > 0 ? (
+                        <div className="space-y-2">
+                          {req.approvalHistory.map((h, idx) => (
+                            <div key={idx} className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-slate-200/70 last:border-b-0 pb-1.5 last:pb-0">
+                              <div className="text-slate-700">
+                                <span className="font-semibold text-slate-900">{h.byName || 'System'}</span>{' '}
+                                <span className="capitalize text-slate-600">— {h.action || h.stage}</span>
+                                {h.remarks ? <span className="text-slate-500"> ({h.remarks})</span> : null}
+                              </div>
+                              {h.at && (
+                                <span className="text-[11px] text-slate-400 shrink-0">
+                                  {new Date(h.at).toLocaleString('en-IN', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-500">No activity logs recorded yet.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
+                )}
               </div>
             );
           })
