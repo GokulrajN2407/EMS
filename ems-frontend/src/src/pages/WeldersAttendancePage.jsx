@@ -547,74 +547,117 @@ const WeldersAttendancePage = () => {
       {/* TAB 1: DAILY ATTENDANCE */}
       {activeTab === 'daily' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-slate-500" />
-              <span className="text-sm font-semibold text-slate-700">Attendance Date:</span>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#DC2C2B]/20"
-              />
-            </div>
-            <span className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-              Photo is mandatory for Present / Half Day
-            </span>
-          </div>
+          {(() => {
+            const total = dailyRows.length;
+            let presentCount = 0;
+            let halfCount = 0;
+            let absentCount = 0;
+            let savedCount = 0;
+            dailyRows.forEach(({ welder }) => {
+              const dr = drafts[welder._id];
+              const st = dr?.status || 'Present';
+              if (st === 'Present') presentCount += 1;
+              else if (st === 'Half Day') halfCount += 1;
+              else if (st === 'Absent') absentCount += 1;
+              if (dr?.isSaved) savedCount += 1;
+            });
+            return (
+              <div className="bg-white border border-slate-300 rounded-xl p-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-slate-700" />
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">Date</span>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-slate-500"
+                    />
+                  </div>
+                  <span className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-md">
+                    Photo mandatory for Present / Half Day
+                  </span>
+                </div>
+
+                {total > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
+                    <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200">
+                      Total: {total}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Present: {presentCount}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                      Half: {halfCount}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-800 border border-rose-200">
+                      Absent: {absentCount}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-md bg-slate-900 text-white">
+                      Saved: {savedCount}/{total}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {loadingDaily ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 flex items-center justify-center gap-2 text-slate-500">
+            <div className="bg-white rounded-xl border border-slate-300 p-12 flex items-center justify-center gap-2 text-slate-700 font-medium">
               <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
             </div>
           ) : dailyRows.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
-              <p className="text-slate-600 font-medium">No welders added yet.</p>
+            <div className="bg-white rounded-xl border border-slate-300 p-10 text-center space-y-3">
+              <p className="text-slate-700 font-semibold">No welders added yet.</p>
               <button
                 onClick={openAddWelder}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2C2B] text-white text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DC2C2B] text-white text-sm font-semibold"
               >
                 <Plus className="w-4 h-4" /> Add First Welder
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               {dailyRows.map(({ welder, dayAdvance }) => {
                 const d = drafts[welder._id] || { status: 'Present', dailyAmount: String(welder.defaultDailyWage || 0), notes: '', photoUrl: '' };
                 const previewSrc = d.photoPreview || resolvePhotoUrl(d.photoUrl);
                 const missingPhoto = (d.status === 'Present' || d.status === 'Half Day') && !previewSrc;
 
                 return (
-                  <div key={welder._id} className="bg-white border border-slate-300 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col">
+                  <div key={welder._id} className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm flex flex-col">
                     {/* Card Header */}
-                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-sm font-bold text-slate-900 truncate">{welder.name}</h3>
-                          {d.isSaved && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Saved
+                          {d.isSaved ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                              <CheckCircle2 className="w-3 h-3" /> Saved
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-300 px-2 py-0.5 rounded">
+                              Pending
                             </span>
                           )}
                           {dayAdvance > 0 && (
-                            <span className="text-[11px] font-semibold text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded">
                               Adv: {formatINR(dayAdvance)}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                        <p className="text-xs text-slate-700 font-medium mt-0.5 tabular-nums">
                           Wage: {formatINR(welder.defaultDailyWage)}{welder.phone ? ` · ${welder.phone}` : ''}
                         </p>
                       </div>
                       <button
                         onClick={() => openAdvanceModal(welder._id)}
-                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-white hover:bg-amber-50 text-amber-800 border border-slate-300 hover:border-amber-300 shrink-0 transition cursor-pointer"
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-slate-300 hover:border-amber-400 shrink-0 transition cursor-pointer"
                       >
                         + Advance
                       </button>
                     </div>
 
-                    <div className="p-4 space-y-3.5 flex-1 flex flex-col">
+                    <div className="p-3.5 space-y-3 flex-1 flex flex-col">
                       {/* Segmented Status Control */}
                       <div className="grid grid-cols-3 rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 bg-white">
                         {['Present', 'Half Day', 'Absent'].map((st) => {
