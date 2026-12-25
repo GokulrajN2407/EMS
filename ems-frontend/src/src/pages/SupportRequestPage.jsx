@@ -935,7 +935,12 @@ export default function SupportRequestPage() {
                       { label: 'Raised By', value: req.requestedByName || '-' },
                       { label: 'Requester Head', value: req.departmentHeadName || '-' },
                       { label: 'Target Head', value: req.supportTeamHeadName || '-' },
-                      { label: 'Assigned To', value: req.assignedMemberName || req.targetTeamLeaderName || 'All Team Members' }
+                      {
+                        label: 'Assigned To',
+                        value: ['pending_dept_head', 'pending_support_head'].includes(req.status)
+                          ? 'Not Assigned Yet'
+                          : req.assignedMemberName || req.targetTeamLeaderName || 'All Team Members'
+                      }
                     ].map((col) => (
                       <div key={col.label} className="text-center px-2.5 py-0.5 min-w-0">
                         <div className="text-[10.5px] font-semibold text-slate-600">{col.label}</div>
