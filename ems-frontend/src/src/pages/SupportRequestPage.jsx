@@ -19,7 +19,8 @@ import {
   ChevronDown,
   ChevronUp,
   Link2,
-  ExternalLink
+  ExternalLink,
+  AlertTriangle
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { downloadFile } from '../utils/downloadFile';
@@ -215,6 +216,9 @@ export default function SupportRequestPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDetailsMap, setExpandedDetailsMap] = useState({});
   const [collapsedCardsMap, setCollapsedCardsMap] = useState({});
+  const [dataRemarkModalReq, setDataRemarkModalReq] = useState(null);
+  const [dataRemarkText, setDataRemarkText] = useState('');
+  const [savingDataRemark, setSavingDataRemark] = useState(false);
 
   const fetchAll = async () => {
     try {
@@ -246,6 +250,9 @@ export default function SupportRequestPage() {
 
   useEffect(() => {
     fetchAll();
+    const onSupportUpdated = () => fetchAll();
+    window.addEventListener('ems:support-updated', onSupportUpdated);
+    return () => window.removeEventListener('ems:support-updated', onSupportUpdated);
   }, []);
 
   const addFiles = (fileList) => {
@@ -465,6 +472,28 @@ export default function SupportRequestPage() {
       fetchAll();
     } catch (err) {
       toast.error(err?.response?.data?.message || 'Approval failed');
+    }
+  };
+
+  const handleSubmitDataRemark = async (e) => {
+    e.preventDefault();
+    const text = dataRemarkText.trim();
+    if (!text) {
+      toast.error('Please mention what data is missing');
+      return;
+    }
+    try {
+      setSavingDataRemark(true);
+      await api.patch(`/support-requests/${dataRemarkModalReq._id}/data-remark`, { remark: text });
+      toast.success(`Missing data remark sent to ${dataRemarkModalReq.requestedByName || 'requester'} (mandatory popup)`);
+      setDataRemarkModalReq(null);
+      setDataRemarkText('');
+      fetchAll();
+      window.dispatchEvent(new Event('ems:support-updated'));
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to send missing data remark');
+    } finally {
+      setSavingDataRemark(false);
     }
   };
 
@@ -864,6 +893,26 @@ export default function SupportRequestPage() {
                         Raised Team Remark: {req.proofRemark} — Please re-upload proof document.
                       </p>
                     )}
+                    {req.dataRemarkPending && req.dataRemark && (
+                      <div className="text-xs bg-rose-50 border border-rose-200 px-3 py-2 rounded-md mt-1.5 space-y-0.5">
+                        <div className="font-bold text-rose-800 flex items-center gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Waiting for Missing Data from {req.requestedByName || 'Requester'}</span>
+                        </div>
+                        <p className="text-slate-900 font-medium whitespace-pre-wrap">{req.dataRemark}</p>
+                        {req.dataRemarkBy && (
+                          <p className="text-[11px] text-rose-700">Flagged by {req.dataRemarkBy}</p>
+                        )}
+                      </div>
+                    )}
+                    {!req.dataRemarkPending && req.dataRemarkResponse && (
+                      <div className="text-xs bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-md mt-1.5 space-y-0.5">
+                        <div className="font-bold text-emerald-800">
+                          Missing Data Provided by {req.requestedByName || 'Requester'}:
+                        </div>
+                        <p className="text-slate-900 font-medium whitespace-pre-wrap">{req.dataRemarkResponse}</p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Centered 4-Column People Row with thin dividers */}
@@ -975,6 +1024,24 @@ export default function SupportRequestPage() {
                         <ExternalLink className="w-3 h-3 shrink-0 opacity-70" />
                       </a>
                     )}
+                    {!['resolved', 'rejected'].includes(req.status) &&
+                      (isAdmin ||
+                        norm(effectiveUserDept) === norm(req.department) ||
+                        norm(user?.name) === norm(req.supportTeamHeadName) ||
+                        (req.assignedMemberName && norm(user?.name) === norm(req.assignedMemberName)) ||
+                        (req.targetTeamLeaderName && norm(user?.name) === norm(req.targetTeamLeaderName))) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDataRemarkModalReq(req);
+                            setDataRemarkText(req.dataRemarkPending ? req.dataRemark || '' : '');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-400 hover:border-amber-600 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{req.dataRemarkPending ? 'Update Missing Data Remark' : 'Request Missing Data'}</span>
+                        </button>
+                      )}
                     {!(showAssignDropdown || canTargetTeamUpload) && (
                       <button
                         type="button"
@@ -1537,6 +1604,72 @@ export default function SupportRequestPage() {
               ) : null}
             </div>
           </div>
+        </div>
+      )}
+
+      {dataRemarkModalReq && (
+        <div
+          className="fixed inset-0 z-[85] bg-slate-900/60 flex items-center justify-center p-4"
+          onClick={() => setDataRemarkModalReq(null)}
+        >
+          <form
+            onSubmit={handleSubmitDataRemark}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border border-slate-300 rounded-xl max-w-lg w-full p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  Request Missing Data
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {dataRemarkModalReq.requestNumber} · {dataRemarkModalReq.requestedByName || 'Requester'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDataRemarkModalReq(null)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-800">
+                What data is missing? *
+              </label>
+              <textarea
+                value={dataRemarkText}
+                onChange={(e) => setDataRemarkText(e.target.value)}
+                rows={4}
+                placeholder="Mention clearly what data is missing (e.g., college name, SPOC phone number, date, poster size, Excel file...)"
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-600 resize-y"
+                required
+              />
+              <p className="text-[11px] text-slate-600">
+                This will show as a <strong>mandatory popup</strong> to <strong>{dataRemarkModalReq.requestedByName || 'the requester'}</strong>. They must submit the missing data before closing it.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDataRemarkModalReq(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingDataRemark}
+                className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              >
+                {savingDataRemark ? 'Sending...' : 'Send Mandatory Remark'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

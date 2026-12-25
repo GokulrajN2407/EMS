@@ -11,6 +11,8 @@ import {
   uploadSupportProof,
   requesterVerifyAction,
   adminApproveSupport,
+  addDataRemark,
+  resolveDataRemark,
   deleteSupportAttachment
 } from '../controllers/supportRequestController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
@@ -62,6 +64,8 @@ router.patch('/:id/member-status', memberUpdateStatus);
 router.patch('/:id/upload-proof', upload.array('proofAttachments', 10), uploadSupportProof);
 router.patch('/:id/requester-verify', requesterVerifyAction);
 router.patch('/:id/admin-approve', adminApproveSupport);
+router.patch('/:id/data-remark', addDataRemark);
+router.patch('/:id/resolve-data-remark', upload.array('attachments', 10), resolveDataRemark);
 router.delete('/:id/attachment/:index', adminOnly, deleteSupportAttachment);
 
 export default router;

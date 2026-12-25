@@ -460,6 +460,129 @@ export const adminApproveSupport = async (req, res) => {
   }
 };
 
+export const addDataRemark = async (req, res) => {
+  try {
+    const remark = String(req.body?.remark || '').trim();
+    if (!remark) {
+      return res.status(400).json({ success: false, message: 'Please mention what data is missing in the remark' });
+    }
+
+    const doc = await SupportRequest.findById(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ success: false, message: 'Support request not found' });
+    }
+    if (['resolved', 'rejected'].includes(doc.status)) {
+      return res.status(400).json({ success: false, message: `Cannot add remark in status '${doc.status}'` });
+    }
+
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const userName = normalize(req.user.name);
+    const userDept = normalize(req.user.department);
+    const isTargetDept = Boolean(userDept && userDept === normalize(doc.department));
+    const isTargetHead = Boolean(userName && userName === normalize(doc.supportTeamHeadName));
+    const isTargetLeader = Boolean(userName && userName === normalize(doc.targetTeamLeaderName));
+    const isAssigned = Boolean(
+      (doc.assignedMember && String(doc.assignedMember) === String(req.user._id)) ||
+      (userName && userName === normalize(doc.assignedMemberName))
+    );
+
+    if (!isAdmin && !isTargetDept && !isTargetHead && !isTargetLeader && !isAssigned) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the target team or Admin can raise a missing data remark'
+      });
+    }
+
+    doc.dataRemark = remark;
+    doc.dataRemarkBy = req.user.name || req.user.email || 'Team Member';
+    doc.dataRemarkAt = new Date();
+    doc.dataRemarkPending = true;
+    doc.dataRemarkResponse = '';
+    doc.dataRemarkResolvedAt = null;
+    doc.approvalHistory.push({
+      stage: 'member_action',
+      action: 'rejected',
+      byName: req.user.name || req.user.email,
+      byId: req.user._id,
+      remarks: `Missing Data Remark: ${remark}`
+    });
+
+    await doc.save();
+    res.json({ success: true, data: doc });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const resolveDataRemark = async (req, res) => {
+  try {
+    const responseText = String(req.body?.response || '').trim();
+    const hasFiles = Array.isArray(req.files) && req.files.length > 0;
+    if (!responseText && !hasFiles) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide the missing data or attach the required document(s)'
+      });
+    }
+
+    const doc = await SupportRequest.findById(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ success: false, message: 'Support request not found' });
+    }
+
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isRequester = String(doc.requestedBy) === String(req.user._id);
+    const isRequesterHead = Boolean(
+      doc.departmentHeadName && normalize(req.user.name) === normalize(doc.departmentHeadName)
+    );
+    if (!isAdmin && !isRequester && !isRequesterHead) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the requester or their Team Head can submit the missing data'
+      });
+    }
+
+    const uploaded = hasFiles
+      ? req.files.map((file) => ({
+          filename: file.filename,
+          originalName: file.originalname,
+          mimeType: file.mimetype,
+          size: file.size,
+          url: `/uploads/support/${file.filename}`
+        }))
+      : [];
+
+    if (uploaded.length > 0) {
+      doc.attachments = [...(doc.attachments || []), ...uploaded];
+    }
+
+    if (responseText) {
+      const updateNote = `[Missing Data Provided]: ${responseText}`;
+      doc.referenceData = doc.referenceData ? `${doc.referenceData}\n${updateNote}` : updateNote;
+    }
+
+    doc.dataRemarkPending = false;
+    doc.dataRemarkResponse = responseText || `Uploaded ${uploaded.length} document(s)`;
+    doc.dataRemarkResolvedAt = new Date();
+
+    const parts = [];
+    if (responseText) parts.push(responseText);
+    if (uploaded.length > 0) parts.push(`${uploaded.length} doc(s) attached`);
+    doc.approvalHistory.push({
+      stage: 'department_head',
+      action: 'approved',
+      byName: req.user.name || req.user.email,
+      byId: req.user._id,
+      remarks: `Missing data resolved: ${parts.join(' | ')}`
+    });
+
+    await doc.save();
+    res.json({ success: true, data: doc });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const deleteSupportAttachment = async (req, res) => {
   try {
     const doc = await SupportRequest.findById(req.params.id);

@@ -48,6 +48,7 @@ import FestivalCelebrationPopup from './FestivalCelebrationPopup';
 import EmsAssistantWidget from './EmsAssistantWidget';
 import SupportAlertPopup from './SupportAlertPopup';
 import MandatoryTaskReviewModal from './MandatoryTaskReviewModal';
+import MandatoryDataRemarkModal from './MandatoryDataRemarkModal';
 import FloatingTeamChat from './FloatingTeamChat';
 
 const Layout = ({ children }) => {
@@ -778,6 +779,9 @@ const Layout = ({ children }) => {
 
       {/* Mandatory Task Review Popup for Assigner (Approve / Revise required) */}
       <MandatoryTaskReviewModal />
+
+      {/* Mandatory Missing Data Remark Popup for Support Request Creator */}
+      <MandatoryDataRemarkModal />
 
       {/* Support Request Login Alert Popup */}
       <SupportAlertPopup />

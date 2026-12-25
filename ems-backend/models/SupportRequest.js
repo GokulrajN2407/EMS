@@ -108,6 +108,33 @@ const supportRequestSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  dataRemark: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  dataRemarkBy: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  dataRemarkAt: {
+    type: Date,
+    default: null
+  },
+  dataRemarkPending: {
+    type: Boolean,
+    default: false
+  },
+  dataRemarkResponse: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  dataRemarkResolvedAt: {
+    type: Date,
+    default: null
+  },
   status: {
     type: String,
     enum: [
