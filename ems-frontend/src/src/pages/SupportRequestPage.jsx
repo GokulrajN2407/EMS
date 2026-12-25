@@ -53,10 +53,18 @@ const STATUS_LABELS = {
 const DEPT_HEAD_MAP = {
   'sales and marketing': 'P.GANGA',
   'market and account': 'P.GANGA',
-  'coi (center of information)': 'S Raja',
-  coi: 'S Raja',
+  'coi (center of information)': 'Gokulnath R D & S Raja',
+  coi: 'Gokulnath R D & S Raja',
   'software development': 'Sankarganesh Rathinavel',
   it: 'Sankarganesh Rathinavel'
+};
+
+const formatDeptHeads = (headName, deptName) => {
+  const d = String(deptName || '').trim().toLowerCase();
+  if (d === 'coi' || d === 'coi (center of information)') {
+    return 'Gokulnath R D & S Raja';
+  }
+  return headName || '-';
 };
 
 const CO_HEADS_BY_DEPT = {
@@ -933,8 +941,8 @@ export default function SupportRequestPage() {
                   <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-slate-100 pt-2.5 divide-x divide-slate-200">
                     {[
                       { label: 'Raised By', value: req.requestedByName || '-' },
-                      { label: 'Requester Head', value: req.departmentHeadName || '-' },
-                      { label: 'Target Head', value: req.supportTeamHeadName || '-' },
+                      { label: 'Requester Head', value: formatDeptHeads(req.departmentHeadName, req.requesterDepartment) },
+                      { label: 'Target Head', value: formatDeptHeads(req.supportTeamHeadName, req.department) },
                       {
                         label: 'Assigned To',
                         value: ['pending_dept_head', 'pending_support_head'].includes(req.status)

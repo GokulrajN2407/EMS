@@ -6,8 +6,8 @@ const DEFAULT_DEPT_HEADS = {
   'software development': 'Sankarganesh Rathinavel',
   'market and account': 'P.GANGA',
   'sales and marketing': 'P.GANGA',
-  coi: 'S Raja',
-  'coi (center of information)': 'S Raja'
+  coi: 'Gokulnath R D & S Raja',
+  'coi (center of information)': 'Gokulnath R D & S Raja'
 };
 
 const SUPPORT_TEAM_HEAD = 'Sankarganesh Rathinavel';
