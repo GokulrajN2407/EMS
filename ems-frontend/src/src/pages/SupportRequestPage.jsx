@@ -1404,8 +1404,10 @@ export default function SupportRequestPage() {
                             <div key={idx} className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-slate-200/70 last:border-b-0 pb-1.5 last:pb-0">
                               <div className="text-slate-700">
                                 <span className="font-semibold text-slate-900">{h.byName || 'System'}</span>{' '}
-                                <span className="capitalize text-slate-600">— {h.action || h.stage}</span>
-                                {h.remarks ? <span className="text-slate-500"> ({h.remarks})</span> : null}
+                                <span className="capitalize text-slate-600">
+                                  — {h.stage === 'member_action' && h.action === 'assigned' ? 'Started work' : h.action || h.stage}
+                                </span>
+                                {h.remarks && h.remarks !== 'Started work' ? <span className="text-slate-500"> ({h.remarks})</span> : null}
                               </div>
                               {h.at && (
                                 <span className="text-[11px] text-slate-400 shrink-0">

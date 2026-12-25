@@ -355,7 +355,7 @@ export const memberUpdateStatus = async (req, res) => {
       action: status === 'resolved' ? 'resolved' : 'assigned',
       byName: req.user.name || req.user.email,
       byId: req.user._id,
-      remarks: remarks || ''
+      remarks: remarks || (status === 'in_progress' ? 'Started work' : '')
     });
 
     await doc.save();
