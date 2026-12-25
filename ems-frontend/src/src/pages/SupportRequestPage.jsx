@@ -59,6 +59,19 @@ const DEPT_HEAD_MAP = {
   it: 'Sankarganesh Rathinavel'
 };
 
+const CO_HEADS_BY_DEPT = {
+  coi: ['s raja', 'gokulnath r d'],
+  'coi (center of information)': ['s raja', 'gokulnath r d']
+};
+
+const isHeadOrCoHead = (userName, headName, deptName) => {
+  const u = String(userName || '').trim().toLowerCase();
+  if (!u) return false;
+  if (headName && u === String(headName).trim().toLowerCase()) return true;
+  const coList = CO_HEADS_BY_DEPT[String(deptName || '').trim().toLowerCase()] || [];
+  return coList.includes(u);
+};
+
 const FLOW_STEPS = [
   {
     key: 'raised',
@@ -780,10 +793,10 @@ export default function SupportRequestPage() {
           filteredRequests.map((req) => {
             const canDeptHead =
               req.status === 'pending_dept_head' &&
-              (isAdmin || norm(user?.name) === norm(req.departmentHeadName));
+              (isAdmin || isHeadOrCoHead(user?.name, req.departmentHeadName, req.requesterDepartment));
             const canSupportHead =
               req.status === 'pending_support_head' &&
-              (isAdmin || norm(user?.name) === norm(req.supportTeamHeadName));
+              (isAdmin || isHeadOrCoHead(user?.name, req.supportTeamHeadName, req.department));
             const sameHead =
               req.departmentHeadName &&
               req.supportTeamHeadName &&
@@ -806,7 +819,7 @@ export default function SupportRequestPage() {
               req.status === 'pending_requester_verify' &&
               (isAdmin ||
                 String(req.requestedBy) === String(user?._id) ||
-                norm(user?.name) === norm(req.departmentHeadName));
+                isHeadOrCoHead(user?.name, req.departmentHeadName, req.requesterDepartment));
             const canAdminApprove = req.status === 'pending_admin_approval' && isAdmin;
             const queuedProofs = proofFilesMap[req._id] || [];
             const activeStep = getStepIndex(req.status);
@@ -1518,7 +1531,7 @@ export default function SupportRequestPage() {
                         viewDocsReq.req.status === 'pending_requester_verify' &&
                         (isAdmin ||
                           String(viewDocsReq.req.requestedBy?._id || viewDocsReq.req.requestedBy) === String(user?._id) ||
-                          norm(user?.name) === norm(viewDocsReq.req.departmentHeadName)) && (
+                          isHeadOrCoHead(user?.name, viewDocsReq.req.departmentHeadName, viewDocsReq.req.requesterDepartment)) && (
                           <div className="pt-2.5 mt-2 border-t border-slate-200 flex items-center gap-2 shrink-0">
                             <input
                               type="text"

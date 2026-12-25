@@ -17,6 +17,19 @@ import API from '../services/api';
 
 const normalize = (val = '') => String(val || '').trim().toLowerCase();
 
+const CO_HEADS_BY_DEPT = {
+  coi: ['s raja', 'gokulnath r d'],
+  'coi (center of information)': ['s raja', 'gokulnath r d']
+};
+
+const isHeadOrCoHead = (userName, headName, deptName) => {
+  const u = normalize(userName);
+  if (!u) return false;
+  if (headName && u === normalize(headName)) return true;
+  const coList = CO_HEADS_BY_DEPT[normalize(deptName)] || [];
+  return coList.includes(u);
+};
+
 const STATUS_META = {
   pending_dept_head: {
     label: 'Head Approval Needed',
@@ -86,8 +99,8 @@ const getActionableSupport = (tickets, user) => {
 
     const reqById = String(t.requestedBy?._id || t.requestedBy || '');
     const isRequester = Boolean(userId && reqById && userId === reqById);
-    const isRequesterHead = Boolean(userName && normalize(t.departmentHeadName) === userName);
-    const isTargetHead = Boolean(userName && normalize(t.supportTeamHeadName) === userName);
+    const isRequesterHead = isHeadOrCoHead(user.name, t.departmentHeadName, t.requesterDepartment);
+    const isTargetHead = isHeadOrCoHead(user.name, t.supportTeamHeadName, t.department);
     const isTargetDept = Boolean(userDept && normalize(t.department) === userDept);
     const isTargetLeader = Boolean(userName && normalize(t.targetTeamLeaderName) === userName);
     const isAssigned = Boolean(

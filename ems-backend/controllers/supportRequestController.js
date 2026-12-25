@@ -14,6 +14,28 @@ const SUPPORT_TEAM_HEAD = 'Sankarganesh Rathinavel';
 
 const normalize = (val = '') => String(val).trim().toLowerCase();
 
+// Co-heads who share full Team Head approval/assignment rights for a department
+const CO_HEADS_BY_DEPT = {
+  coi: ['s raja', 'gokulnath r d'],
+  'coi (center of information)': ['s raja', 'gokulnath r d']
+};
+
+const isHeadOrCoHead = (userName, headName, deptName) => {
+  const u = normalize(userName);
+  if (!u) return false;
+  if (headName && u === normalize(headName)) return true;
+  const coList = CO_HEADS_BY_DEPT[normalize(deptName)] || [];
+  return coList.includes(u);
+};
+
+const getCoHeadDepts = (userName) => {
+  const u = normalize(userName);
+  if (!u) return [];
+  return Object.entries(CO_HEADS_BY_DEPT)
+    .filter(([, names]) => names.includes(u))
+    .map(([dept]) => dept);
+};
+
 const resolveDepartmentMeta = async (departmentName) => {
   const key = normalize(departmentName);
   const dept = departmentName
@@ -135,6 +157,27 @@ export const getSupportRequests = async (req, res) => {
             ]
           }
         });
+
+        const coDepts = getCoHeadDepts(req.user.name);
+        if (coDepts.length > 0) {
+          const coDeptRegexes = coDepts.map(
+            (d) => new RegExp(`^${d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+          );
+          orConditions.push({ requesterDepartment: { $in: coDeptRegexes } });
+          orConditions.push({
+            department: { $in: coDeptRegexes },
+            status: {
+              $in: [
+                'pending_support_head',
+                'approved_for_member',
+                'in_progress',
+                'pending_requester_verify',
+                'pending_admin_approval',
+                'resolved'
+              ]
+            }
+          });
+        }
       }
 
       if (userDept) {
@@ -181,7 +224,7 @@ export const deptHeadAction = async (req, res) => {
     }
 
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const isDeptHead = normalize(req.user.name) === normalize(doc.departmentHeadName);
+    const isDeptHead = isHeadOrCoHead(req.user.name, doc.departmentHeadName, doc.requesterDepartment);
     if (!isAdmin && !isDeptHead) {
       return res.status(403).json({
         success: false,
@@ -243,7 +286,7 @@ export const supportHeadAction = async (req, res) => {
     }
 
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const isSupportHead = normalize(req.user.name) === normalize(doc.supportTeamHeadName);
+    const isSupportHead = isHeadOrCoHead(req.user.name, doc.supportTeamHeadName, doc.department);
     if (!isAdmin && !isSupportHead) {
       return res.status(403).json({
         success: false,
@@ -390,9 +433,7 @@ export const requesterVerifyAction = async (req, res) => {
 
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
     const isRequester = String(doc.requestedBy) === String(req.user._id);
-    const isRequesterHead =
-      doc.departmentHeadName &&
-      normalize(req.user.name) === normalize(doc.departmentHeadName);
+    const isRequesterHead = isHeadOrCoHead(req.user.name, doc.departmentHeadName, doc.requesterDepartment);
     if (!isAdmin && !isRequester && !isRequesterHead) {
       return res.status(403).json({
         success: false,
@@ -532,9 +573,7 @@ export const resolveDataRemark = async (req, res) => {
 
     const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
     const isRequester = String(doc.requestedBy) === String(req.user._id);
-    const isRequesterHead = Boolean(
-      doc.departmentHeadName && normalize(req.user.name) === normalize(doc.departmentHeadName)
-    );
+    const isRequesterHead = isHeadOrCoHead(req.user.name, doc.departmentHeadName, doc.requesterDepartment);
     if (!isAdmin && !isRequester && !isRequesterHead) {
       return res.status(403).json({
         success: false,
