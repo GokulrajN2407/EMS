@@ -216,6 +216,7 @@ export default function SupportRequestPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDetailsMap, setExpandedDetailsMap] = useState({});
   const [collapsedCardsMap, setCollapsedCardsMap] = useState({});
+  const [openProofBoxMap, setOpenProofBoxMap] = useState({});
   const [dataRemarkModalReq, setDataRemarkModalReq] = useState(null);
   const [dataRemarkText, setDataRemarkText] = useState('');
   const [savingDataRemark, setSavingDataRemark] = useState(false);
@@ -1036,24 +1037,34 @@ export default function SupportRequestPage() {
                             setDataRemarkModalReq(req);
                             setDataRemarkText(req.dataRemarkPending ? req.dataRemark || '' : '');
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-400 hover:border-amber-600 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-400 hover:border-amber-600 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer"
                         >
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                           <span>{req.dataRemarkPending ? 'Update Missing Data Remark' : 'Request Missing Data'}</span>
                         </button>
                       )}
-                    {!(showAssignDropdown || canTargetTeamUpload) && (
+                    {canTargetTeamUpload && (
                       <button
                         type="button"
                         onClick={() =>
-                          setExpandedDetailsMap((prev) => ({ ...prev, [req._id]: !prev[req._id] }))
+                          setOpenProofBoxMap((prev) => ({ ...prev, [req._id]: !prev[req._id] }))
                         }
-                        className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white border border-slate-900 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer"
                       >
-                        {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        <span>{showDetails ? 'Hide Details' : 'View Details'}</span>
+                        <UploadCloud className="w-3.5 h-3.5 shrink-0" />
+                        <span>{openProofBoxMap[req._id] ? 'Hide Proof Upload' : 'Upload Proof'}</span>
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedDetailsMap((prev) => ({ ...prev, [req._id]: !prev[req._id] }))
+                      }
+                      className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+                    >
+                      {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      <span>{showDetails ? 'Hide Details' : 'View Details'}</span>
+                    </button>
                   </div>
 
                   {showAssignDropdown && (
@@ -1078,7 +1089,7 @@ export default function SupportRequestPage() {
                     </div>
                   )}
 
-                  {canTargetTeamUpload && (
+                  {canTargetTeamUpload && (openProofBoxMap[req._id] || queuedProofs.length > 0 || Boolean(proofDriveLinkMap[req._id]?.trim())) && (
                     <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-700">
@@ -1232,6 +1243,7 @@ export default function SupportRequestPage() {
                     </div>
                   )}
 
+                    {canDeptHead || canSupportHead || canRequesterVerify || canAdminApprove || (canTargetTeamUpload && req.status === 'approved_for_member') ? (
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-gray-100">
                     {canDeptHead && (
                       <>
@@ -1360,20 +1372,8 @@ export default function SupportRequestPage() {
                         <CheckCircle2 className="w-3.5 h-3.5" /> Admin Final Approve
                       </button>
                     )}
-
-                    {(showAssignDropdown || canTargetTeamUpload) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedDetailsMap((prev) => ({ ...prev, [req._id]: !prev[req._id] }))
-                        }
-                        className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition cursor-pointer"
-                      >
-                        {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        <span>{showDetails ? 'Hide Details' : 'View Details'}</span>
-                      </button>
-                    )}
                   </div>
+                    ) : null}
 
                   {showDetails && (
                     <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2">
