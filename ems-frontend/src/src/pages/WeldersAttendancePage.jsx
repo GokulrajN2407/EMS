@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import * as XLSX from 'xlsx';
+import { openWelderPayoutReport } from '../utils/generateWelderPayoutReport';
 import {
   Wrench,
   Calendar,
@@ -545,38 +545,15 @@ const WeldersAttendancePage = () => {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportReport = () => {
     if (!weeklyData?.summary?.length) {
-      toast.error('No data to export');
+      toast.error('No payout data available to generate report');
       return;
     }
-    const rows = weeklyData.summary.map((item) => {
-      const obj = {
-        'Welder Name': item.welder.name,
-        Phone: item.welder.phone || '',
-        Present: item.presentCount,
-        'Half Day': item.halfDayCount,
-        Absent: item.absentCount
-      };
-      item.days.forEach((d) => {
-        const otPart = d.extraHours > 0 || d.extraAmount > 0 ? ` +OT ${d.extraHours}h/₹${d.extraAmount}` : '';
-        obj[`${d.label} (${formatShortDate(d.date)})`] = d.status ? `${d.status} (₹${d.amount}${otPart})` : '-';
-      });
-      obj['Extra Hours'] = item.totalExtraHours || 0;
-      obj['Extra Amount (₹)'] = item.totalExtraAmount || 0;
-      obj['Gross Earned (₹)'] = item.grossEarned;
-      obj['Total Advances (₹)'] = item.totalAdvances;
-      obj['Net Payable Saturday (₹)'] = item.netPayable;
-      obj['Carry Forward (₹)'] = item.carryForward;
-      obj['Payment Mode'] = item.paymentMode || '';
-      obj['Payment Ref'] = item.paymentRef || '';
-      obj['Status'] = item.isPaid ? 'Paid' : 'Pending';
-      return obj;
-    });
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Weekly Payout');
-    XLSX.writeFile(wb, `Welders_Payout_${weeklyData.weekStart}_to_${weeklyData.weekEnd}.xlsx`);
+    const ok = openWelderPayoutReport(weeklyData, weekCycle);
+    if (!ok) {
+      toast.error('Popup blocked! Please allow popups for this site to open the PDF report.');
+    }
   };
 
   const allWeldersForDropdown = dailyRows.length > 0
@@ -1047,10 +1024,11 @@ const WeldersAttendancePage = () => {
                 </button>
               </div>
               <button
-                onClick={handleExportExcel}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800"
+                onClick={handleExportReport}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
+                title="Open branded PDF Payout Statement"
               >
-                <Download className="w-3.5 h-3.5" /> Excel
+                <Download className="w-3.5 h-3.5" /> Report PDF
               </button>
               {weeklyData?.totals?.netPayable > 0 && (
                 <button
