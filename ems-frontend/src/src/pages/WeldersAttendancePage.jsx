@@ -107,7 +107,16 @@ const WeldersAttendancePage = () => {
   const [loadingWeekly, setLoadingWeekly] = useState(false);
 
   const [advances, setAdvances] = useState([]);
+  const [advancesSummary, setAdvancesSummary] = useState({ count: 0, totalAmount: 0, paidAmount: 0, pendingAmount: 0, byWelder: [] });
   const [loadingAdvances, setLoadingAdvances] = useState(false);
+  const [advScope, setAdvScope] = useState('all'); // 'all' | 'month' | 'week' | 'range'
+  const [advMonth, setAdvMonth] = useState(getTodayStr().slice(0, 7));
+  const [advFrom, setAdvFrom] = useState(shiftDateStr(getTodayStr(), -30));
+  const [advTo, setAdvTo] = useState(getTodayStr());
+  const [advWelderFilter, setAdvWelderFilter] = useState('');
+  const [advStatusFilter, setAdvStatusFilter] = useState('all'); // 'all' | 'pending' | 'paid'
+  const [advSearch, setAdvSearch] = useState('');
+  const [editingAdvanceId, setEditingAdvanceId] = useState(null);
 
   const [weldersList, setWeldersList] = useState([]);
   const [loadingWelders, setLoadingWelders] = useState(false);
@@ -228,19 +237,30 @@ const WeldersAttendancePage = () => {
     }
   }, [weekEnd, weekCycle]);
 
-  const fetchAdvances = useCallback(async (targetWeekEnd = weekEnd, targetCycle = weekCycle) => {
+  const fetchAdvances = useCallback(async () => {
     try {
       setLoadingAdvances(true);
-      const res = await API.get('/welders/advances', {
-        params: { weekEnd: targetWeekEnd, cycle: targetCycle }
-      });
+      const params = { scope: advScope, cycle: weekCycle };
+      if (advScope === 'week') params.weekEnd = weekEnd;
+      if (advScope === 'month') params.month = advMonth;
+      if (advScope === 'range') {
+        params.from = advFrom;
+        params.to = advTo;
+      }
+      if (advWelderFilter) params.welderId = advWelderFilter;
+      if (advStatusFilter !== 'all') params.status = advStatusFilter;
+
+      const res = await API.get('/welders/advances', { params });
       setAdvances(res.data?.advances || []);
+      setAdvancesSummary(
+        res.data?.summary || { count: 0, totalAmount: 0, paidAmount: 0, pendingAmount: 0, byWelder: [] }
+      );
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load advances');
     } finally {
       setLoadingAdvances(false);
     }
-  }, [weekEnd, weekCycle]);
+  }, [advScope, weekEnd, weekCycle, advMonth, advFrom, advTo, advWelderFilter, advStatusFilter]);
 
   const fetchWelders = useCallback(async () => {
     try {
@@ -258,7 +278,7 @@ const WeldersAttendancePage = () => {
     if (activeTab === 'daily') fetchDaily(selectedDate);
     if (activeTab === 'weekly') fetchWeekly(weekEnd, weekCycle);
     if (activeTab === 'advances') {
-      fetchAdvances(weekEnd, weekCycle);
+      fetchAdvances();
       fetchWelders();
     }
     if (activeTab === 'welders') fetchWelders();
@@ -425,6 +445,7 @@ const WeldersAttendancePage = () => {
 
   // Advance actions
   const openAdvanceModal = (welderId = '') => {
+    setEditingAdvanceId(null);
     setAdvanceForm({
       welderId: welderId || dailyRows[0]?.welder?._id || weldersList[0]?._id || '',
       date: selectedDate || getTodayStr(),
@@ -432,6 +453,19 @@ const WeldersAttendancePage = () => {
       paymentMode: 'Cash',
       notes: '',
       isDeducted: false
+    });
+    setAdvanceModal(true);
+  };
+
+  const openEditAdvanceModal = (adv) => {
+    setEditingAdvanceId(adv._id);
+    setAdvanceForm({
+      welderId: adv.welderId?._id || adv.welderId || '',
+      date: adv.date || getTodayStr(),
+      amount: String(adv.amount || ''),
+      paymentMode: adv.paymentMode || 'Cash',
+      notes: adv.notes || '',
+      isDeducted: Boolean(adv.isDeducted)
     });
     setAdvanceModal(true);
   };
@@ -444,15 +478,19 @@ const WeldersAttendancePage = () => {
     }
     try {
       setSavingAdvance(true);
-      await API.post('/welders/advances', {
-        ...advanceForm,
-        amount: Number(advanceForm.amount)
-      });
-      toast.success('Advance recorded!');
+      const payload = { ...advanceForm, amount: Number(advanceForm.amount) };
+      if (editingAdvanceId) {
+        await API.put(`/welders/advances/${editingAdvanceId}`, payload);
+        toast.success('Advance updated!');
+      } else {
+        await API.post('/welders/advances', payload);
+        toast.success('Advance recorded!');
+      }
       setAdvanceModal(false);
+      setEditingAdvanceId(null);
       if (activeTab === 'daily') fetchDaily(selectedDate);
       if (activeTab === 'weekly') fetchWeekly(weekEnd, weekCycle);
-      if (activeTab === 'advances') fetchAdvances(weekEnd, weekCycle);
+      if (activeTab === 'advances') fetchAdvances();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save advance');
     } finally {
@@ -463,13 +501,9 @@ const WeldersAttendancePage = () => {
   const handleToggleAdvancePaid = async (adv) => {
     const nextVal = !adv.isDeducted;
     try {
-      const res = await API.patch(`/welders/advances/${adv._id}/status`, { isDeducted: nextVal });
-      if (res.data?.advance) {
-        setAdvances((prev) => prev.map((item) => (item._id === adv._id ? res.data.advance : item)));
-      } else {
-        setAdvances((prev) => prev.map((item) => (item._id === adv._id ? { ...item, isDeducted: nextVal } : item)));
-      }
+      await API.patch(`/welders/advances/${adv._id}/status`, { isDeducted: nextVal });
       toast.success(nextVal ? 'Marked as Paid!' : 'Marked as Not Paid (Pending).');
+      fetchAdvances();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update status.');
     }
@@ -480,7 +514,7 @@ const WeldersAttendancePage = () => {
     try {
       await API.delete(`/welders/advances/${id}`);
       toast.success('Advance deleted');
-      fetchAdvances(weekEnd, weekCycle);
+      fetchAdvances();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete advance');
     }
@@ -1791,84 +1825,344 @@ const WeldersAttendancePage = () => {
         </div>
       )}
 
-      {/* TAB 3: ADVANCES LOG */}
+      {/* TAB 3: ADVANCES LOG (FULL ACCESS & TOTALS) */}
       {activeTab === 'advances' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <div className="flex items-center gap-2">
-              <button onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))} className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100">
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-sm font-bold text-slate-900">Advances for Week Ending {weekEnd}</span>
-              <button onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))} className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100">
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-            <button
-              onClick={() => openAdvanceModal('')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
-            >
-              <Plus className="w-4 h-4" /> Record Advance
-            </button>
-          </div>
+          {(() => {
+            const q = advSearch.trim().toLowerCase();
+            const filteredAdvances = q
+              ? advances.filter((a) =>
+                  String(a.welderId?.name || '').toLowerCase().includes(q) ||
+                  String(a.notes || '').toLowerCase().includes(q) ||
+                  String(a.paymentMode || '').toLowerCase().includes(q) ||
+                  String(a.date || '').includes(q)
+                )
+              : advances;
 
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
-            {loadingAdvances ? (
-              <div className="p-10 flex items-center justify-center gap-2 text-slate-500">
-                <Loader2 className="w-5 h-5 animate-spin" /> Loading advances...
-              </div>
-            ) : advances.length === 0 ? (
-              <div className="p-10 text-center text-slate-500">No advance entries for this week.</div>
-            ) : (
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3 font-bold">Date</th>
-                    <th className="px-4 py-3 font-bold">Welder</th>
-                    <th className="px-4 py-3 font-bold">Amount</th>
-                    <th className="px-4 py-3 font-bold">Mode</th>
-                    <th className="px-4 py-3 font-bold">Notes</th>
-                    <th className="px-4 py-3 font-bold">Status</th>
-                    <th className="px-4 py-3 text-right font-bold">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {advances.map((a) => (
-                    <tr key={a._id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-medium text-slate-700">{a.date}</td>
-                      <td className="px-4 py-3 font-bold text-slate-900">{a.welderId?.name || 'Welder'}</td>
-                      <td className="px-4 py-3 font-bold text-amber-700">{formatINR(a.amount)}</td>
-                      <td className="px-4 py-3 text-slate-700">{a.paymentMode}</td>
-                      <td className="px-4 py-3 text-slate-600">{a.notes || '-'}</td>
-                      <td className="px-4 py-3">
+            const shownTotal = filteredAdvances.reduce((s, a) => s + Number(a.amount || 0), 0);
+            const shownPaid = filteredAdvances.reduce((s, a) => s + (a.isDeducted ? Number(a.amount || 0) : 0), 0);
+            const shownPending = shownTotal - shownPaid;
+
+            return (
+              <>
+                {/* Sharp Single Bordered KPI Summary Strip */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Total Entries</p>
+                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{filteredAdvances.length}</p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Total Advances</p>
+                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{formatINR(shownTotal)}</p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Paid / Settled</p>
+                    <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">{formatINR(shownPaid)}</p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Pending / Outstanding</p>
+                    <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">{formatINR(shownPending)}</p>
+                  </div>
+                </div>
+
+                {/* Full Filter & Scope Toolbar */}
+                <div className="bg-white border border-slate-300 rounded-xl px-4 py-3 shadow-xs space-y-3">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    {/* View Scope Tabs */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                        {[
+                          { id: 'all', label: 'All Time' },
+                          { id: 'month', label: 'Month' },
+                          { id: 'week', label: 'Week' },
+                          { id: 'range', label: 'Date Range' }
+                        ].map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setAdvScope(s.id)}
+                            className={`px-3 py-1.5 cursor-pointer transition ${
+                              advScope === s.id
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-800 hover:bg-slate-100'
+                            }`}
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {advScope === 'month' && (
+                        <input
+                          type="month"
+                          value={advMonth}
+                          onChange={(e) => setAdvMonth(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-900"
+                        />
+                      )}
+
+                      {advScope === 'week' && (
+                        <div className="inline-flex items-center border border-slate-300 rounded-lg overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
+                            className="p-1.5 hover:bg-slate-100 border-r border-slate-300 cursor-pointer"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <span className="px-2.5 text-xs font-bold text-slate-900 tabular-nums">
+                            Ending {weekEnd}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))}
+                            className="p-1.5 hover:bg-slate-100 border-l border-slate-300 cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {advScope === 'range' && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <input
+                            type="date"
+                            value={advFrom}
+                            onChange={(e) => setAdvFrom(e.target.value)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+                          />
+                          <span className="font-bold text-slate-600">to</span>
+                          <input
+                            type="date"
+                            value={advTo}
+                            onChange={(e) => setAdvTo(e.target.value)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={openReportModal}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-900 bg-white hover:bg-slate-900 hover:text-white text-xs font-bold text-slate-900 transition cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Report PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openAdvanceModal(advWelderFilter || '')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" /> Record Advance
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Welder + Status + Search Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={advWelderFilter}
+                        onChange={(e) => setAdvWelderFilter(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-700"
+                      >
+                        <option value="">All Welders</option>
+                        {weldersList.map((w) => (
+                          <option key={w._id} value={w._id}>
+                            {w.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={advSearch}
+                          onChange={(e) => setAdvSearch(e.target.value)}
+                          placeholder="Search notes, welder, date..."
+                          className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-700"
+                        />
+                      </div>
+
+                      {(advWelderFilter || advSearch || advStatusFilter !== 'all' || advScope !== 'all') && (
                         <button
                           type="button"
-                          onClick={() => handleToggleAdvancePaid(a)}
-                          title="Click to toggle Paid / Not Paid"
-                          className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full border transition cursor-pointer ${
-                            a.isDeducted
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
-                              : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                          onClick={() => {
+                            setAdvWelderFilter('');
+                            setAdvSearch('');
+                            setAdvStatusFilter('all');
+                            setAdvScope('all');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        >
+                          Clear Filters
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                      {[
+                        { id: 'all', label: 'All' },
+                        { id: 'pending', label: 'Pending' },
+                        { id: 'paid', label: 'Paid' }
+                      ].map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => setAdvStatusFilter(st.id)}
+                          className={`px-3 py-1.5 cursor-pointer transition ${
+                            advStatusFilter === st.id
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-white text-slate-700 hover:bg-slate-100'
                           }`}
                         >
-                          {a.isDeducted ? 'Paid ✓' : 'Not Paid'}
+                          {st.label}
                         </button>
-                      </td>
-                      <td className="px-4 py-3 text-right">
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Welder-Wise Total Advance Summary (Click any welder to filter!) */}
+                {advancesSummary.byWelder?.length > 0 && !advWelderFilter && (
+                  <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
+                    <div className="px-4 py-2 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
+                      <span>Welder-Wise Total Advances (Click a welder to view their full history)</span>
+                      <span className="tabular-nums">{advancesSummary.byWelder.length} Welders</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 divide-x divide-y divide-slate-200">
+                      {advancesSummary.byWelder.map((bw) => (
                         <button
-                          onClick={() => handleDeleteAdvance(a._id)}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
-                          title="Delete advance"
+                          key={bw.welderId}
+                          type="button"
+                          onClick={() => setAdvWelderFilter(bw.welderId)}
+                          className="p-3 text-left hover:bg-slate-50 transition cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <div className="text-xs font-bold text-slate-900 truncate">{bw.name}</div>
+                          <div className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">
+                            {formatINR(bw.totalAmount)}
+                          </div>
+                          <div className="text-[10px] font-semibold text-slate-600 mt-0.5 tabular-nums">
+                            {bw.count} entries
+                            {bw.pendingAmount > 0 && (
+                              <span className="text-rose-700 font-bold"> · Pend {formatINR(bw.pendingAmount)}</span>
+                            )}
+                          </div>
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Enterprise Advances Register Table */}
+                <div className="bg-white border border-slate-300 rounded-xl shadow-xs overflow-hidden">
+                  {loadingAdvances ? (
+                    <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
+                      <Loader2 className="w-5 h-5 animate-spin" /> Loading advances...
+                    </div>
+                  ) : filteredAdvances.length === 0 ? (
+                    <div className="p-10 text-center text-sm font-semibold text-slate-700">
+                      No advance entries found for the selected filters.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left border-collapse min-w-[820px]">
+                        <thead>
+                          <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                            <th className="py-3 px-2.5 text-center w-10 border-r border-slate-700">#</th>
+                            <th className="py-3 px-3 w-[110px] border-r border-slate-700">Date</th>
+                            <th className="py-3 px-3.5 min-w-[150px] border-r border-slate-700">Welder</th>
+                            <th className="py-3 px-3 text-right w-[115px] border-r border-slate-700">Amount</th>
+                            <th className="py-3 px-2.5 text-center w-[75px] border-r border-slate-700">Mode</th>
+                            <th className="py-3 px-3.5 border-r border-slate-700">Notes / Remark</th>
+                            <th className="py-3 px-3 text-center w-[115px] border-r border-slate-700">Status</th>
+                            <th className="py-3 px-3 text-center w-[95px]">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {filteredAdvances.map((a, idx) => (
+                            <tr key={a._id} className="hover:bg-slate-50 transition-colors">
+                              <td className="py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                                {idx + 1}
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-900 border-r border-slate-200 tabular-nums whitespace-nowrap">
+                                {a.date}
+                              </td>
+                              <td className="py-2.5 px-3.5 font-bold text-slate-900 border-r border-slate-200">
+                                {a.welderId?.name || 'Welder'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-200 tabular-nums">
+                                {formatINR(a.amount)}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-center font-semibold text-slate-800 border-r border-slate-200">
+                                {a.paymentMode}
+                              </td>
+                              <td className="py-2.5 px-3.5 text-slate-800 border-r border-slate-200">
+                                {a.notes || '—'}
+                              </td>
+                              <td className="py-2.5 px-2.5 text-center border-r border-slate-200">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleAdvancePaid(a)}
+                                  title="Click to toggle Paid / Pending"
+                                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded border transition cursor-pointer ${
+                                    a.isDeducted
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                      : 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+                                  }`}
+                                >
+                                  {a.isDeducted ? 'Paid ✓' : 'Pending'}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-2 text-center">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditAdvanceModal(a)}
+                                    className="p-1.5 rounded border border-slate-300 bg-white hover:bg-amber-50 hover:border-amber-400 text-slate-800 cursor-pointer"
+                                    title="Edit advance"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteAdvance(a._id)}
+                                    className="p-1.5 rounded border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-400 text-rose-700 cursor-pointer"
+                                    title="Delete advance"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="bg-slate-100 border-t-2 border-slate-400 font-extrabold text-slate-900">
+                            <td colSpan={3} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
+                              Total ({filteredAdvances.length} Entries)
+                            </td>
+                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
+                              {formatINR(shownTotal)}
+                            </td>
+                            <td colSpan={4} className="py-3 px-3.5 text-[11px] font-bold text-slate-800 tabular-nums">
+                              Paid: <span className="text-emerald-700">{formatINR(shownPaid)}</span>
+                              {'  ·  '}
+                              Pending: <span className="text-rose-700">{formatINR(shownPending)}</span>
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -2022,12 +2316,16 @@ const WeldersAttendancePage = () => {
           <form onSubmit={handleSaveAdvance} className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
             <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Record Welder Advance</h3>
+                <h3 className="text-lg font-bold text-slate-900">
+                  {editingAdvanceId ? 'Edit Welder Advance' : 'Record Welder Advance'}
+                </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Save money given to a welder. Mark it Paid or Not Paid anytime.
+                  {editingAdvanceId
+                    ? 'Update amount, date, payment mode, status or note.'
+                    : 'Save money given to a welder. Mark it Paid or Not Paid anytime.'}
                 </p>
               </div>
-              <button type="button" onClick={() => setAdvanceModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+              <button type="button" onClick={() => { setAdvanceModal(false); setEditingAdvanceId(null); }} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2150,12 +2448,12 @@ const WeldersAttendancePage = () => {
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setAdvanceModal(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+              <button type="button" onClick={() => { setAdvanceModal(false); setEditingAdvanceId(null); }} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
                 Cancel
               </button>
               <button type="submit" disabled={savingAdvance} className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold inline-flex items-center gap-1.5">
                 {savingAdvance && <Loader2 className="w-4 h-4 animate-spin" />}
-                Save Advance
+                {editingAdvanceId ? 'Update Advance' : 'Save Advance'}
               </button>
             </div>
           </form>

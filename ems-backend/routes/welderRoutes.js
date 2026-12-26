@@ -18,6 +18,7 @@ import {
   saveDailyAttendance,
   getAdvances,
   createAdvance,
+  updateAdvance,
   updateAdvanceStatus,
   deleteAdvance,
   getWeeklySummary,
@@ -108,6 +109,7 @@ router.post('/attendance', handlePhotoUpload, saveDailyAttendance);
 // Advance Ledger
 router.get('/advances', getAdvances);
 router.post('/advances', createAdvance);
+router.put('/advances/:id', updateAdvance);
 router.patch('/advances/:id/status', updateAdvanceStatus);
 router.delete('/advances/:id', deleteAdvance);
 

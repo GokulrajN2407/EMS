@@ -543,30 +543,123 @@ export const saveDailyAttendance = async (req, res) => {
   }
 };
 
-// GET /api/welders/advances?weekEnd=YYYY-MM-DD&cycle=sat-fri|mon-sat|sun-sat&welderId=...
+// GET /api/welders/advances?scope=all|week|month|range&weekEnd=YYYY-MM-DD&cycle=sat-fri&month=YYYY-MM&from=YYYY-MM-DD&to=YYYY-MM-DD&welderId=...&status=all|paid|pending
 export const getAdvances = async (req, res) => {
   try {
     const cycle = VALID_CYCLES.includes(req.query.cycle)
       ? req.query.cycle
       : await readStoredCycle();
 
+    const scope = ['all', 'week', 'month', 'range'].includes(req.query.scope)
+      ? req.query.scope
+      : req.query.weekEnd
+      ? 'week'
+      : 'all';
+
     const filter = {};
     if (req.query.welderId && mongoose.Types.ObjectId.isValid(req.query.welderId)) {
       filter.welderId = req.query.welderId;
     }
-    if (req.query.weekEnd) {
+
+    if (scope === 'week' && req.query.weekEnd) {
       const { weekStart, weekEnd } = getWeekDates(req.query.weekEnd, cycle);
       filter.date = { $gte: weekStart, $lte: weekEnd };
+    } else if (scope === 'month' && /^\d{4}-\d{2}$/.test(String(req.query.month || ''))) {
+      const [yy, mm] = String(req.query.month).split('-').map(Number);
+      const lastDay = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+      const mStr = String(mm).padStart(2, '0');
+      filter.date = { $gte: `${yy}-${mStr}-01`, $lte: `${yy}-${mStr}-${String(lastDay).padStart(2, '0')}` };
+    } else if (scope === 'range' && (req.query.from || req.query.to)) {
+      const f = String(req.query.from || '2000-01-01').trim();
+      const t = String(req.query.to || getTodayIST()).trim();
+      filter.date = f <= t ? { $gte: f, $lte: t } : { $gte: t, $lte: f };
     }
+
+    const statusFilter = String(req.query.status || 'all').toLowerCase();
+    if (statusFilter === 'paid') filter.isDeducted = true;
+    else if (statusFilter === 'pending') filter.isDeducted = false;
 
     const advances = await WelderAdvance.find(filter)
       .populate('welderId', 'name phone')
       .sort({ date: -1, createdAt: -1 })
       .lean();
 
-    res.json({ success: true, advances });
+    let totalAmount = 0;
+    let paidAmount = 0;
+    let pendingAmount = 0;
+    const byWelderMap = new Map();
+
+    for (const a of advances) {
+      const amt = Number(a.amount || 0);
+      totalAmount += amt;
+      if (a.isDeducted) paidAmount += amt;
+      else pendingAmount += amt;
+
+      const wid = String(a.welderId?._id || a.welderId || 'unknown');
+      const wName = a.welderId?.name || 'Unknown';
+      if (!byWelderMap.has(wid)) {
+        byWelderMap.set(wid, {
+          welderId: wid,
+          name: wName,
+          count: 0,
+          totalAmount: 0,
+          paidAmount: 0,
+          pendingAmount: 0
+        });
+      }
+      const b = byWelderMap.get(wid);
+      b.count += 1;
+      b.totalAmount += amt;
+      if (a.isDeducted) b.paidAmount += amt;
+      else b.pendingAmount += amt;
+    }
+
+    const byWelder = Array.from(byWelderMap.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+
+    res.json({
+      success: true,
+      advances,
+      summary: {
+        count: advances.length,
+        totalAmount,
+        paidAmount,
+        pendingAmount,
+        byWelder
+      }
+    });
   } catch (err) {
     res.status(500).json({ message: 'Failed to load advances', error: err.message });
+  }
+};
+
+// PUT /api/welders/advances/:id
+export const updateAdvance = async (req, res) => {
+  try {
+    const adv = await WelderAdvance.findById(req.params.id);
+    if (!adv) return res.status(404).json({ message: 'Advance entry not found.' });
+
+    const { welderId, date, amount, paymentMode, notes, isDeducted } = req.body || {};
+    if (welderId && mongoose.Types.ObjectId.isValid(welderId)) adv.welderId = welderId;
+    if (date) adv.date = String(date).trim();
+    if (amount !== undefined) {
+      const amt = Number(amount);
+      if (!amt || amt <= 0) {
+        return res.status(400).json({ message: 'Advance amount must be greater than 0.' });
+      }
+      adv.amount = amt;
+    }
+    if (paymentMode && ['Cash', 'UPI', 'Bank'].includes(paymentMode)) adv.paymentMode = paymentMode;
+    if (notes !== undefined) adv.notes = String(notes).trim();
+    if (isDeducted !== undefined) {
+      adv.isDeducted = Boolean(isDeducted);
+      adv.settledWeekEnd = adv.isDeducted ? (adv.settledWeekEnd || getTodayIST()) : '';
+    }
+
+    await adv.save();
+    const populated = await WelderAdvance.findById(adv._id).populate('welderId', 'name phone').lean();
+    res.json({ success: true, advance: populated, message: 'Advance updated successfully!' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to update advance', error: err.message });
   }
 };
 
