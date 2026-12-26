@@ -83,24 +83,6 @@ const ProductManagement = () => {
   const [stockModal, setStockModal] = useState(null); // { product, action: 'opening' | 'in' | 'out' | 'requirement' }
   const [stockQty, setStockQty] = useState('');
   const [stockNote, setStockNote] = useState('');
-  const [unitNames, setUnitNames] = useState([]);
-  const [historyTab, setHistoryTab] = useState('units'); // 'units' | 'logs'
-
-  const getOrdinal = (n) => {
-    const s = ['th', 'st', 'nd', 'rd'];
-    const v = n % 100;
-    return n + (s[(v - 20) % 10] || s[v] || s[0]);
-  };
-
-  const buildSuggestedUnitNames = (product, qty) => {
-    const count = Math.max(0, Math.min(200, Math.floor(Number(qty) || 0)));
-    const code = (product?.sku || product?.modelCode || product?.barcode || product?.name || 'Stove')
-      .toString()
-      .trim()
-      .split(' ')[0];
-    const startIdx = Array.isArray(product?.stoveUnits) ? product.stoveUnits.length : 0;
-    return Array.from({ length: count }, (_, i) => `${code} - ${getOrdinal(startIdx + i + 1)} Stove`);
-  };
   const [savingStock, setSavingStock] = useState(false);
   const [historyProduct, setHistoryProduct] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -425,13 +407,10 @@ const ProductManagement = () => {
     setStockModal({ product, action });
     if (action === 'opening') {
       setStockQty(String(product.openingStock ?? product.stock ?? 0));
-      setUnitNames([]);
     } else if (action === 'requirement') {
       setStockQty(String(product.requirements ?? 0));
-      setUnitNames([]);
     } else {
       setStockQty('');
-      setUnitNames([]);
     }
     setStockNote('');
   };
@@ -446,21 +425,10 @@ const ProductManagement = () => {
     }
     try {
       setSavingStock(true);
-      let payloadUnitNames;
-      if (stockModal.action === 'in' && qty > 0 && unitNames.length > 0) {
-        const cleaned = unitNames.slice(0, qty).map((n) => String(n || '').trim());
-        if (cleaned.some((n) => !n)) {
-          toast.error(`Please enter a unique name for all ${qty} stove unit(s).`);
-          setSavingStock(false);
-          return;
-        }
-        payloadUnitNames = cleaned;
-      }
       const res = await api.post(`/products/${stockModal.product._id}/stock-movement`, {
         action: stockModal.action,
         quantity: qty,
-        note: stockNote,
-        ...(payloadUnitNames ? { unitNames: payloadUnitNames } : {})
+        note: stockNote
       });
       const updated = res.data?.product;
       if (updated) {
@@ -953,57 +921,11 @@ const ProductManagement = () => {
                 required
                 autoFocus
                 value={stockQty}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setStockQty(val);
-                  if (stockModal.action === 'in') {
-                    const n = Math.max(0, Math.min(200, Math.floor(Number(val) || 0)));
-                    const suggested = buildSuggestedUnitNames(stockModal.product, n);
-                    setUnitNames((prev) => suggested.map((s, idx) => (prev[idx] !== undefined && prev[idx] !== '' ? prev[idx] : s)));
-                  }
-                }}
+                onChange={(e) => setStockQty(e.target.value)}
                 placeholder="Enter quantity"
                 className="w-full p-2.5 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-slate-900/15 text-slate-900 font-bold"
               />
             </div>
-            {stockModal.action === 'in' && Number(stockQty) > 0 && (
-              <div className="space-y-2 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-emerald-950">
-                    Unique Stove Names ({Math.min(200, Math.floor(Number(stockQty) || 0))} units)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setUnitNames(buildSuggestedUnitNames(stockModal.product, stockQty))}
-                    className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
-                  >
-                    Auto-fill names
-                  </button>
-                </div>
-                <p className="text-[11px] text-emerald-800/80">
-                  Edit each stove name manually (must be unique).
-                </p>
-                <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                  {unitNames.map((uName, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-500 w-6 text-right shrink-0">#{idx + 1}</span>
-                      <input
-                        type="text"
-                        required
-                        value={uName}
-                        onChange={(e) => {
-                          const next = [...unitNames];
-                          next[idx] = e.target.value;
-                          setUnitNames(next);
-                        }}
-                        placeholder={`Unique name for unit ${idx + 1}`}
-                        className="flex-1 px-2.5 py-1.5 bg-white border border-emerald-200 rounded-lg text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1">Note / Reference (Optional)</label>
               <input
@@ -1040,105 +962,42 @@ const ProductManagement = () => {
         )}
       </Modal>
 
-      {/* Stock Units & Movement History Modal */}
+      {/* Stock Movement History Modal */}
       <Modal
         isOpen={Boolean(historyProduct)}
         onClose={() => setHistoryProduct(null)}
-        title={`Stove Units & History — ${historyProduct?.name || ''}`}
+        title={`Stock History — ${historyProduct?.name || ''}`}
       >
         {historyProduct && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-              <button
-                type="button"
-                onClick={() => setHistoryTab('units')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  historyTab === 'units'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                Stove Units ({(historyProduct.stoveUnits || []).length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistoryTab('logs')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  historyTab === 'logs'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                Movement Logs ({(historyProduct.stockLogs || []).length})
-              </button>
-            </div>
-
-            {historyTab === 'units' ? (
-              <div className="space-y-2 max-h-[55vh] overflow-y-auto">
-                {(!historyProduct.stoveUnits || historyProduct.stoveUnits.length === 0) ? (
-                  <p className="text-sm text-slate-500 text-center py-6">
-                    No unique stove names added yet. Use <strong>+ Add</strong> to add stock with unique stove names.
-                  </p>
-                ) : (
-                  historyProduct.stoveUnits.map((unit, idx) => (
-                    <div key={unit._id || idx} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-white">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold text-slate-400">#{idx + 1}</span>
-                          <span className="text-sm font-bold text-slate-900 truncate">{unit.unitName}</span>
-                        </div>
-                        {unit.note && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{unit.note}</p>}
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          unit.status === 'Delivered'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : unit.status === 'In Transit'
-                              ? 'bg-purple-100 text-purple-800'
-                              : 'bg-blue-100 text-blue-800'
-                        }`}>
-                          {unit.status || 'In Stock'}
-                        </span>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {unit.addedBy || 'Admin'}
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+          <div className="space-y-3 max-h-[60vh] overflow-y-auto">
+            {(!historyProduct.stockLogs || historyProduct.stockLogs.length === 0) ? (
+              <p className="text-sm text-slate-500 text-center py-6">No stock movements recorded yet.</p>
             ) : (
-              <div className="space-y-3 max-h-[55vh] overflow-y-auto">
-                {(!historyProduct.stockLogs || historyProduct.stockLogs.length === 0) ? (
-                  <p className="text-sm text-slate-500 text-center py-6">No stock movements recorded yet.</p>
-                ) : (
-                  historyProduct.stockLogs.map((log, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            log.action === 'in'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : log.action === 'out'
-                                ? 'bg-rose-100 text-rose-700'
-                                : log.action === 'opening'
-                                  ? 'bg-blue-100 text-blue-700'
-                                  : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {log.action === 'in' ? 'Come (+In)' : log.action === 'out' ? 'Go (-Out)' : log.action === 'opening' ? 'Opening' : 'Requirement'}
-                          </span>
-                          <span className="text-xs font-bold text-slate-800">{log.quantity} units</span>
-                        </div>
-                        {log.note && <p className="text-xs text-slate-600 mt-1">{log.note}</p>}
-                      </div>
-                      <div className="text-right text-[11px] text-slate-400 shrink-0">
-                        <p>{log.performedBy || 'Staff'}</p>
-                        <p>{log.date ? new Date(log.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
-                      </div>
+              historyProduct.stockLogs.map((log, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        log.action === 'in'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : log.action === 'out'
+                            ? 'bg-rose-100 text-rose-700'
+                            : log.action === 'opening'
+                              ? 'bg-blue-100 text-blue-700'
+                              : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {log.action === 'in' ? 'Come (+In)' : log.action === 'out' ? 'Go (-Out)' : log.action === 'opening' ? 'Opening' : 'Requirement'}
+                      </span>
+                      <span className="text-xs font-bold text-slate-800">{log.quantity} units</span>
                     </div>
-                  ))
-                )}
-              </div>
+                    {log.note && <p className="text-xs text-slate-600 mt-1">{log.note}</p>}
+                  </div>
+                  <div className="text-right text-[11px] text-slate-400 shrink-0">
+                    <p>{log.performedBy || 'Staff'}</p>
+                    <p>{log.date ? new Date(log.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+                  </div>
+                </div>
+              ))
             )}
           </div>
         )}
@@ -1421,21 +1280,6 @@ const ProductManagement = () => {
                             </span>
                             <span>•</span>
                             <span className="font-semibold text-slate-700">₹{Number(product.price || 0).toLocaleString('en-IN')}</span>
-                            {Array.isArray(product.stoveUnits) && product.stoveUnits.length > 0 && (
-                              <>
-                                <span>•</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHistoryTab('units');
-                                    setHistoryProduct(product);
-                                  }}
-                                  className="text-emerald-700 font-bold hover:underline cursor-pointer"
-                                >
-                                  {product.stoveUnits.length} named
-                                </button>
-                              </>
-                            )}
                           </div>
                         </div>
                       </div>
@@ -1517,11 +1361,8 @@ const ProductManagement = () => {
                     <td className="p-3.5 text-right space-x-1 whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => {
-                          setHistoryTab('units');
-                          setHistoryProduct(product);
-                        }}
-                        title="Stove Units & Stock History"
+                        onClick={() => setHistoryProduct(product)}
+                        title="Stock Movement History"
                         className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors inline-flex items-center cursor-pointer"
                       >
                         <History size={16} />

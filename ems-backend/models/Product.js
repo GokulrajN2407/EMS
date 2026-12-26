@@ -63,13 +63,6 @@ const productSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
-  stoveUnits: [{
-    unitName: { type: String, required: true, trim: true },
-    status: { type: String, enum: ['In Stock', 'In Transit', 'Delivered'], default: 'In Stock' },
-    addedBy: { type: String, default: '' },
-    addedAt: { type: Date, default: Date.now },
-    note: { type: String, default: '' }
-  }],
   stockLogs: [{
     action: { type: String, enum: ['opening', 'in', 'out', 'requirement'], default: 'in' },
     quantity: { type: Number, default: 0 },
