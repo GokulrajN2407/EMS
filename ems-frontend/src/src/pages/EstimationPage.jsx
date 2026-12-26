@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { FileText, Plus, Trash2, Download, Building2, User, Calculator, Eye, X } from 'lucide-react';
+import { FileText, Plus, Trash2, Download, Building2, User, Calculator, Eye, Pencil, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 
@@ -28,6 +28,8 @@ export default function EstimationPage() {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [viewEst, setViewEst] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editingNumber, setEditingNumber] = useState('');
 
   const [companyId, setCompanyId] = useState('');
   const [validUntil, setValidUntil] = useState('');
@@ -100,6 +102,49 @@ export default function EstimationPage() {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: value } : it)));
   };
 
+  const resetForm = () => {
+    setEditingId(null);
+    setEditingNumber('');
+    setValidUntil('');
+    setNotes('');
+    setTerms('1. Validity: 15 days from issue.\n2. Taxes as applicable.');
+    setClient({ name: '', company: '', email: '', phone: '', gst: '', address: '' });
+    setItems([emptyItem()]);
+    if (companies.length > 0) setCompanyId(companies[0]._id);
+  };
+
+  const handleEdit = (est) => {
+    setEditingId(est._id);
+    setEditingNumber(est.estimationNumber || '');
+    setCompanyId(est.company?._id || est.company || '');
+    setValidUntil(est.validUntil ? String(est.validUntil).slice(0, 10) : '');
+    setNotes(est.notes || '');
+    setTerms(est.terms || '1. Validity: 15 days from issue.\n2. Taxes as applicable.');
+    setClient({
+      name: est.client?.name || '',
+      company: est.client?.company || '',
+      email: est.client?.email || '',
+      phone: est.client?.phone || '',
+      gst: est.client?.gst || '',
+      address: est.client?.address || ''
+    });
+    setItems(
+      Array.isArray(est.items) && est.items.length > 0
+        ? est.items.map((it) => ({
+            category: it.category || 'Stationery',
+            description: it.description || '',
+            hsn: it.hsn || '',
+            quantity: it.quantity ?? 1,
+            unitPrice: it.unitPrice ?? 0,
+            discountPercent: it.discountPercent ?? 0,
+            taxPercent: it.taxPercent ?? 0
+          }))
+        : [emptyItem()]
+    );
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!companyId || !client.name.trim()) {
@@ -113,21 +158,26 @@ export default function EstimationPage() {
 
     try {
       setSubmitting(true);
-      await api.post('/estimations', {
+      const payload = {
         company: companyId,
         client,
         items,
         validUntil: validUntil || undefined,
         notes,
         terms
-      });
-      toast.success('Estimation created successfully');
+      };
+      if (editingId) {
+        await api.put(`/estimations/${editingId}`, payload);
+        toast.success(`Updated ${editingNumber || 'estimation'} successfully`);
+      } else {
+        await api.post('/estimations', payload);
+        toast.success('Estimation created successfully');
+      }
       setShowForm(false);
-      setClient({ name: '', company: '', email: '', phone: '', gst: '', address: '' });
-      setItems([emptyItem()]);
+      resetForm();
       fetchData();
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Failed to create estimation');
+      toast.error(err?.response?.data?.message || (editingId ? 'Failed to update estimation' : 'Failed to create estimation'));
     } finally {
       setSubmitting(false);
     }
@@ -172,7 +222,15 @@ export default function EstimationPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowForm((s) => !s)}
+          onClick={() => {
+            if (showForm) {
+              setShowForm(false);
+              resetForm();
+            } else {
+              resetForm();
+              setShowForm(true);
+            }
+          }}
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl transition"
         >
           <Plus className="w-4 h-4" />
@@ -182,6 +240,21 @@ export default function EstimationPage() {
 
       {showForm && (
         <form onSubmit={handleCreate} className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
+          {editingId && (
+            <div className="flex items-center justify-between bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-xl text-sm font-semibold">
+              <span>Editing Estimation: {editingNumber}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                }}
+                className="text-xs font-bold text-amber-800 hover:underline"
+              >
+                Cancel Edit
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
@@ -380,13 +453,25 @@ export default function EstimationPage() {
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowForm(false);
+                  resetForm();
+                }}
+                className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl text-sm"
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="submit"
               disabled={submitting}
               className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm disabled:opacity-50"
             >
-              {submitting ? 'Generating...' : 'Save & Generate Estimation'}
+              {submitting ? (editingId ? 'Updating...' : 'Generating...') : (editingId ? 'Update Estimation' : 'Save & Generate Estimation')}
             </button>
           </div>
         </form>
@@ -409,7 +494,7 @@ export default function EstimationPage() {
                   <th className="px-4 py-3">Client</th>
                   <th className="px-4 py-3">Grand Total</th>
                   <th className="px-4 py-3">Created By</th>
-                  <th className="px-4 py-3 text-right">PDF</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -425,7 +510,14 @@ export default function EstimationPage() {
                       ₹{(Number(est.grandTotal) || 0).toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-gray-500">{est.createdByName || '-'}</td>
-                    <td className="px-4 py-3 text-right space-x-2">
+                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                      <button
+                        onClick={() => handleEdit(est)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
                       <button
                         onClick={() => handleViewPdf(est)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
