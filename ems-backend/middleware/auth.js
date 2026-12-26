@@ -214,11 +214,21 @@ export const deepakOrAdmin = (req, res, next) => {
   }
   const empId = (req.user.employeeId || req.user.staffId || '').toUpperCase();
   const nameLower = (req.user.name || '').toLowerCase();
-  if (req.user.role === 'admin' || empId === 'TSMG018' || nameLower.includes('deepak')) {
+  const dept = (req.user.department || '').toLowerCase();
+  const desig = (req.user.designation || '').toLowerCase();
+  if (
+    req.user.role === 'admin' ||
+    empId === 'TSMG018' ||
+    nameLower.includes('deepak') ||
+    empId === 'TSMG025' ||
+    nameLower.includes('samaraj') ||
+    dept.includes('account') ||
+    desig.includes('account')
+  ) {
     return next();
   }
   return res.status(403).json({
-    message: 'Access denied. Welders Attendance is restricted to Deepak and Admin only.'
+    message: 'Access denied. Welders Attendance is restricted to Deepak, Accounts (Sam) and Admin only.'
   });
 };
 

@@ -276,7 +276,7 @@ const Layout = ({ children }) => {
         { name: 'Dashboard', path: '/employee', icon: LayoutDashboard },
         { name: 'My Attendance', path: '/employee/attendance', icon: Calendar },
         ...(isAccountant ? [{ name: 'All Attendance', path: '/employee/all-attendance', icon: Users }] : []),
-        ...(isDeepakOrAdmin ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
+        ...(isDeepakOrAdmin || isAccountant ? [{ name: 'Welders Attendance', path: '/employee/welders', icon: Wrench }] : []),
         { name: 'My Tasks', path: '/employee/tasks', icon: CheckSquare },
         { name: 'Request Support', path: '/employee/support-requests', icon: LifeBuoy },
         { name: 'Team Chat', path: '/employee/chat', icon: MessageSquare },
