@@ -21,7 +21,8 @@ import {
   updateAdvanceStatus,
   deleteAdvance,
   getWeeklySummary,
-  markWeekPaid
+  markWeekPaid,
+  downloadWelderReportPDF
 } from '../controllers/welderController.js';
 import { protect, deepakOrAdmin } from '../middleware/auth.js';
 
@@ -110,9 +111,10 @@ router.post('/advances', createAdvance);
 router.patch('/advances/:id/status', updateAdvanceStatus);
 router.delete('/advances/:id', deleteAdvance);
 
-// Weekly Saturday Settlement
+// Weekly Saturday Settlement & PDF Reports
 router.get('/weekly-summary', getWeeklySummary);
 router.post('/weekly-summary/mark-paid', handleProofUpload, markWeekPaid);
+router.get('/report/pdf', downloadWelderReportPDF);
 
 // Welder Roster CRUD
 router.route('/')

@@ -8,6 +8,7 @@ import Welder from '../models/Welder.js';
 import WelderAttendance from '../models/WelderAttendance.js';
 import WelderAdvance from '../models/WelderAdvance.js';
 import SystemSetting from '../models/SystemSetting.js';
+import { streamWelderPayoutPDF } from '../utils/welderPdfReport.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -837,5 +838,170 @@ export const markWeekPaid = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ message: 'Failed to mark week as paid', error: err.message });
+  }
+};
+
+// GET /api/welders/report/pdf?mode=week|range|full&weekEnd=YYYY-MM-DD&cycle=sat-fri&from=YYYY-MM-DD&to=YYYY-MM-DD
+export const downloadWelderReportPDF = async (req, res) => {
+  try {
+    const mode = ['week', 'range', 'full'].includes(req.query.mode) ? req.query.mode : 'week';
+    const today = getTodayIST();
+    let fromDate = today;
+    let toDate = today;
+    let reportTypeLabel = 'Weekly Report';
+
+    if (mode === 'week') {
+      const cycle = VALID_CYCLES.includes(req.query.cycle) ? req.query.cycle : await readStoredCycle();
+      const range = getWeekDates(req.query.weekEnd || today, cycle);
+      fromDate = range.weekStart;
+      toDate = range.weekEnd;
+      reportTypeLabel =
+        cycle === 'sat-fri' ? 'Weekly (Sat-Fri)' : cycle === 'sun-sat' ? 'Weekly (Sun-Sat)' : 'Weekly (Mon-Sat)';
+    } else if (mode === 'range') {
+      fromDate = String(req.query.from || today).trim();
+      toDate = String(req.query.to || today).trim();
+      if (fromDate > toDate) {
+        const tmp = fromDate;
+        fromDate = toDate;
+        toDate = tmp;
+      }
+      reportTypeLabel = 'Custom Date Range';
+    } else if (mode === 'full') {
+      const [firstAtt, firstAdv] = await Promise.all([
+        WelderAttendance.findOne().sort({ date: 1 }).select('date').lean(),
+        WelderAdvance.findOne().sort({ date: 1 }).select('date').lean()
+      ]);
+      const candidates = [firstAtt?.date, firstAdv?.date].filter(Boolean).sort();
+      fromDate = candidates[0] || today;
+      toDate = today;
+      reportTypeLabel = 'Full Report (All Time)';
+    }
+
+    const [welders, attList, advList] = await Promise.all([
+      Welder.find().sort({ isActive: -1, name: 1 }).lean(),
+      WelderAttendance.find({ date: { $gte: fromDate, $lte: toDate } }).sort({ date: 1 }).lean(),
+      WelderAdvance.find({ date: { $gte: fromDate, $lte: toDate } }).sort({ date: 1, createdAt: 1 }).lean()
+    ]);
+
+    const welderMap = {};
+    welders.forEach((w) => { welderMap[String(w._id)] = w; });
+
+    const attByWelder = {};
+    attList.forEach((r) => {
+      const k = String(r.welderId);
+      if (!attByWelder[k]) attByWelder[k] = [];
+      attByWelder[k].push(r);
+    });
+
+    const advByWelder = {};
+    advList.forEach((a) => {
+      const k = String(a.welderId);
+      if (!advByWelder[k]) advByWelder[k] = [];
+      advByWelder[k].push(a);
+    });
+
+    const summaryRows = [];
+    const totals = {
+      activeWelders: 0,
+      totalPresent: 0,
+      totalHalf: 0,
+      totalAbsent: 0,
+      totalDaysWorked: 0,
+      grossEarned: 0,
+      totalExtraHours: 0,
+      totalExtraAmount: 0,
+      totalAdvances: 0,
+      netPayable: 0,
+      carryForward: 0
+    };
+
+    for (const w of welders) {
+      const wKey = String(w._id);
+      const wAtt = attByWelder[wKey] || [];
+      const wAdv = advByWelder[wKey] || [];
+      const hasActivity = wAtt.length > 0 || wAdv.length > 0;
+      if (!w.isActive && !hasActivity) continue;
+
+      let presentCount = 0;
+      let halfDayCount = 0;
+      let absentCount = 0;
+      let grossEarned = 0;
+      let totalExtraHours = 0;
+      let totalExtraAmount = 0;
+      let unpaidCount = 0;
+
+      wAtt.forEach((r) => {
+        if (r.status === 'Present') presentCount += 1;
+        else if (r.status === 'Half Day') halfDayCount += 1;
+        else if (r.status === 'Absent') absentCount += 1;
+        const extraAmt = Number(r.extraAmount || 0);
+        grossEarned += Number(r.dailyAmount || 0) + extraAmt;
+        totalExtraHours += Number(r.extraHours || 0);
+        totalExtraAmount += extraAmt;
+        if (!r.isPaid && Number(r.dailyAmount || 0) + extraAmt > 0) unpaidCount += 1;
+      });
+
+      const totalAdvances = wAdv.reduce((s, a) => s + Number(a.amount || 0), 0);
+      const undeductedAdv = wAdv.filter((a) => !a.isDeducted).length;
+      const netPayable = Math.max(0, grossEarned - totalAdvances);
+      const carryForward = Math.max(0, totalAdvances - grossEarned);
+      const isPaid = hasActivity && unpaidCount === 0 && undeductedAdv === 0;
+
+      totals.activeWelders += 1;
+      totals.totalPresent += presentCount;
+      totals.totalHalf += halfDayCount;
+      totals.totalAbsent += absentCount;
+      totals.totalDaysWorked += presentCount + halfDayCount * 0.5;
+      totals.grossEarned += grossEarned;
+      totals.totalExtraHours += totalExtraHours;
+      totals.totalExtraAmount += totalExtraAmount;
+      totals.totalAdvances += totalAdvances;
+      totals.netPayable += netPayable;
+      totals.carryForward += carryForward;
+
+      summaryRows.push({
+        welder: w,
+        presentCount,
+        halfDayCount,
+        absentCount,
+        grossEarned,
+        totalExtraHours,
+        totalExtraAmount,
+        totalAdvances,
+        netPayable,
+        carryForward,
+        hasActivity,
+        isPaid
+      });
+    }
+
+    const attendanceDetails = attList.map((r) => ({
+      ...r,
+      welderName: welderMap[String(r.welderId)]?.name || 'Unknown'
+    }));
+
+    const advances = advList.map((a) => ({
+      ...a,
+      welderName: welderMap[String(a.welderId)]?.name || 'Unknown'
+    }));
+
+    const filename =
+      mode === 'full'
+        ? `Welders_Full_Report_${fromDate}_to_${toDate}.pdf`
+        : `Welders_Payout_${fromDate}_to_${toDate}.pdf`;
+
+    streamWelderPayoutPDF(res, {
+      title: mode === 'full' ? 'WELDERS FULL PAYOUT REPORT' : 'WELDERS PAYOUT REPORT',
+      reportTypeLabel,
+      fromDate,
+      toDate,
+      summaryRows,
+      totals,
+      attendanceDetails,
+      advances,
+      filename
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to generate PDF report', error: err.message });
   }
 };

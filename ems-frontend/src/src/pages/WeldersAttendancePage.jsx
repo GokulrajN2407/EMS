@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
-import { openWelderPayoutReport } from '../utils/generateWelderPayoutReport';
 import {
   Wrench,
   Calendar,
@@ -137,6 +136,11 @@ const WeldersAttendancePage = () => {
   const [loginModal, setLoginModal] = useState(null); // null | welder
   const [loginForm, setLoginForm] = useState({ phone: '', password: '' });
   const [savingLogin, setSavingLogin] = useState(false);
+
+  const [reportModal, setReportModal] = useState(false);
+  const [reportFrom, setReportFrom] = useState(getTodayStr());
+  const [reportTo, setReportTo] = useState(getTodayStr());
+  const [downloadingPdf, setDownloadingPdf] = useState(''); // '' | 'week' | 'range' | 'full'
 
   const [previewPhoto, setPreviewPhoto] = useState(null); // { url, title }
 
@@ -545,14 +549,59 @@ const WeldersAttendancePage = () => {
     }
   };
 
-  const handleExportReport = () => {
-    if (!weeklyData?.summary?.length) {
-      toast.error('No payout data available to generate report');
-      return;
-    }
-    const ok = openWelderPayoutReport(weeklyData, weekCycle);
-    if (!ok) {
-      toast.error('Popup blocked! Please allow popups for this site to open the PDF report.');
+  const openReportModal = () => {
+    setReportFrom(weeklyData?.weekStart || shiftDateStr(getTodayStr(), -6));
+    setReportTo(weeklyData?.weekEnd || getTodayStr());
+    setReportModal(true);
+  };
+
+  const handleDownloadPdf = async (mode) => {
+    try {
+      setDownloadingPdf(mode);
+      const params = { mode };
+      if (mode === 'week') {
+        params.weekEnd = weekEnd;
+        params.cycle = weekCycle;
+      } else if (mode === 'range') {
+        if (!reportFrom || !reportTo) {
+          toast.error('Please select both From Date and To Date');
+          setDownloadingPdf('');
+          return;
+        }
+        params.from = reportFrom;
+        params.to = reportTo;
+      }
+
+      const res = await API.get('/welders/report/pdf', {
+        params,
+        responseType: 'blob'
+      });
+
+      const contentDisp = res.headers?.['content-disposition'] || '';
+      const match = contentDisp.match(/filename="?([^"]+)"?/i);
+      const filename = match
+        ? match[1]
+        : mode === 'full'
+        ? `Welders_Full_Report.pdf`
+        : mode === 'range'
+        ? `Welders_Payout_${reportFrom}_to_${reportTo}.pdf`
+        : `Welders_Payout_${weeklyData?.weekStart || weekEnd}_to_${weeklyData?.weekEnd || weekEnd}.pdf`;
+
+      const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+
+      toast.success(`Downloaded ${filename}`);
+      setReportModal(false);
+    } catch (err) {
+      toast.error('Failed to download PDF report');
+    } finally {
+      setDownloadingPdf('');
     }
   };
 
@@ -1024,9 +1073,9 @@ const WeldersAttendancePage = () => {
                 </button>
               </div>
               <button
-                onClick={handleExportReport}
+                onClick={openReportModal}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
-                title="Open branded PDF Payout Statement"
+                title="Download Payout Report PDF"
               >
                 <Download className="w-3.5 h-3.5" /> Report PDF
               </button>
@@ -1679,6 +1728,95 @@ const WeldersAttendancePage = () => {
                 {markingPaid && <Loader2 className="w-4 h-4 animate-spin" />}
                 Confirm Paid
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Download PDF Report (Week / Custom Range / Full Report) */}
+      {reportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setReportModal(false)}>
+          <div className="bg-white rounded-xl border border-slate-300 w-full max-w-md overflow-hidden shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Download Payout Report (PDF)</h3>
+                <p className="text-[11px] text-slate-600">Professional letterhead PDF with SM Groups &amp; Sri Tech logos</p>
+              </div>
+              <button type="button" onClick={() => setReportModal(false)} className="p-1 rounded hover:bg-slate-200 text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Option 1: Current Week */}
+              <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-300 bg-white">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">Current Selected Week</p>
+                  <p className="text-[11px] text-slate-600 truncate">
+                    {weeklyData ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)}` : weekEnd}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(downloadingPdf)}
+                  onClick={() => handleDownloadPdf('week')}
+                  className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {downloadingPdf === 'week' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  Download
+                </button>
+              </div>
+
+              {/* Option 2: Custom From - To Date Range */}
+              <div className="p-3 rounded-lg border border-slate-300 bg-white space-y-2.5">
+                <p className="text-xs font-bold text-slate-900">Custom Date Range</p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={reportFrom}
+                      onChange={(e) => setReportFrom(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={reportTo}
+                      onChange={(e) => setReportTo(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-900"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(downloadingPdf) || !reportFrom || !reportTo}
+                  onClick={() => handleDownloadPdf('range')}
+                  className="w-full py-2 rounded-lg border border-slate-900 bg-white hover:bg-slate-900 hover:text-white disabled:opacity-50 text-slate-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  {downloadingPdf === 'range' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  Download Date Range PDF
+                </button>
+              </div>
+
+              {/* Option 3: Full Report (All Time) */}
+              <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-300 bg-slate-50">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">Full Report (All Time)</p>
+                  <p className="text-[11px] text-slate-600">First recorded date to today</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(downloadingPdf)}
+                  onClick={() => handleDownloadPdf('full')}
+                  className="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {downloadingPdf === 'full' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  Full PDF
+                </button>
+              </div>
             </div>
           </div>
         </div>
