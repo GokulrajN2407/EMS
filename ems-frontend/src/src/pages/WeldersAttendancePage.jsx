@@ -18,6 +18,7 @@ import {
   Loader2,
   MapPin,
   Plus,
+  Search,
   Trash2,
   Upload,
   Users,
@@ -143,6 +144,8 @@ const WeldersAttendancePage = () => {
   const [downloadingPdf, setDownloadingPdf] = useState(''); // '' | 'week' | 'range' | 'full'
 
   const [previewPhoto, setPreviewPhoto] = useState(null); // { url, title }
+  const [dailySearch, setDailySearch] = useState('');
+  const [dailyFilter, setDailyFilter] = useState('all'); // 'all' | 'saved' | 'pending'
 
   const resolvePhotoUrl = (url) => {
     if (!url) return '';
@@ -674,351 +677,714 @@ const WeldersAttendancePage = () => {
             let halfCount = 0;
             let absentCount = 0;
             let savedCount = 0;
-            dailyRows.forEach(({ welder }) => {
+            let totalWages = 0;
+            let totalOt = 0;
+            let totalDayAdv = 0;
+
+            dailyRows.forEach(({ welder, dayAdvance }) => {
               const dr = drafts[welder._id];
               const st = dr?.status || 'Present';
               if (st === 'Present') presentCount += 1;
               else if (st === 'Half Day') halfCount += 1;
               else if (st === 'Absent') absentCount += 1;
               if (dr?.isSaved) savedCount += 1;
+              if (st !== 'Absent') totalWages += Number(dr?.dailyAmount ?? welder.defaultDailyWage ?? 0) || 0;
+              totalOt += Number(dr?.extraAmount || 0) || 0;
+              totalDayAdv += Number(dayAdvance || 0) || 0;
             });
+
+            const pendingCount = total - savedCount;
+            const filteredRows = dailyRows.filter(({ welder }) => {
+              const dr = drafts[welder._id];
+              const isSaved = Boolean(dr?.isSaved);
+              if (dailyFilter === 'saved' && !isSaved) return false;
+              if (dailyFilter === 'pending' && isSaved) return false;
+              const q = dailySearch.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                String(welder.name || '').toLowerCase().includes(q) ||
+                String(welder.phone || '').toLowerCase().includes(q)
+              );
+            });
+
             return (
-              <div className="bg-white border border-slate-300 rounded-xl p-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-slate-700" />
-                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">Date</span>
-                    <input
-                      type="date"
-                      value={selectedDate}
-                      onChange={(e) => setSelectedDate(e.target.value)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:border-slate-500"
-                    />
+              <>
+                {/* Top KPI Summary Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Total Welders</p>
+                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{total}</p>
                   </div>
-                  <span className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-md">
-                    Photo mandatory for Present / Half Day
-                  </span>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Present</p>
+                    <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">{presentCount}</p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Half Day</p>
+                    <p className="text-xl font-extrabold text-amber-700 tabular-nums mt-0.5">{halfCount}</p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Absent</p>
+                    <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">{absentCount}</p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Day Wage + OT</p>
+                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                      {formatINR(totalWages + totalOt)}
+                    </p>
+                  </div>
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Saved Status</p>
+                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                      {savedCount}<span className="text-sm font-semibold text-slate-500"> / {total}</span>
+                    </p>
+                  </div>
                 </div>
 
-                {total > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
-                    <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 border border-slate-200">
-                      Total: {total}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      Present: {presentCount}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                      Half: {halfCount}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-800 border border-rose-200">
-                      Absent: {absentCount}
-                    </span>
-                    <span className="px-2.5 py-1 rounded-md bg-slate-900 text-white">
-                      Saved: {savedCount}/{total}
-                    </span>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {loadingDaily ? (
-            <div className="bg-white rounded-xl border border-slate-300 p-12 flex items-center justify-center gap-2 text-slate-700 font-medium">
-              <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
-            </div>
-          ) : dailyRows.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-300 p-10 text-center space-y-3">
-              <p className="text-slate-700 font-semibold">No welders added yet.</p>
-              <button
-                onClick={openAddWelder}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DC2C2B] text-white text-sm font-semibold"
-              >
-                <Plus className="w-4 h-4" /> Add First Welder
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-              {dailyRows.map(({ welder, dayAdvance }) => {
-                const d = drafts[welder._id] || { status: 'Present', dailyAmount: String(welder.defaultDailyWage || 0), notes: '', photoUrl: '' };
-                const previewSrc = d.photoPreview || resolvePhotoUrl(d.photoUrl);
-                const missingPhoto = (d.status === 'Present' || d.status === 'Half Day') && !previewSrc;
-
-                return (
-                  <div key={welder._id} className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-sm flex flex-col">
-                    {/* Card Header */}
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-bold text-slate-900 truncate">{welder.name}</h3>
-                          {d.isSaved ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                              <CheckCircle2 className="w-3 h-3" /> Saved
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-300 px-2 py-0.5 rounded">
-                              Pending
-                            </span>
-                          )}
-                          {dayAdvance > 0 && (
-                            <span className="text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded">
-                              Adv: {formatINR(dayAdvance)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-700 font-medium mt-0.5 tabular-nums">
-                          Wage: {formatINR(welder.defaultDailyWage)}{welder.phone ? ` · ${welder.phone}` : ''}
-                        </p>
+                {/* Control Toolbar */}
+                <div className="bg-white border border-slate-300 rounded-xl px-4 py-3 shadow-xs flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+                  {/* Date Navigation */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDate(shiftDateStr(selectedDate, -1))}
+                        className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-300 cursor-pointer"
+                        title="Previous Day"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <div className="flex items-center gap-1.5 px-2.5">
+                        <Calendar className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                        <input
+                          type="date"
+                          value={selectedDate}
+                          onChange={(e) => setSelectedDate(e.target.value)}
+                          className="py-1.5 text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
+                        />
                       </div>
                       <button
-                        onClick={() => openAdvanceModal(welder._id)}
-                        className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-slate-300 hover:border-amber-400 shrink-0 transition cursor-pointer"
+                        type="button"
+                        onClick={() => setSelectedDate(shiftDateStr(selectedDate, 1))}
+                        className="p-2 hover:bg-slate-100 text-slate-700 border-l border-slate-300 cursor-pointer"
+                        title="Next Day"
                       >
-                        + Advance
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
+                    {selectedDate !== getTodayStr() && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDate(getTodayStr())}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      >
+                        Today
+                      </button>
+                    )}
+                    <span className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg">
+                      Photo mandatory for Present / Half Day
+                    </span>
+                    {totalDayAdv > 0 && (
+                      <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg tabular-nums">
+                        Today Advances: {formatINR(totalDayAdv)}
+                      </span>
+                    )}
+                  </div>
 
-                    <div className="p-3.5 space-y-3 flex-1 flex flex-col">
-                      {/* Segmented Status Control */}
-                      <div className="grid grid-cols-3 rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 bg-white">
-                        {['Present', 'Half Day', 'Absent'].map((st) => {
-                          const active = d.status === st;
-                          const activeCls =
-                            st === 'Present'
-                              ? 'bg-emerald-600 text-white'
-                              : st === 'Half Day'
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-rose-600 text-white';
-                          return (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => handleStatusSelect(welder, st)}
-                              className={`py-2 text-xs font-semibold transition cursor-pointer ${
-                                active ? activeCls : 'bg-white text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              {st}
-                            </button>
-                          );
-                        })}
+                  {/* Search & Filter */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={dailySearch}
+                        onChange={(e) => setDailySearch(e.target.value)}
+                        placeholder="Search welder or phone..."
+                        className="pl-8 pr-3 py-1.5 w-48 sm:w-56 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-600"
+                      />
+                    </div>
+                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                      {[
+                        { id: 'all', label: `All (${total})` },
+                        { id: 'pending', label: `Pending (${pendingCount})` },
+                        { id: 'saved', label: `Saved (${savedCount})` }
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setDailyFilter(f.id)}
+                          className={`px-3 py-1.5 transition cursor-pointer ${
+                            dailyFilter === f.id
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Data View */}
+                {loadingDaily ? (
+                  <div className="bg-white rounded-xl border border-slate-300 p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
+                    <Loader2 className="w-5 h-5 animate-spin" /> Loading daily attendance...
+                  </div>
+                ) : dailyRows.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-slate-300 p-10 text-center space-y-3">
+                    <p className="text-slate-800 font-semibold">No welders added yet.</p>
+                    <button
+                      onClick={openAddWelder}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#DC2C2B] text-white text-sm font-semibold cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" /> Add First Welder
+                    </button>
+                  </div>
+                ) : filteredRows.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-slate-300 p-10 text-center text-sm font-semibold text-slate-700">
+                    No welders match your current search/filter.
+                  </div>
+                ) : (
+                  <>
+                    {/* DESKTOP ENTERPRISE REGISTER TABLE */}
+                    <div className="hidden lg:block bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                          <thead>
+                            <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                              <th className="py-3 px-3 text-center w-10 border-r border-slate-700">#</th>
+                              <th className="py-3 px-3.5 min-w-[205px] border-r border-slate-700">Welder &amp; Punch Info</th>
+                              <th className="py-3 px-2.5 text-center w-[160px] border-r border-slate-700">Status</th>
+                              <th className="py-3 px-2.5 w-[108px] border-r border-slate-700">Wage (₹)</th>
+                              <th className="py-3 px-2.5 min-w-[240px] border-r border-slate-700">Overtime (Admin Entry)</th>
+                              <th className="py-3 px-2.5 min-w-[140px] border-r border-slate-700">General Note</th>
+                              <th className="py-3 px-2.5 w-[165px] border-r border-slate-700">Proof Photos</th>
+                              <th className="py-3 px-3 text-center w-[142px]">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 text-xs">
+                            {filteredRows.map(({ welder, dayAdvance }, idx) => {
+                              const d = drafts[welder._id] || {
+                                status: 'Present',
+                                dailyAmount: String(welder.defaultDailyWage || 0),
+                                notes: '',
+                                photoUrl: ''
+                              };
+                              const previewSrc = d.photoPreview || resolvePhotoUrl(d.photoUrl);
+                              const previewSrc2 = d.photoPreview2 || resolvePhotoUrl(d.photoUrl2);
+                              const hasAnyPhoto = Boolean(
+                                previewSrc || previewSrc2 || d.checkInPhotoUrl || d.checkOutPhotoUrl
+                              );
+                              const missingPhoto = (d.status === 'Present' || d.status === 'Half Day') && !hasAnyPhoto;
+                              const initials = String(welder.name || 'W')
+                                .trim()
+                                .split(/\s+/)
+                                .slice(0, 2)
+                                .map((s) => s[0]?.toUpperCase() || '')
+                                .join('');
+
+                              return (
+                                <tr
+                                  key={welder._id}
+                                  className={`align-middle transition-colors ${
+                                    d.isSaved ? 'bg-white hover:bg-slate-50' : 'bg-white hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <td className="py-3 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                                    {idx + 1}
+                                  </td>
+
+                                  {/* Welder & Self Check-in/out Info */}
+                                  <td className="py-3 px-3.5 border-r border-slate-200">
+                                    <div className="flex items-start gap-2.5">
+                                      <div className="w-8 h-8 rounded-md bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                                        {initials}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-[13px] font-bold text-slate-900 leading-tight">
+                                            {welder.name}
+                                          </span>
+                                          {dayAdvance > 0 && (
+                                            <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded tabular-nums">
+                                              Adv {formatINR(dayAdvance)}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="text-[11px] font-medium text-slate-700 tabular-nums mt-0.5">
+                                          Base: {formatINR(welder.defaultDailyWage)}
+                                          {welder.phone ? ` · ${welder.phone}` : ''}
+                                        </p>
+                                        {(d.checkInAt || d.checkOutAt) && (
+                                          <div className="mt-1.5 pt-1.5 border-t border-slate-200 space-y-1">
+                                            <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-semibold text-slate-900">
+                                              <Clock className="w-3 h-3 text-slate-700 shrink-0" />
+                                              <span>
+                                                {formatPunchTime(d.checkInAt)} → {formatPunchTime(d.checkOutAt)}
+                                              </span>
+                                              {d.workingMinutes > 0 && (
+                                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-bold">
+                                                  {formatDuration(d.workingMinutes)}
+                                                </span>
+                                              )}
+                                            </div>
+                                            <div className="flex items-center gap-2.5 flex-wrap text-[10px] font-bold">
+                                              {d.checkInLat && d.checkInLng && (
+                                                <a
+                                                  href={`https://maps.google.com/?q=${d.checkInLat},${d.checkInLng}`}
+                                                  target="_blank"
+                                                  rel="noreferrer"
+                                                  className="inline-flex items-center gap-0.5 text-blue-700 hover:underline"
+                                                >
+                                                  <MapPin className="w-2.5 h-2.5" /> In Map
+                                                </a>
+                                              )}
+                                              {d.checkOutLat && d.checkOutLng && (
+                                                <a
+                                                  href={`https://maps.google.com/?q=${d.checkOutLat},${d.checkOutLng}`}
+                                                  target="_blank"
+                                                  rel="noreferrer"
+                                                  className="inline-flex items-center gap-0.5 text-blue-700 hover:underline"
+                                                >
+                                                  <MapPin className="w-2.5 h-2.5" /> Out Map
+                                                </a>
+                                              )}
+                                              {d.checkInPhotoUrl && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setPreviewPhoto({
+                                                      url: resolvePhotoUrl(d.checkInPhotoUrl),
+                                                      title: `${welder.name} — Check-In Photo`
+                                                    })
+                                                  }
+                                                  className="text-slate-800 underline cursor-pointer"
+                                                >
+                                                  In Photo
+                                                </button>
+                                              )}
+                                              {d.checkOutPhotoUrl && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setPreviewPhoto({
+                                                      url: resolvePhotoUrl(d.checkOutPhotoUrl),
+                                                      title: `${welder.name} — Check-Out Photo`
+                                                    })
+                                                  }
+                                                  className="text-slate-800 underline cursor-pointer"
+                                                >
+                                                  Out Photo
+                                                </button>
+                                              )}
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+
+                                  {/* Segmented Status */}
+                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                    <div className="grid grid-cols-3 rounded-md border border-slate-300 overflow-hidden divide-x divide-slate-300">
+                                      {[
+                                        { value: 'Present', short: 'P', cls: 'bg-emerald-600 text-white' },
+                                        { value: 'Half Day', short: 'Half', cls: 'bg-amber-500 text-white' },
+                                        { value: 'Absent', short: 'Abs', cls: 'bg-rose-600 text-white' }
+                                      ].map((st) => {
+                                        const active = d.status === st.value;
+                                        return (
+                                          <button
+                                            key={st.value}
+                                            type="button"
+                                            title={st.value}
+                                            onClick={() => handleStatusSelect(welder, st.value)}
+                                            className={`py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                                              active ? st.cls : 'bg-white text-slate-800 hover:bg-slate-100'
+                                            }`}
+                                          >
+                                            {st.short}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </td>
+
+                                  {/* Daily Wage */}
+                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      disabled={d.status === 'Absent'}
+                                      value={d.status === 'Absent' ? '0' : d.dailyAmount}
+                                      onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
+                                      className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:border-slate-700 disabled:bg-slate-100 disabled:text-slate-500"
+                                    />
+                                  </td>
+
+                                  {/* Overtime (Admin Entry) */}
+                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                    <div className="grid grid-cols-12 gap-1.5">
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="0.5"
+                                        value={d.extraHours ?? ''}
+                                        placeholder="Hrs"
+                                        title="Overtime Hours"
+                                        onChange={(e) => updateDraft(welder._id, { extraHours: e.target.value })}
+                                        className="col-span-3 px-2 py-1.5 rounded-md border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-slate-700"
+                                      />
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        value={d.extraAmount ?? ''}
+                                        placeholder="₹ OT"
+                                        title="Overtime Amount (₹)"
+                                        onChange={(e) => updateDraft(welder._id, { extraAmount: e.target.value })}
+                                        className="col-span-4 px-2 py-1.5 rounded-md border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:border-slate-700"
+                                      />
+                                      <input
+                                        type="text"
+                                        value={d.extraRemark ?? ''}
+                                        placeholder="Remark"
+                                        title="Overtime Remark"
+                                        onChange={(e) => updateDraft(welder._id, { extraRemark: e.target.value })}
+                                        className="col-span-5 px-2 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-700"
+                                      />
+                                    </div>
+                                  </td>
+
+                                  {/* General Note */}
+                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                    <input
+                                      type="text"
+                                      value={d.notes}
+                                      placeholder="Optional note..."
+                                      onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
+                                      className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-700"
+                                    />
+                                  </td>
+
+                                  {/* Proof Photos (Compact P1 & P2) */}
+                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                    <div className="flex items-center gap-1.5">
+                                      {/* Photo 1 */}
+                                      <div
+                                        className={`flex items-center gap-1 p-1 rounded-md border ${
+                                          missingPhoto ? 'border-rose-500 bg-rose-50' : 'border-slate-300 bg-slate-50'
+                                        }`}
+                                      >
+                                        {previewSrc ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setPreviewPhoto({
+                                                url: previewSrc,
+                                                title: `${welder.name} — ${selectedDate} (Photo 1)`
+                                              })
+                                            }
+                                            className="w-7 h-7 rounded overflow-hidden border border-slate-300 shrink-0 cursor-pointer"
+                                            title="View Photo 1"
+                                          >
+                                            <img src={previewSrc} alt="P1" className="w-full h-full object-cover" />
+                                          </button>
+                                        ) : null}
+                                        <label
+                                          className={`cursor-pointer px-1.5 py-1 rounded text-[10px] font-bold inline-flex items-center gap-1 ${
+                                            missingPhoto
+                                              ? 'text-rose-700 hover:bg-rose-100'
+                                              : 'text-slate-800 hover:bg-slate-200'
+                                          }`}
+                                          title="Upload Photo 1"
+                                        >
+                                          <Camera className="w-3 h-3" />
+                                          <span>{previewSrc ? 'Edit' : missingPhoto ? 'P1*' : 'P1'}</span>
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 1)}
+                                          />
+                                        </label>
+                                      </div>
+
+                                      {/* Photo 2 */}
+                                      <div className="flex items-center gap-1 p-1 rounded-md border border-slate-300 bg-slate-50">
+                                        {previewSrc2 ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setPreviewPhoto({
+                                                url: previewSrc2,
+                                                title: `${welder.name} — ${selectedDate} (Photo 2)`
+                                              })
+                                            }
+                                            className="w-7 h-7 rounded overflow-hidden border border-slate-300 shrink-0 cursor-pointer"
+                                            title="View Photo 2"
+                                          >
+                                            <img src={previewSrc2} alt="P2" className="w-full h-full object-cover" />
+                                          </button>
+                                        ) : null}
+                                        <label
+                                          className="cursor-pointer px-1.5 py-1 rounded text-[10px] font-bold text-slate-800 hover:bg-slate-200 inline-flex items-center gap-1"
+                                          title="Upload Photo 2 (Optional)"
+                                        >
+                                          <Camera className="w-3 h-3" />
+                                          <span>{previewSrc2 ? 'Edit' : 'P2'}</span>
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 2)}
+                                          />
+                                        </label>
+                                      </div>
+                                    </div>
+                                  </td>
+
+                                  {/* Action Column */}
+                                  <td className="py-3 px-2.5 text-center">
+                                    <div className="flex flex-col gap-1.5">
+                                      <button
+                                        onClick={() => handleSaveAttendance(welder)}
+                                        disabled={savingId === welder._id}
+                                        className={`w-full py-1.5 px-2.5 rounded-md text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 ${
+                                          d.isSaved
+                                            ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                                            : 'bg-slate-900 hover:bg-slate-800 text-white'
+                                        }`}
+                                      >
+                                        {savingId === welder._id ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : d.isSaved ? (
+                                          <CheckCircle2 className="w-3 h-3" />
+                                        ) : null}
+                                        {d.isSaved ? 'Saved' : 'Save'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => openAdvanceModal(welder._id)}
+                                        className="w-full py-1 px-2 rounded-md border border-slate-300 bg-white hover:bg-amber-50 hover:border-amber-400 text-[10px] font-bold text-slate-800 transition cursor-pointer"
+                                      >
+                                        + Advance
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
+                    </div>
 
-                      {/* Self Check-In / Check-Out Info Strip (when welder punched in via /welder) */}
-                      {(d.checkInAt || d.checkOutAt) && (
-                        <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-2.5 text-xs space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="inline-flex items-center gap-1 font-bold text-blue-900">
-                              <Clock className="w-3.5 h-3.5" />
-                              In: {formatPunchTime(d.checkInAt)} · Out: {formatPunchTime(d.checkOutAt)}
-                            </span>
-                            {d.workingMinutes > 0 && (
-                              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px]">
-                                Worked: {formatDuration(d.workingMinutes)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3 flex-wrap text-[11px]">
-                            {d.checkInLat && d.checkInLng && (
-                              <a
-                                href={`https://maps.google.com/?q=${d.checkInLat},${d.checkInLng}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
-                              >
-                                <MapPin className="w-3 h-3" /> In Location <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            )}
-                            {d.checkOutLat && d.checkOutLng && (
-                              <a
-                                href={`https://maps.google.com/?q=${d.checkOutLat},${d.checkOutLng}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
-                              >
-                                <MapPin className="w-3 h-3" /> Out Location <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            )}
-                            {d.checkInPhotoUrl && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.checkInPhotoUrl), title: `${welder.name} — Check-In Photo` })}
-                                className="text-slate-700 font-semibold hover:underline cursor-pointer"
-                              >
-                                View In Photo
-                              </button>
-                            )}
-                            {d.checkOutPhotoUrl && (
-                              <button
-                                type="button"
-                                onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.checkOutPhotoUrl), title: `${welder.name} — Check-Out Photo` })}
-                                className="text-slate-700 font-semibold hover:underline cursor-pointer"
-                              >
-                                View Out Photo
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Wage + Notes */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Daily Amount (₹)</label>
-                          <input
-                            type="number"
-                            min="0"
-                            disabled={d.status === 'Absent'}
-                            value={d.status === 'Absent' ? '0' : d.dailyAmount}
-                            onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
-                            className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm font-semibold tabular-nums focus:outline-none focus:border-slate-500 disabled:bg-slate-100 disabled:text-slate-400"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">General Note</label>
-                          <input
-                            type="text"
-                            value={d.notes}
-                            placeholder="Optional note..."
-                            onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
-                            className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-slate-500"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Admin Extra Time / Overtime Entry */}
-                      <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5">
-                        <p className="text-[11px] font-bold text-indigo-900 mb-1.5 uppercase tracking-wide">
-                          Extra Time / Overtime (Admin Entry)
-                        </p>
-                        <div className="grid grid-cols-12 gap-2">
-                          <div className="col-span-3">
-                            <input
-                              type="number"
-                              min="0"
-                              step="0.5"
-                              value={d.extraHours ?? ''}
-                              placeholder="Hrs"
-                              onChange={(e) => updateDraft(welder._id, { extraHours: e.target.value })}
-                              className="w-full px-2 py-1.5 rounded border border-indigo-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-indigo-500"
-                            />
-                          </div>
-                          <div className="col-span-3">
-                            <input
-                              type="number"
-                              min="0"
-                              value={d.extraAmount ?? ''}
-                              placeholder="₹ Amt"
-                              onChange={(e) => updateDraft(welder._id, { extraAmount: e.target.value })}
-                              className="w-full px-2 py-1.5 rounded border border-indigo-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-indigo-500"
-                            />
-                          </div>
-                          <div className="col-span-6">
-                            <input
-                              type="text"
-                              value={d.extraRemark ?? ''}
-                              placeholder="OT remark (e.g. urgent welding)"
-                              onChange={(e) => updateDraft(welder._id, { extraRemark: e.target.value })}
-                              className="w-full px-2 py-1.5 rounded border border-indigo-200 bg-white text-xs focus:outline-none focus:border-indigo-500"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 2 Photo Proof Slots (Photo 1 mandatory for Present / Half Day, Photo 2 optional) */}
-                      {(() => {
+                    {/* MOBILE / TABLET COMPACT LIST */}
+                    <div className="lg:hidden space-y-3">
+                      {filteredRows.map(({ welder, dayAdvance }) => {
+                        const d = drafts[welder._id] || {
+                          status: 'Present',
+                          dailyAmount: String(welder.defaultDailyWage || 0),
+                          notes: '',
+                          photoUrl: ''
+                        };
+                        const previewSrc = d.photoPreview || resolvePhotoUrl(d.photoUrl);
                         const previewSrc2 = d.photoPreview2 || resolvePhotoUrl(d.photoUrl2);
+                        const hasAnyPhoto = Boolean(
+                          previewSrc || previewSrc2 || d.checkInPhotoUrl || d.checkOutPhotoUrl
+                        );
+                        const missingPhoto = (d.status === 'Present' || d.status === 'Half Day') && !hasAnyPhoto;
+
                         return (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div className={`flex items-center justify-between gap-2 p-2.5 rounded-md border ${
-                              missingPhoto && !previewSrc2 ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/70'
-                            }`}>
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {previewSrc ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — ${selectedDate} (Photo 1)` })}
-                                    className="w-10 h-10 rounded overflow-hidden border border-slate-300 shrink-0 cursor-pointer"
-                                  >
-                                    <img src={previewSrc} alt={`${welder.name} 1`} className="w-full h-full object-cover" />
-                                  </button>
-                                ) : (
-                                  <div className="w-10 h-10 rounded bg-white border border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
-                                    <Camera className="w-4 h-4" />
-                                  </div>
-                                )}
-                                <div className="min-w-0">
-                                  <p className={`text-xs font-semibold ${missingPhoto && !previewSrc2 ? 'text-rose-700' : 'text-slate-800'}`}>
-                                    {previewSrc ? 'Photo 1' : (d.status === 'Absent' ? 'Photo 1' : 'Photo 1 *')}
-                                  </p>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    {previewSrc ? 'View photo' : 'Required'}
-                                  </p>
+                          <div key={welder._id} className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
+                            <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h3 className="text-sm font-bold text-slate-900 truncate">{welder.name}</h3>
+                                  {d.isSaved ? (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 rounded">
+                                      <CheckCircle2 className="w-3 h-3" /> Saved
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-slate-700 bg-white border border-slate-300 px-1.5 py-0.5 rounded">
+                                      Pending
+                                    </span>
+                                  )}
+                                  {dayAdvance > 0 && (
+                                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded tabular-nums">
+                                      Adv: {formatINR(dayAdvance)}
+                                    </span>
+                                  )}
                                 </div>
+                                <p className="text-[11px] font-medium text-slate-700 tabular-nums mt-0.5">
+                                  Wage: {formatINR(welder.defaultDailyWage)}{welder.phone ? ` · ${welder.phone}` : ''}
+                                </p>
                               </div>
-                              <label className="cursor-pointer px-2.5 py-1.5 rounded bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 shrink-0 inline-flex items-center gap-1">
-                                <Camera className="w-3 h-3" />
-                                {previewSrc ? 'Change' : 'Upload'}
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 1)}
-                                />
-                              </label>
+                              <button
+                                onClick={() => openAdvanceModal(welder._id)}
+                                className="text-[11px] font-bold px-2.5 py-1.5 rounded-md bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 shrink-0 cursor-pointer"
+                              >
+                                + Advance
+                              </button>
                             </div>
 
-                            <div className="flex items-center justify-between gap-2 p-2.5 rounded-md border border-slate-200 bg-slate-50/70">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                {previewSrc2 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setPreviewPhoto({ url: previewSrc2, title: `${welder.name} — ${selectedDate} (Photo 2)` })}
-                                    className="w-10 h-10 rounded overflow-hidden border border-slate-300 shrink-0 cursor-pointer"
-                                  >
-                                    <img src={previewSrc2} alt={`${welder.name} 2`} className="w-full h-full object-cover" />
-                                  </button>
-                                ) : (
-                                  <div className="w-10 h-10 rounded bg-white border border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
-                                    <Camera className="w-4 h-4" />
+                            <div className="p-3 space-y-2.5">
+                              <div className="grid grid-cols-3 rounded-md border border-slate-300 overflow-hidden divide-x divide-slate-300">
+                                {['Present', 'Half Day', 'Absent'].map((st) => {
+                                  const active = d.status === st;
+                                  const activeCls =
+                                    st === 'Present'
+                                      ? 'bg-emerald-600 text-white'
+                                      : st === 'Half Day'
+                                      ? 'bg-amber-500 text-white'
+                                      : 'bg-rose-600 text-white';
+                                  return (
+                                    <button
+                                      key={st}
+                                      type="button"
+                                      onClick={() => handleStatusSelect(welder, st)}
+                                      className={`py-2 text-xs font-bold cursor-pointer ${
+                                        active ? activeCls : 'bg-white text-slate-800'
+                                      }`}
+                                    >
+                                      {st}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {(d.checkInAt || d.checkOutAt) && (
+                                <div className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1 font-bold text-slate-900">
+                                    <Clock className="w-3 h-3" />
+                                    {formatPunchTime(d.checkInAt)} → {formatPunchTime(d.checkOutAt)}
+                                    {d.workingMinutes > 0 && ` (${formatDuration(d.workingMinutes)})`}
+                                  </span>
+                                  <div className="flex items-center gap-2.5 font-bold">
+                                    {d.checkInLat && d.checkInLng && (
+                                      <a href={`https://maps.google.com/?q=${d.checkInLat},${d.checkInLng}`} target="_blank" rel="noreferrer" className="text-blue-700 underline">
+                                        In Map
+                                      </a>
+                                    )}
+                                    {d.checkInPhotoUrl && (
+                                      <button type="button" onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.checkInPhotoUrl), title: `${welder.name} — Check-In Photo` })} className="text-slate-800 underline">
+                                        In Photo
+                                      </button>
+                                    )}
                                   </div>
-                                )}
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-slate-800">Photo 2</p>
-                                  <p className="text-[11px] text-slate-500 truncate">
-                                    {previewSrc2 ? 'View photo' : 'Optional'}
-                                  </p>
+                                </div>
+                              )}
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Daily Wage (₹)</label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    disabled={d.status === 'Absent'}
+                                    value={d.status === 'Absent' ? '0' : d.dailyAmount}
+                                    onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
+                                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-bold text-slate-900 tabular-nums disabled:bg-slate-100"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">General Note</label>
+                                  <input
+                                    type="text"
+                                    value={d.notes}
+                                    placeholder="Optional..."
+                                    onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
+                                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-900"
+                                  />
                                 </div>
                               </div>
-                              <label className="cursor-pointer px-2.5 py-1.5 rounded bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold text-slate-800 shrink-0 inline-flex items-center gap-1">
-                                <Camera className="w-3 h-3" />
-                                {previewSrc2 ? 'Change' : 'Upload'}
+
+                              <div className="grid grid-cols-12 gap-1.5">
                                 <input
-                                  type="file"
-                                  accept="image/*"
-                                  className="hidden"
-                                  onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 2)}
+                                  type="number"
+                                  min="0"
+                                  step="0.5"
+                                  value={d.extraHours ?? ''}
+                                  placeholder="OT Hrs"
+                                  onChange={(e) => updateDraft(welder._id, { extraHours: e.target.value })}
+                                  className="col-span-3 px-2 py-1.5 rounded-md border border-slate-300 text-xs font-semibold tabular-nums"
                                 />
-                              </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={d.extraAmount ?? ''}
+                                  placeholder="₹ OT Amt"
+                                  onChange={(e) => updateDraft(welder._id, { extraAmount: e.target.value })}
+                                  className="col-span-4 px-2 py-1.5 rounded-md border border-slate-300 text-xs font-semibold tabular-nums"
+                                />
+                                <input
+                                  type="text"
+                                  value={d.extraRemark ?? ''}
+                                  placeholder="OT remark"
+                                  onChange={(e) => updateDraft(welder._id, { extraRemark: e.target.value })}
+                                  className="col-span-5 px-2 py-1.5 rounded-md border border-slate-300 text-xs"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className={`flex items-center justify-between gap-2 p-2 rounded-md border ${missingPhoto ? 'border-rose-500 bg-rose-50' : 'border-slate-300 bg-slate-50'}`}>
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {previewSrc ? (
+                                      <button type="button" onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — Photo 1` })} className="w-8 h-8 rounded overflow-hidden border border-slate-300 shrink-0">
+                                        <img src={previewSrc} alt="P1" className="w-full h-full object-cover" />
+                                      </button>
+                                    ) : (
+                                      <Camera className="w-4 h-4 text-slate-600 shrink-0" />
+                                    )}
+                                    <span className={`text-[11px] font-bold ${missingPhoto ? 'text-rose-700' : 'text-slate-800'}`}>
+                                      {previewSrc ? 'Photo 1' : missingPhoto ? 'Photo 1 *' : 'Photo 1'}
+                                    </span>
+                                  </div>
+                                  <label className="cursor-pointer px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-bold text-slate-900">
+                                    {previewSrc ? 'Edit' : 'Upload'}
+                                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 1)} />
+                                  </label>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 p-2 rounded-md border border-slate-300 bg-slate-50">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    {previewSrc2 ? (
+                                      <button type="button" onClick={() => setPreviewPhoto({ url: previewSrc2, title: `${welder.name} — Photo 2` })} className="w-8 h-8 rounded overflow-hidden border border-slate-300 shrink-0">
+                                        <img src={previewSrc2} alt="P2" className="w-full h-full object-cover" />
+                                      </button>
+                                    ) : (
+                                      <Camera className="w-4 h-4 text-slate-600 shrink-0" />
+                                    )}
+                                    <span className="text-[11px] font-bold text-slate-800">Photo 2</span>
+                                  </div>
+                                  <label className="cursor-pointer px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-bold text-slate-900">
+                                    {previewSrc2 ? 'Edit' : 'Upload'}
+                                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handlePhotoPick(welder._id, e.target.files?.[0], 2)} />
+                                  </label>
+                                </div>
+                              </div>
+
+                              <button
+                                onClick={() => handleSaveAttendance(welder)}
+                                disabled={savingId === welder._id}
+                                className={`w-full py-2 rounded-md text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer ${
+                                  d.isSaved ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-slate-900 hover:bg-slate-800'
+                                }`}
+                              >
+                                {savingId === welder._id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {d.isSaved ? 'Update Attendance' : 'Save Attendance'}
+                              </button>
                             </div>
                           </div>
                         );
-                      })()}
-
-                      <button
-                        onClick={() => handleSaveAttendance(welder)}
-                        disabled={savingId === welder._id}
-                        className="mt-auto w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-60 transition cursor-pointer"
-                      >
-                        {savingId === welder._id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                        Save Attendance
-                      </button>
+                      })}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  </>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
 
