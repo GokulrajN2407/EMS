@@ -6,8 +6,10 @@ import PDFDocument from 'pdfkit';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const HEADER_IMG_PATH = path.join(__dirname, '..', 'assets', 'letterhead-header.jpg');
-const FOOTER_IMG_PATH = path.join(__dirname, '..', 'assets', 'letterhead-footer.jpg');
+const HEADER_BG_PATH = path.join(__dirname, '..', 'assets', 'letterhead-header-bg.jpg');
+const FOOTER_CLEAN_PATH = path.join(__dirname, '..', 'assets', 'letterhead-footer-clean.jpg');
+const SM_LOGO_HQ_PATH = path.join(__dirname, '..', 'assets', 'sm-logo-hq.png');
+const SRI_LOGO_HQ_PATH = path.join(__dirname, '..', 'assets', 'sri-logo-hq.png');
 
 // Exact proportional heights for A4 Landscape width (841.89 pt) from 1536x175 and 1536x94 strips
 const A4L_W = 841.89;
@@ -36,11 +38,10 @@ const fmtDur = (mins) => {
   return h > 0 ? `${h}h ${rem}m` : `${rem}m`;
 };
 
-// Unified brand palette matching the uploaded SM Groups & Sri Tech green letterhead
 const C = {
   ink: '#000000',
   dark: '#111827',
-  brandGreen: '#0D5E2A',   // Matches letterhead header & footer green (ONLY on top header cells)
+  brandGreen: '#0D5E2A',
   brandGreenSub: '#14532D',
   border: '#6B7280',
   grid: '#9CA3AF',
@@ -50,7 +51,11 @@ const C = {
 };
 
 /**
- * Streams a crisp A4 Landscape PDF using the exact SM Groups & Sri Tech letterhead header/footer strips.
+ * Streams a razor-sharp A4 Landscape PDF using:
+ * - Clean letterhead header/footer strips (no "computer generated" footer text)
+ * - Vector-crisp dynamic title
+ * - Exact high-res SM Groups & Sri Tech logos at EQUAL visual size
+ * - Center-aligned tables with color ONLY on top header cells
  */
 export function streamWelderPayoutPDF(res, data) {
   const {
@@ -85,12 +90,52 @@ export function streamWelderPayoutPDF(res, data) {
   const pageWidth = A4L_W - marginX * 2; // ~781.89 pt
   const startX = marginX;
   const footerTopY = A4L_H - FOOTER_H;
-  const maxY = footerTopY - 20; // leaves room for Page X of Y above footer bar
+  const maxY = footerTopY - 22;
 
   const drawHeaderStrip = () => {
-    if (fs.existsSync(HEADER_IMG_PATH)) {
-      doc.image(HEADER_IMG_PATH, 0, 0, { width: A4L_W, height: HEADER_H });
+    if (fs.existsSync(HEADER_BG_PATH)) {
+      doc.image(HEADER_BG_PATH, 0, 0, { width: A4L_W, height: HEADER_H });
     }
+
+    // Symmetrical high-res EQUAL-SIZE logos inside left & right white slots
+    // SM logo slot: x=22..188 (166pt wide), height=44pt
+    if (fs.existsSync(SM_LOGO_HQ_PATH)) {
+      doc.image(SM_LOGO_HQ_PATH, 22, 16, { fit: [164, 48], align: 'center', valign: 'center' });
+    }
+    // Sri Tech logo slot: x=566..732 (166pt wide), height=48pt (exact matching visual box!)
+    if (fs.existsSync(SRI_LOGO_HQ_PATH)) {
+      doc.image(SRI_LOGO_HQ_PATH, 566, 15, { fit: [162, 50], align: 'center', valign: 'center' });
+    }
+
+    // Crisp green vertical dividers
+    doc.moveTo(198, 12).lineTo(198, 66).lineWidth(1.5).strokeColor(C.brandGreen).stroke();
+    doc.moveTo(558, 12).lineTo(558, 66).lineWidth(1.5).strokeColor(C.brandGreen).stroke();
+
+    // Vector-sharp center title block
+    const cx = 204;
+    const cw = 348;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(17.5)
+      .fillColor(C.brandGreen)
+      .text(title, cx, 13, { width: cw, align: 'center', lineBreak: false });
+
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(8.4)
+      .fillColor(C.ink)
+      .text('THE SM GROUPS  &  THE SRI TECH (CIVIL & MECHANICAL)', cx, 35, { width: cw, align: 'center', lineBreak: false });
+
+    doc
+      .font('Helvetica-Oblique')
+      .fontSize(8.1)
+      .fillColor(C.dark)
+      .text('Attendance, Overtime & Advance Settlement Statement', cx, 49, { width: cw, align: 'center', lineBreak: false });
+
+    // Subtle horizontal accent lines beside subtitle
+    doc.moveTo(cx + 8, 53.5).lineTo(cx + 62, 53.5).lineWidth(0.8).strokeColor(C.brandGreen).stroke();
+    doc.moveTo(cx + cw - 62, 53.5).lineTo(cx + cw - 8, 53.5).lineWidth(0.8).strokeColor(C.brandGreen).stroke();
+
     return HEADER_H + 8;
   };
 
@@ -126,7 +171,7 @@ export function streamWelderPayoutPDF(res, data) {
 
   y += 28;
 
-  // Compact connected summary strip (color ONLY on top header cells)
+  // Compact connected summary strip (color ONLY on top header row)
   const summaryCells = [
     { label: 'ACTIVE WELDERS', value: String(totals.activeWelders || 0) },
     { label: 'TOTAL DAYS WORKED', value: String(Number(totals.totalDaysWorked || 0)) },
@@ -166,7 +211,7 @@ export function streamWelderPayoutPDF(res, data) {
   });
   y += valH + 15;
 
-  // Table drawer: color ONLY on top header row, pure crisp black in all body/total cells
+  // Table drawer: EVERY column & cell cleanly CENTER-ALIGNED; color ONLY on top header row
   const drawTable = (sectionTitle, columns, rows, totalRow = null, headerBg = C.brandGreen) => {
     const ensureSpace = (needed) => {
       if (y + needed > maxY) {
@@ -185,9 +230,9 @@ export function streamWelderPayoutPDF(res, data) {
           .font('Helvetica-Bold')
           .fontSize(7.4)
           .fillColor(C.white)
-          .text(col.label, cx + 5, y + 6.5, {
-            width: col.width - 10,
-            align: col.align || 'left',
+          .text(col.label, cx + 3, y + 6.5, {
+            width: col.width - 6,
+            align: 'center',
             lineBreak: false
           });
         if (i > 0) {
@@ -237,9 +282,9 @@ export function streamWelderPayoutPDF(res, data) {
           .font(col.bold ? 'Helvetica-Bold' : 'Helvetica')
           .fontSize(7.9)
           .fillColor(C.ink)
-          .text(val, cx + 5, y + 5.6, {
-            width: col.width - 10,
-            align: col.align || 'left',
+          .text(val, cx + 3, y + 5.6, {
+            width: col.width - 6,
+            align: 'center',
             lineBreak: false,
             ellipsis: true
           });
@@ -265,9 +310,9 @@ export function streamWelderPayoutPDF(res, data) {
           .font('Helvetica-Bold')
           .fontSize(8.1)
           .fillColor(C.ink)
-          .text(val, cx + 5, y + 6.5, {
-            width: col.width - 10,
-            align: col.align || 'left',
+          .text(val, cx + 3, y + 6.5, {
+            width: col.width - 6,
+            align: 'center',
             lineBreak: false
           });
         if (i > 0) {
@@ -283,18 +328,18 @@ export function streamWelderPayoutPDF(res, data) {
 
   // 1. Welder-wise Payout Summary (total = 781pt)
   const summaryCols = [
-    { key: 'sno', label: 'S.NO', width: 32, align: 'center' },
+    { key: 'sno', label: 'S.NO', width: 32 },
     { key: 'name', label: 'WELDER NAME', width: 138, bold: true },
     { key: 'phone', label: 'PHONE', width: 80 },
-    { key: 'present', label: 'P', width: 32, align: 'center', bold: true },
-    { key: 'half', label: 'H', width: 32, align: 'center', bold: true },
-    { key: 'absent', label: 'A', width: 32, align: 'center', bold: true },
-    { key: 'ot', label: 'OT HRS', width: 50, align: 'right' },
-    { key: 'earned', label: 'EARNED', width: 82, align: 'right', bold: true },
-    { key: 'advance', label: 'ADVANCE', width: 82, align: 'right' },
-    { key: 'net', label: 'NET PAYABLE', width: 84, align: 'right', bold: true },
-    { key: 'extraAdv', label: 'EXTRA ADV', width: 72, align: 'right' },
-    { key: 'status', label: 'STATUS', width: 65, align: 'center', bold: true }
+    { key: 'present', label: 'P', width: 32, bold: true },
+    { key: 'half', label: 'H', width: 32, bold: true },
+    { key: 'absent', label: 'A', width: 32, bold: true },
+    { key: 'ot', label: 'OT HRS', width: 50 },
+    { key: 'earned', label: 'EARNED', width: 82, bold: true },
+    { key: 'advance', label: 'ADVANCE', width: 82 },
+    { key: 'net', label: 'NET PAYABLE', width: 84, bold: true },
+    { key: 'extraAdv', label: 'EXTRA ADV', width: 72 },
+    { key: 'status', label: 'STATUS', width: 65, bold: true }
   ];
 
   const sumTableRows = summaryRows.map((r, i) => ({
@@ -315,7 +360,7 @@ export function streamWelderPayoutPDF(res, data) {
   const sumTotalRow = {
     sno: '',
     name: `TOTAL (${totals.activeWelders || 0} Welders)`,
-    phone: '',
+    phone: '-',
     present: totals.totalPresent || 0,
     half: totals.totalHalf || 0,
     absent: totals.totalAbsent || 0,
@@ -324,7 +369,7 @@ export function streamWelderPayoutPDF(res, data) {
     advance: fmtRs(totals.totalAdvances),
     net: fmtRs(totals.netPayable),
     extraAdv: totals.carryForward > 0 ? fmtRs(totals.carryForward) : '-',
-    status: ''
+    status: '-'
   };
 
   drawTable('1. WELDER-WISE PAYOUT SUMMARY', summaryCols, sumTableRows, sumTotalRow, C.brandGreen);
@@ -332,15 +377,15 @@ export function streamWelderPayoutPDF(res, data) {
   // 2. Attendance Detail Log
   if (attendanceDetails.length > 0 && attendanceDetails.length <= 400) {
     const attCols = [
-      { key: 'sno', label: 'S.NO', width: 32, align: 'center' },
+      { key: 'sno', label: 'S.NO', width: 32 },
       { key: 'date', label: 'DATE', width: 82 },
       { key: 'name', label: 'WELDER NAME', width: 142, bold: true },
-      { key: 'status', label: 'STATUS', width: 66, align: 'center', bold: true },
-      { key: 'hours', label: 'WORK HRS', width: 62, align: 'center' },
-      { key: 'wage', label: 'WAGE', width: 76, align: 'right' },
-      { key: 'ot', label: 'OT / EXTRA', width: 92, align: 'right' },
+      { key: 'status', label: 'STATUS', width: 66, bold: true },
+      { key: 'hours', label: 'WORK HRS', width: 62 },
+      { key: 'wage', label: 'WAGE', width: 76 },
+      { key: 'ot', label: 'OT / EXTRA', width: 92 },
       { key: 'note', label: 'NOTE / OT REMARK', width: 164 },
-      { key: 'paid', label: 'PAID', width: 65, align: 'center', bold: true }
+      { key: 'paid', label: 'PAID', width: 65, bold: true }
     ];
 
     const attTableRows = attendanceDetails.map((a, i) => ({
@@ -360,13 +405,13 @@ export function streamWelderPayoutPDF(res, data) {
 
   // 3. Advance Breakup
   const advCols = [
-    { key: 'sno', label: 'S.NO', width: 32, align: 'center' },
+    { key: 'sno', label: 'S.NO', width: 32 },
     { key: 'date', label: 'DATE', width: 86 },
     { key: 'name', label: 'WELDER NAME', width: 156, bold: true },
-    { key: 'mode', label: 'MODE', width: 72, align: 'center' },
+    { key: 'mode', label: 'MODE', width: 72 },
     { key: 'note', label: 'NOTE / REMARK', width: 263 },
-    { key: 'amount', label: 'AMOUNT', width: 92, align: 'right', bold: true },
-    { key: 'status', label: 'STATUS', width: 80, align: 'center', bold: true }
+    { key: 'amount', label: 'AMOUNT', width: 92, bold: true },
+    { key: 'status', label: 'STATUS', width: 80, bold: true }
   ];
 
   const advTableRows = advances.map((a, i) => ({
@@ -383,18 +428,18 @@ export function streamWelderPayoutPDF(res, data) {
     advances.length > 0
       ? {
           sno: '',
-          date: '',
+          date: '-',
           name: `TOTAL (${advances.length} Entries)`,
-          mode: '',
-          note: '',
+          mode: '-',
+          note: '-',
           amount: fmtRs(advances.reduce((s, a) => s + Number(a.amount || 0), 0)),
-          status: ''
+          status: '-'
         }
       : null;
 
   drawTable(`3. ADVANCE BREAKUP (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.brandGreenSub);
 
-  // Signatures block positioned cleanly above footer bar
+  // Signatures block positioned cleanly above footer
   if (y + 52 > maxY) {
     doc.addPage();
     y = drawHeaderStrip();
@@ -413,23 +458,22 @@ export function streamWelderPayoutPDF(res, data) {
       .text(lbl, sx, sigY + 4, { width: sigW, align: 'center' });
   });
 
-  // Stamp exact Footer Image Strip + Page Numbers on every page
+  // Stamp spotless Footer Strip (no "computer generated" text) + Page Numbers
   const range = doc.bufferedPageRange();
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);
-    if (fs.existsSync(FOOTER_IMG_PATH)) {
-      doc.image(FOOTER_IMG_PATH, 0, footerTopY, { width: A4L_W, height: FOOTER_H });
+    if (fs.existsSync(FOOTER_CLEAN_PATH)) {
+      doc.image(FOOTER_CLEAN_PATH, 0, footerTopY, { width: A4L_W, height: FOOTER_H });
     }
     doc
       .font('Helvetica')
       .fontSize(7.2)
       .fillColor(C.dark)
-      .text(
-        'P = Present   H = Half Day   A = Absent   OT = Overtime',
-        startX,
-        footerTopY - 12,
-        { width: 300, align: 'left', lineBreak: false }
-      );
+      .text('P = Present   H = Half Day   A = Absent   OT = Overtime', startX, footerTopY - 12, {
+        width: 300,
+        align: 'left',
+        lineBreak: false
+      });
     doc
       .font('Helvetica-Bold')
       .fontSize(7.5)
