@@ -151,25 +151,25 @@ export function streamWelderPayoutPDF(res, data) {
     hour12: true
   });
 
-  // Statement metadata bar
-  doc.rect(startX, y, pageWidth, 21).fillAndStroke(C.lightBg, C.border);
+  // Clean crisp metadata strip (white background, refined hairline border)
+  doc.rect(startX, y, pageWidth, 22).fillAndStroke(C.white, '#374151');
   doc
     .font('Helvetica-Bold')
     .fontSize(8.5)
     .fillColor(C.ink)
-    .text('Statement Period: ', startX + 10, y + 6.5, { continued: true })
+    .text('Statement Period: ', startX + 12, y + 7, { continued: true })
     .font('Helvetica')
     .text(`${fmtDate(fromDate)} to ${fmtDate(toDate)}`, { continued: true })
     .font('Helvetica-Bold')
-    .text('      |      Type: ', { continued: true })
+    .text('        |        Type: ', { continued: true })
     .font('Helvetica')
     .text(reportTypeLabel, { continued: true })
     .font('Helvetica-Bold')
-    .text('      |      Generated: ', { continued: true })
+    .text('        |        Generated: ', { continued: true })
     .font('Helvetica')
     .text(`${generatedStr} IST`);
 
-  y += 28;
+  y += 30;
 
   // Compact connected summary strip (color ONLY on top header row)
   const summaryCells = [
@@ -180,39 +180,44 @@ export function streamWelderPayoutPDF(res, data) {
     { label: 'NET PAYABLE', value: fmtRs(totals.netPayable) }
   ];
   const cellW = pageWidth / summaryCells.length;
-  const labelH = 18;
-  const valH = 25;
+  const labelH = 19;
+  const valH = 27;
 
   doc.rect(startX, y, pageWidth, labelH).fillAndStroke(C.brandGreen, C.brandGreen);
   summaryCells.forEach((sc, i) => {
     const cx = startX + i * cellW;
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(7.6)
       .fillColor(C.white)
-      .text(sc.label, cx + 4, y + 5.5, { width: cellW - 8, align: 'center', lineBreak: false });
+      .text(sc.label, cx + 4, y + 6, { width: cellW - 8, align: 'center', lineBreak: false });
     if (i > 0) {
-      doc.moveTo(cx, y).lineTo(cx, y + labelH).lineWidth(0.5).strokeColor(C.white).stroke();
+      doc.moveTo(cx, y).lineTo(cx, y + labelH).lineWidth(0.5).strokeColor('#A7F3D0').stroke();
     }
   });
   y += labelH;
 
-  doc.rect(startX, y, pageWidth, valH).fillAndStroke(C.white, C.border);
+  doc.rect(startX, y, pageWidth, valH).fillAndStroke(C.white, '#374151');
   summaryCells.forEach((sc, i) => {
     const cx = startX + i * cellW;
     doc
       .font('Helvetica-Bold')
-      .fontSize(12.5)
+      .fontSize(13)
       .fillColor(C.ink)
-      .text(sc.value, cx + 4, y + 6, { width: cellW - 8, align: 'center', lineBreak: false });
+      .text(sc.value, cx + 4, y + 7, { width: cellW - 8, align: 'center', lineBreak: false });
     if (i > 0) {
-      doc.moveTo(cx, y).lineTo(cx, y + valH).lineWidth(0.6).strokeColor(C.border).stroke();
+      doc.moveTo(cx, y).lineTo(cx, y + valH).lineWidth(0.6).strokeColor('#9CA3AF').stroke();
     }
   });
-  y += valH + 15;
+  y += valH + 18;
 
-  // Table drawer: EVERY column & cell cleanly CENTER-ALIGNED; color ONLY on top header row
+  // Table drawer: larger bold BLACK headings, crisp outer border, color ONLY on top header row
   const drawTable = (sectionTitle, columns, rows, totalRow = null, headerBg = C.brandGreen) => {
+    const rowH = 20.5;
+    const headerH = 23;
+    const titleH = 20;
+    const totalH = totalRow ? 22.5 : 0;
+
     const ensureSpace = (needed) => {
       if (y + needed > maxY) {
         doc.addPage();
@@ -222,34 +227,27 @@ export function streamWelderPayoutPDF(res, data) {
     };
 
     const drawTableHeader = () => {
-      const h = 21;
-      doc.rect(startX, y, pageWidth, h).fillAndStroke(headerBg, headerBg);
+      doc.rect(startX, y, pageWidth, headerH).fillAndStroke(headerBg, headerBg);
       let cx = startX;
       columns.forEach((col, i) => {
         doc
           .font('Helvetica-Bold')
-          .fontSize(7.4)
+          .fontSize(7.6)
           .fillColor(C.white)
-          .text(col.label, cx + 3, y + 6.5, {
+          .text(col.label, cx + 3, y + 7.5, {
             width: col.width - 6,
             align: 'center',
             lineBreak: false
           });
         if (i > 0) {
-          doc.moveTo(cx, y).lineTo(cx, y + h).lineWidth(0.4).strokeColor('#D1FAE5').stroke();
+          doc.moveTo(cx, y).lineTo(cx, y + headerH).lineWidth(0.45).strokeColor('#A7F3D0').stroke();
         }
         cx += col.width;
       });
-      y += h;
+      y += headerH;
     };
 
-    // Prevent orphan/split sections:
-    // If the entire table fits on one page, keep it together on the next page when remaining space is too small.
-    // Otherwise ensure at least title + header + 3 rows fit before starting.
-    const rowH = 19;
-    const headerH = 21;
-    const titleH = 17;
-    const totalH = totalRow ? 21 : 0;
+    // Prevent orphan/split sections
     const usablePageH = maxY - (HEADER_H + 8);
     const fullSectionH = titleH + headerH + Math.max(1, rows.length) * rowH + totalH;
     const minStartH = titleH + headerH + Math.min(3, Math.max(1, rows.length)) * rowH;
@@ -259,82 +257,83 @@ export function streamWelderPayoutPDF(res, data) {
       y = drawHeaderStrip();
     }
 
+    // Big crisp bold BLACK heading (no green line / no side bar)
     doc
       .font('Helvetica-Bold')
-      .fontSize(9.2)
-      .fillColor(C.brandGreen)
-      .text(sectionTitle, startX, y);
-    y += 13;
-    doc.moveTo(startX, y).lineTo(startX + pageWidth, y).lineWidth(0.9).strokeColor(C.brandGreen).stroke();
-    y += 4;
+      .fontSize(11.5)
+      .fillColor(C.ink)
+      .text(sectionTitle, startX, y, { lineBreak: false });
+    y += titleH;
 
+    const tableTopY = y;
     drawTableHeader();
 
     if (rows.length === 0) {
-      doc.rect(startX, y, pageWidth, 21).fillAndStroke(C.white, C.grid);
+      doc.rect(startX, y, pageWidth, rowH).fillAndStroke(C.white, '#D1D5DB');
       doc
         .font('Helvetica')
         .fontSize(8)
         .fillColor(C.ink)
         .text('No records found for this period.', startX + 8, y + 6.5, { width: pageWidth - 16, align: 'center' });
-      y += 26;
-      return;
+      y += rowH;
+    } else {
+      rows.forEach((row, rIdx) => {
+        ensureSpace(rowH);
+        const bg = rIdx % 2 === 1 ? '#F9FAFB' : C.white;
+        doc.rect(startX, y, pageWidth, rowH).fillAndStroke(bg, '#D1D5DB');
+        let cx = startX;
+        columns.forEach((col, i) => {
+          const val = String(row[col.key] ?? '');
+          doc
+            .font(col.bold ? 'Helvetica-Bold' : 'Helvetica')
+            .fontSize(8)
+            .fillColor(C.ink)
+            .text(val, cx + 3, y + 6.2, {
+              width: col.width - 6,
+              align: 'center',
+              lineBreak: false,
+              ellipsis: true
+            });
+          if (i > 0) {
+            doc.moveTo(cx, y).lineTo(cx, y + rowH).lineWidth(0.5).strokeColor('#D1D5DB').stroke();
+          }
+          cx += col.width;
+        });
+        y += rowH;
+      });
     }
 
-    rows.forEach((row, rIdx) => {
-      const rowH = 19;
-      ensureSpace(rowH);
-      const bg = rIdx % 2 === 1 ? C.rowTint : C.white;
-      doc.rect(startX, y, pageWidth, rowH).fillAndStroke(bg, C.grid);
-      let cx = startX;
-      columns.forEach((col, i) => {
-        const val = String(row[col.key] ?? '');
-        doc
-          .font(col.bold ? 'Helvetica-Bold' : 'Helvetica')
-          .fontSize(7.9)
-          .fillColor(C.ink)
-          .text(val, cx + 3, y + 5.6, {
-            width: col.width - 6,
-            align: 'center',
-            lineBreak: false,
-            ellipsis: true
-          });
-        if (i > 0) {
-          doc.moveTo(cx, y).lineTo(cx, y + rowH).lineWidth(0.5).strokeColor(C.grid).stroke();
-        }
-        cx += col.width;
-      });
-      y += rowH;
-    });
-
     if (totalRow) {
-      const th = 21;
-      if (y + th > maxY) {
+      if (y + totalH > maxY) {
         doc.addPage();
         y = drawHeaderStrip();
       }
-      doc.rect(startX, y, pageWidth, th).fillAndStroke(C.lightBg, C.ink);
+      doc.rect(startX, y, pageWidth, totalH).fillAndStroke('#F3F4F6', '#374151');
       let cx = startX;
       columns.forEach((col, i) => {
         const val = String(totalRow[col.key] ?? '');
         doc
           .font('Helvetica-Bold')
-          .fontSize(8.1)
+          .fontSize(8.2)
           .fillColor(C.ink)
-          .text(val, cx + 3, y + 6.5, {
+          .text(val, cx + 3, y + 7.2, {
             width: col.width - 6,
             align: 'center',
             lineBreak: false
           });
         if (i > 0) {
-          doc.moveTo(cx, y).lineTo(cx, y + th).lineWidth(0.5).strokeColor(C.border).stroke();
+          doc.moveTo(cx, y).lineTo(cx, y + totalH).lineWidth(0.5).strokeColor('#9CA3AF').stroke();
         }
         cx += col.width;
       });
-      y += th;
+      y += totalH;
     }
 
-    y += 14;
+    // Crisp outer frame on final bottom edge of section table
+    doc.moveTo(startX, y).lineTo(startX + pageWidth, y).lineWidth(0.9).strokeColor('#374151').stroke();
+    void tableTopY;
+
+    y += 18;
   };
 
   // 1. Welder-wise Payout Summary (total = 781pt)
