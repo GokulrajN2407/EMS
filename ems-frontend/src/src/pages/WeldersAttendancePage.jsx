@@ -9,13 +9,18 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Download,
   Edit2,
+  ExternalLink,
   Eye,
   IndianRupee,
+  KeyRound,
   Loader2,
+  MapPin,
   Plus,
   Trash2,
+  Upload,
   Users,
   Wallet,
   X
@@ -57,6 +62,19 @@ const formatShortDate = (dateStr) => {
   if (!dateStr) return '';
   const [y, m, d] = String(dateStr).split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};
+
+const formatPunchTime = (iso) => {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+};
+
+const formatDuration = (mins) => {
+  const m = Math.max(0, Math.round(Number(mins || 0)));
+  if (!m) return '0m';
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return h > 0 ? `${h}h ${rem}m` : `${rem}m`;
 };
 
 const getFridayForDate = (dateStr) => {
@@ -112,7 +130,13 @@ const WeldersAttendancePage = () => {
 
   const [payModal, setPayModal] = useState(null); // null | { welderId?, label, amount }
   const [payMode, setPayMode] = useState('Cash');
+  const [payProofFile, setPayProofFile] = useState(null);
+  const [payRef, setPayRef] = useState('');
   const [markingPaid, setMarkingPaid] = useState(false);
+
+  const [loginModal, setLoginModal] = useState(null); // null | welder
+  const [loginForm, setLoginForm] = useState({ phone: '', password: '' });
+  const [savingLogin, setSavingLogin] = useState(false);
 
   const [previewPhoto, setPreviewPhoto] = useState(null); // { url, title }
 
@@ -150,6 +174,19 @@ const WeldersAttendancePage = () => {
               ? String(attendance.dailyAmount)
               : String(welder.defaultDailyWage || 0),
           notes: attendance?.notes || '',
+          extraHours: attendance?.extraHours ? String(attendance.extraHours) : '',
+          extraAmount: attendance?.extraAmount ? String(attendance.extraAmount) : '',
+          extraRemark: attendance?.extraRemark || '',
+          checkInAt: attendance?.checkInAt || null,
+          checkInPhotoUrl: attendance?.checkInPhotoUrl || '',
+          checkInLat: attendance?.checkInLat ?? null,
+          checkInLng: attendance?.checkInLng ?? null,
+          checkOutAt: attendance?.checkOutAt || null,
+          checkOutPhotoUrl: attendance?.checkOutPhotoUrl || '',
+          checkOutLat: attendance?.checkOutLat ?? null,
+          checkOutLng: attendance?.checkOutLng ?? null,
+          workingMinutes: Number(attendance?.workingMinutes || 0),
+          source: attendance?.source || 'admin',
           photoUrl: attendance?.photoUrl || '',
           photoFile: null,
           photoPreview: '',
@@ -274,7 +311,9 @@ const WeldersAttendancePage = () => {
     if (!d) return;
 
     const needsPhoto = d.status === 'Present' || d.status === 'Half Day';
-    const hasAnyPhoto = Boolean(d.photoFile || d.photoUrl || d.photoFile2 || d.photoUrl2);
+    const hasAnyPhoto = Boolean(
+      d.photoFile || d.photoUrl || d.photoFile2 || d.photoUrl2 || d.checkInPhotoUrl || d.checkOutPhotoUrl
+    );
     if (needsPhoto && !hasAnyPhoto) {
       toast.error(`At least 1 photo is mandatory to mark ${welder.name} as ${d.status}!`);
       return;
@@ -287,6 +326,9 @@ const WeldersAttendancePage = () => {
       fd.append('date', selectedDate);
       fd.append('status', d.status);
       fd.append('dailyAmount', d.status === 'Absent' ? '0' : String(Number(d.dailyAmount) || 0));
+      fd.append('extraHours', String(Math.max(0, Number(d.extraHours) || 0)));
+      fd.append('extraAmount', String(Math.max(0, Number(d.extraAmount) || 0)));
+      fd.append('extraRemark', d.extraRemark || '');
       fd.append('notes', d.notes || '');
       if (d.photoFile) fd.append('photo', d.photoFile);
       if (d.photoFile2) fd.append('photo2', d.photoFile2);
@@ -437,21 +479,69 @@ const WeldersAttendancePage = () => {
   // Weekly Paid
   const handleConfirmPaid = async () => {
     if (!payModal) return;
+    if ((payMode === 'UPI' || payMode === 'Bank') && !payProofFile) {
+      toast.error(`Payment proof upload is mandatory for ${payMode} payments!`);
+      return;
+    }
     try {
       setMarkingPaid(true);
-      await API.post('/welders/weekly-summary/mark-paid', {
-        weekEnd,
-        cycle: weekCycle,
-        welderId: payModal.welderId || undefined,
-        paymentMode: payMode
+      const fd = new FormData();
+      fd.append('weekEnd', weekEnd);
+      fd.append('cycle', weekCycle);
+      if (payModal.welderId) fd.append('welderId', payModal.welderId);
+      fd.append('paymentMode', payMode);
+      if (payRef.trim()) fd.append('paymentRef', payRef.trim());
+      if (payProofFile) fd.append('proof', payProofFile);
+
+      await API.post('/welders/weekly-summary/mark-paid', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
       });
       toast.success('Weekly payout marked as Paid!');
       setPayModal(null);
+      setPayProofFile(null);
+      setPayRef('');
       fetchWeekly(weekEnd, weekCycle);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to mark paid');
     } finally {
       setMarkingPaid(false);
+    }
+  };
+
+  // Welder Login Credentials (Phone + Password)
+  const openLoginModal = (w) => {
+    setLoginModal(w);
+    setLoginForm({ phone: w.loginId || w.phone || '', password: '' });
+  };
+
+  const handleSaveLogin = async (e) => {
+    e.preventDefault();
+    if (!loginModal) return;
+    if (!loginForm.phone.trim()) {
+      toast.error('Phone number is required as Login ID');
+      return;
+    }
+    if (!loginModal.hasPassword && loginForm.password.trim().length < 4) {
+      toast.error('Password must be at least 4 characters');
+      return;
+    }
+    if (loginForm.password.trim() && loginForm.password.trim().length < 4) {
+      toast.error('Password must be at least 4 characters');
+      return;
+    }
+    try {
+      setSavingLogin(true);
+      await API.patch(`/welders/${loginModal._id}/login`, {
+        phone: loginForm.phone.trim(),
+        password: loginForm.password.trim()
+      });
+      toast.success(`Login saved for ${loginModal.name}`);
+      setLoginModal(null);
+      fetchWelders();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save login');
+    } finally {
+      setSavingLogin(false);
     }
   };
 
@@ -469,12 +559,17 @@ const WeldersAttendancePage = () => {
         Absent: item.absentCount
       };
       item.days.forEach((d) => {
-        obj[`${d.label} (${formatShortDate(d.date)})`] = d.status ? `${d.status} (₹${d.amount})` : '-';
+        const otPart = d.extraHours > 0 || d.extraAmount > 0 ? ` +OT ${d.extraHours}h/₹${d.extraAmount}` : '';
+        obj[`${d.label} (${formatShortDate(d.date)})`] = d.status ? `${d.status} (₹${d.amount}${otPart})` : '-';
       });
+      obj['Extra Hours'] = item.totalExtraHours || 0;
+      obj['Extra Amount (₹)'] = item.totalExtraAmount || 0;
       obj['Gross Earned (₹)'] = item.grossEarned;
       obj['Total Advances (₹)'] = item.totalAdvances;
       obj['Net Payable Saturday (₹)'] = item.netPayable;
       obj['Carry Forward (₹)'] = item.carryForward;
+      obj['Payment Mode'] = item.paymentMode || '';
+      obj['Payment Ref'] = item.paymentRef || '';
       obj['Status'] = item.isPaid ? 'Paid' : 'Pending';
       return obj;
     });
@@ -683,6 +778,63 @@ const WeldersAttendancePage = () => {
                         })}
                       </div>
 
+                      {/* Self Check-In / Check-Out Info Strip (when welder punched in via /welder) */}
+                      {(d.checkInAt || d.checkOutAt) && (
+                        <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-2.5 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="inline-flex items-center gap-1 font-bold text-blue-900">
+                              <Clock className="w-3.5 h-3.5" />
+                              In: {formatPunchTime(d.checkInAt)} · Out: {formatPunchTime(d.checkOutAt)}
+                            </span>
+                            {d.workingMinutes > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px]">
+                                Worked: {formatDuration(d.workingMinutes)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3 flex-wrap text-[11px]">
+                            {d.checkInLat && d.checkInLng && (
+                              <a
+                                href={`https://maps.google.com/?q=${d.checkInLat},${d.checkInLng}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
+                              >
+                                <MapPin className="w-3 h-3" /> In Location <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                            {d.checkOutLat && d.checkOutLng && (
+                              <a
+                                href={`https://maps.google.com/?q=${d.checkOutLat},${d.checkOutLng}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
+                              >
+                                <MapPin className="w-3 h-3" /> Out Location <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                            {d.checkInPhotoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.checkInPhotoUrl), title: `${welder.name} — Check-In Photo` })}
+                                className="text-slate-700 font-semibold hover:underline cursor-pointer"
+                              >
+                                View In Photo
+                              </button>
+                            )}
+                            {d.checkOutPhotoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.checkOutPhotoUrl), title: `${welder.name} — Check-Out Photo` })}
+                                className="text-slate-700 font-semibold hover:underline cursor-pointer"
+                              >
+                                View Out Photo
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {/* Wage + Notes */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -697,7 +849,7 @@ const WeldersAttendancePage = () => {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Note (OT / Remark)</label>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">General Note</label>
                           <input
                             type="text"
                             value={d.notes}
@@ -705,6 +857,45 @@ const WeldersAttendancePage = () => {
                             onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
                             className="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-slate-500"
                           />
+                        </div>
+                      </div>
+
+                      {/* Admin Extra Time / Overtime Entry */}
+                      <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-2.5">
+                        <p className="text-[11px] font-bold text-indigo-900 mb-1.5 uppercase tracking-wide">
+                          Extra Time / Overtime (Admin Entry)
+                        </p>
+                        <div className="grid grid-cols-12 gap-2">
+                          <div className="col-span-3">
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              value={d.extraHours ?? ''}
+                              placeholder="Hrs"
+                              onChange={(e) => updateDraft(welder._id, { extraHours: e.target.value })}
+                              className="w-full px-2 py-1.5 rounded border border-indigo-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-indigo-500"
+                            />
+                          </div>
+                          <div className="col-span-3">
+                            <input
+                              type="number"
+                              min="0"
+                              value={d.extraAmount ?? ''}
+                              placeholder="₹ Amt"
+                              onChange={(e) => updateDraft(welder._id, { extraAmount: e.target.value })}
+                              className="w-full px-2 py-1.5 rounded border border-indigo-200 bg-white text-xs font-semibold tabular-nums focus:outline-none focus:border-indigo-500"
+                            />
+                          </div>
+                          <div className="col-span-6">
+                            <input
+                              type="text"
+                              value={d.extraRemark ?? ''}
+                              placeholder="OT remark (e.g. urgent welding)"
+                              onChange={(e) => updateDraft(welder._id, { extraRemark: e.target.value })}
+                              className="w-full px-2 py-1.5 rounded border border-indigo-200 bg-white text-xs focus:outline-none focus:border-indigo-500"
+                            />
+                          </div>
                         </div>
                       </div>
 
@@ -955,6 +1146,17 @@ const WeldersAttendancePage = () => {
                                 {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : 'A'}
                               </span>
                               <span className="text-[10px] text-slate-600 font-medium">₹{d.amount}</span>
+                              {(d.extraHours > 0 || d.extraAmount > 0) && (
+                                <span
+                                  title={d.extraRemark || 'Overtime'}
+                                  className="text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1"
+                                >
+                                  +OT {d.extraHours > 0 ? `${d.extraHours}h` : ''}{d.extraAmount > 0 ? ` ₹${d.extraAmount}` : ''}
+                                </span>
+                              )}
+                              {d.workingMinutes > 0 && (
+                                <span className="text-[9px] text-slate-500 font-mono">{formatDuration(d.workingMinutes)}</span>
+                              )}
                               {(d.photoUrl || d.photoUrl2) && (
                                 <div className="flex items-center gap-1.5 mt-0.5">
                                   {d.photoUrl && (
@@ -999,18 +1201,41 @@ const WeldersAttendancePage = () => {
                         {!item.hasActivity ? (
                           <span className="text-xs text-slate-400">No entries</span>
                         ) : item.isPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-                            <CheckCircle2 className="w-3 h-3" /> Paid
-                          </span>
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                              <CheckCircle2 className="w-3 h-3" /> Paid{item.paymentMode ? ` · ${item.paymentMode}` : ''}
+                            </span>
+                            {item.paymentProofUrl && (
+                              <button
+                                onClick={() => {
+                                  const url = resolvePhotoUrl(item.paymentProofUrl);
+                                  if (url.toLowerCase().endsWith('.pdf')) {
+                                    window.open(url, '_blank', 'noopener,noreferrer');
+                                  } else {
+                                    setPreviewPhoto({
+                                      url,
+                                      title: `${item.welder.name} — Payment Proof${item.paymentRef ? ` (${item.paymentRef})` : ''}`
+                                    });
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" /> View Proof
+                              </button>
+                            )}
+                          </div>
                         ) : (
                           <button
-                            onClick={() =>
+                            onClick={() => {
+                              setPayMode('Cash');
+                              setPayProofFile(null);
+                              setPayRef('');
                               setPayModal({
                                 welderId: item.welder._id,
                                 label: item.welder.name,
                                 amount: item.netPayable
-                              })
-                            }
+                              });
+                            }}
                             className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
                           >
                             Mark Paid
@@ -1121,7 +1346,8 @@ const WeldersAttendancePage = () => {
               <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
                 <tr>
                   <th className="px-4 py-3 font-bold">Welder Name</th>
-                  <th className="px-4 py-3 font-bold">Phone</th>
+                  <th className="px-4 py-3 font-bold">Phone / Login ID</th>
+                  <th className="px-4 py-3 font-bold">Portal Access</th>
                   <th className="px-4 py-3 font-bold">Default Daily Wage</th>
                   <th className="px-4 py-3 font-bold">Notes</th>
                   <th className="px-4 py-3 font-bold">Status</th>
@@ -1132,7 +1358,16 @@ const WeldersAttendancePage = () => {
                 {weldersList.map((w) => (
                   <tr key={w._id} className="hover:bg-slate-50">
                     <td className="px-4 py-3 font-bold text-slate-900">{w.name}</td>
-                    <td className="px-4 py-3 text-slate-600">{w.phone || '-'}</td>
+                    <td className="px-4 py-3 text-slate-700 font-medium">{w.loginId || w.phone || '-'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                        w.hasPassword
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}>
+                        {w.hasPassword ? 'Login Ready' : 'No Password'}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(w.defaultDailyWage)}</td>
                     <td className="px-4 py-3 text-slate-600">{w.notes || '-'}</td>
                     <td className="px-4 py-3">
@@ -1142,7 +1377,13 @@ const WeldersAttendancePage = () => {
                         {w.isActive ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right space-x-2">
+                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                      <button
+                        onClick={() => openLoginModal(w)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold"
+                      >
+                        <KeyRound className="w-3 h-3" /> {w.hasPassword ? 'Reset Login' : 'Set Login'}
+                      </button>
                       <button
                         onClick={() => openEditWelder(w)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-semibold"
@@ -1384,7 +1625,7 @@ const WeldersAttendancePage = () => {
       {/* MODAL: Mark Weekly Paid */}
       {payModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-xl">
+          <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">Confirm Saturday Payout</h3>
             <p className="text-sm text-slate-600">
               Mark <strong>{payModal.label}</strong> as Paid for week ending <strong>{weekEnd}</strong>?<br />
@@ -1394,24 +1635,123 @@ const WeldersAttendancePage = () => {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
               <select
                 value={payMode}
-                onChange={(e) => setPayMode(e.target.value)}
+                onChange={(e) => {
+                  setPayMode(e.target.value);
+                  if (e.target.value === 'Cash') {
+                    setPayProofFile(null);
+                    setPayRef('');
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
               >
                 <option value="Cash">Cash</option>
                 <option value="UPI">UPI</option>
-                <option value="Bank">Bank</option>
+                <option value="Bank">Bank Transfer</option>
               </select>
             </div>
+
+            {(payMode === 'UPI' || payMode === 'Bank') && (
+              <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Payment Proof Screenshot / Receipt <span className="text-rose-600">* (Mandatory)</span>
+                  </label>
+                  <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border-2 border-dashed border-slate-300 hover:border-slate-500 bg-white cursor-pointer text-xs font-semibold text-slate-700">
+                    <Upload className="w-4 h-4 text-slate-500" />
+                    <span className="truncate">
+                      {payProofFile ? payProofFile.name : `Upload ${payMode} Proof (Image / PDF)`}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      className="hidden"
+                      onChange={(e) => setPayProofFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">UTR / Reference No (Optional)</label>
+                  <input
+                    type="text"
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                    placeholder="e.g. 435612345678"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="flex justify-end gap-2">
-              <button onClick={() => setPayModal(null)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+              <button
+                onClick={() => {
+                  setPayModal(null);
+                  setPayProofFile(null);
+                  setPayRef('');
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
+              >
                 Cancel
               </button>
-              <button onClick={handleConfirmPaid} disabled={markingPaid} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold inline-flex items-center gap-1.5">
+              <button
+                onClick={handleConfirmPaid}
+                disabled={markingPaid || ((payMode === 'UPI' || payMode === 'Bank') && !payProofFile)}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-1.5"
+              >
                 {markingPaid && <Loader2 className="w-4 h-4 animate-spin" />}
                 Confirm Paid
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* MODAL: Set / Reset Welder Login */}
+      {loginModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form onSubmit={handleSaveLogin} className="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Welder Portal Login</h3>
+              <button type="button" onClick={() => setLoginModal(null)} className="p-1 rounded hover:bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Set phone login for <strong>{loginModal.name}</strong>. Portal URL: <strong className="text-blue-700">/welder</strong>
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Phone Number (Login ID)</label>
+              <input
+                type="tel"
+                value={loginForm.phone}
+                onChange={(e) => setLoginForm((p) => ({ ...p, phone: e.target.value }))}
+                placeholder="10-digit phone number"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {loginModal.hasPassword ? 'New Password (leave blank to keep current)' : 'Password (min 4 chars)'}
+              </label>
+              <input
+                type="text"
+                value={loginForm.password}
+                onChange={(e) => setLoginForm((p) => ({ ...p, password: e.target.value }))}
+                placeholder={loginModal.hasPassword ? 'Enter new password to reset' : 'e.g. 1234'}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setLoginModal(null)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold">
+                Cancel
+              </button>
+              <button type="submit" disabled={savingLogin} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold inline-flex items-center gap-1.5">
+                {savingLogin && <Loader2 className="w-4 h-4 animate-spin" />}
+                Save Login
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -88,6 +88,7 @@ const MemoryGalleryPage = lazy(() => import('./pages/MemoryGalleryPage'));
 const StoveMediaCataloguePage = lazy(() => import('./pages/StoveMediaCataloguePage'));
 const CoiTrainerLeadsPage = lazy(() => import('./pages/CoiTrainerLeadsPage'));
 const WeldersAttendancePage = lazy(() => import('./pages/WeldersAttendancePage'));
+const WelderSelfPortalPage = lazy(() => import('./pages/WelderSelfPortalPage'));
 
 import LogoSpinner from './components/LogoSpinner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -111,6 +112,7 @@ function App() {
               <Route path="/verify/:employeeId" element={<PublicVerification />} />
               <Route path="/scan" element={<QRScannerPage />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/welder" element={<WelderSelfPortalPage />} />
 
               {/* Protected Admin Routes */}
               <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
