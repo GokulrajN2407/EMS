@@ -64,6 +64,7 @@ export function streamWelderPayoutPDF(res, data) {
     toDate,
     summaryRows = [],
     totals = {},
+    monthlyBreakdown = [],
     attendanceDetails = [],
     advances = [],
     filename = 'welders-payout-report.pdf'
@@ -335,7 +336,58 @@ export function streamWelderPayoutPDF(res, data) {
     y += 18;
   };
 
-  // 1. Welder-wise Payout Summary (total = 781pt)
+  // Dynamic section numbering for effortless reading
+  let sectionNo = 1;
+
+  // Optional Month-Wise Summary (shown automatically for multi-month / full reports)
+  if (monthlyBreakdown.length > 1) {
+    const mCols = [
+      { key: 'sno', label: 'S.NO', width: 34 },
+      { key: 'month', label: 'MONTH', width: 106, bold: true },
+      { key: 'welders', label: 'WELDERS', width: 62 },
+      { key: 'days', label: 'DAYS', width: 64 },
+      { key: 'ot', label: 'OT HRS', width: 60 },
+      { key: 'earned', label: 'GROSS EARNED', width: 118, bold: true },
+      { key: 'adv', label: 'ADVANCES GIVEN', width: 122, bold: true },
+      { key: 'advCount', label: 'ENTRIES', width: 68 },
+      { key: 'balance', label: 'NET / EXCESS', width: 147, bold: true }
+    ];
+
+    const mRows = monthlyBreakdown.map((m, idx) => ({
+      sno: idx + 1,
+      month: m.label,
+      welders: m.welderCount,
+      days: String(Number(m.daysWorked || 0)),
+      ot: m.otHours > 0 ? String(m.otHours) : '-',
+      earned: fmtRs(m.grossEarned),
+      adv: fmtRs(m.totalAdvances),
+      advCount: String(m.advCount || 0),
+      balance: m.balance >= 0 ? fmtRs(m.balance) : `-${fmtRs(Math.abs(m.balance))}`
+    }));
+
+    const mTotalEarned = monthlyBreakdown.reduce((s, m) => s + Number(m.grossEarned || 0), 0);
+    const mTotalAdv = monthlyBreakdown.reduce((s, m) => s + Number(m.totalAdvances || 0), 0);
+    const mTotalNet = mTotalEarned - mTotalAdv;
+
+    const mTotalRow = {
+      sno: '',
+      month: `TOTAL (${monthlyBreakdown.length} Months)`,
+      welders: '-',
+      days: String(monthlyBreakdown.reduce((s, m) => s + Number(m.daysWorked || 0), 0)),
+      ot: (() => {
+        const t = monthlyBreakdown.reduce((s, m) => s + Number(m.otHours || 0), 0);
+        return t > 0 ? String(t) : '-';
+      })(),
+      earned: fmtRs(mTotalEarned),
+      adv: fmtRs(mTotalAdv),
+      advCount: String(monthlyBreakdown.reduce((s, m) => s + Number(m.advCount || 0), 0)),
+      balance: mTotalNet >= 0 ? fmtRs(mTotalNet) : `-${fmtRs(Math.abs(mTotalNet))}`
+    };
+
+    drawTable(`${sectionNo++}. MONTH-WISE SUMMARY`, mCols, mRows, mTotalRow, C.brandGreen);
+  }
+
+  // Welder-wise Payout Summary (total = 781pt)
   const summaryCols = [
     { key: 'sno', label: 'S.NO', width: 32 },
     { key: 'name', label: 'WELDER NAME', width: 138, bold: true },
@@ -381,7 +433,7 @@ export function streamWelderPayoutPDF(res, data) {
     status: '-'
   };
 
-  drawTable('1. WELDER-WISE PAYOUT SUMMARY', summaryCols, sumTableRows, sumTotalRow, C.brandGreen);
+  drawTable(`${sectionNo++}. WELDER-WISE PAYOUT SUMMARY`, summaryCols, sumTableRows, sumTotalRow, C.brandGreen);
 
   // 2. Attendance Detail Log
   if (attendanceDetails.length > 0 && attendanceDetails.length <= 400) {
@@ -409,7 +461,7 @@ export function streamWelderPayoutPDF(res, data) {
       paid: a.isPaid ? (a.paymentMode ? `YES (${a.paymentMode})` : 'YES') : 'NO'
     }));
 
-    drawTable(`2. ATTENDANCE DETAIL LOG (${attendanceDetails.length} Entries)`, attCols, attTableRows, null, C.brandGreenSub);
+    drawTable(`${sectionNo++}. ATTENDANCE DETAIL LOG (${attendanceDetails.length} Entries)`, attCols, attTableRows, null, C.brandGreenSub);
   }
 
   // 3. Advance Breakup
@@ -446,7 +498,7 @@ export function streamWelderPayoutPDF(res, data) {
         }
       : null;
 
-  drawTable(`3. ADVANCE BREAKUP (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.brandGreenSub);
+  drawTable(`${sectionNo++}. ADVANCE BREAKUP (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.brandGreenSub);
 
   // Signatures block positioned cleanly above footer
   if (y + 52 > maxY) {

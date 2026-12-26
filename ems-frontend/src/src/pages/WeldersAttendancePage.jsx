@@ -139,13 +139,16 @@ const WeldersAttendancePage = () => {
   const [savingLogin, setSavingLogin] = useState(false);
 
   const [reportModal, setReportModal] = useState(false);
+  const [reportMonth, setReportMonth] = useState(getTodayStr().slice(0, 7));
   const [reportFrom, setReportFrom] = useState(getTodayStr());
   const [reportTo, setReportTo] = useState(getTodayStr());
-  const [downloadingPdf, setDownloadingPdf] = useState(''); // '' | 'week' | 'range' | 'full'
+  const [downloadingPdf, setDownloadingPdf] = useState(''); // '' | 'week' | 'month' | 'range' | 'full'
 
   const [previewPhoto, setPreviewPhoto] = useState(null); // { url, title }
   const [dailySearch, setDailySearch] = useState('');
   const [dailyFilter, setDailyFilter] = useState('all'); // 'all' | 'saved' | 'pending'
+  const [weeklySearch, setWeeklySearch] = useState('');
+  const [weeklyFilter, setWeeklyFilter] = useState('all'); // 'all' | 'active' | 'pending' | 'paid'
 
   const resolvePhotoUrl = (url) => {
     if (!url) return '';
@@ -553,6 +556,7 @@ const WeldersAttendancePage = () => {
   };
 
   const openReportModal = () => {
+    setReportMonth((weeklyData?.weekEnd || getTodayStr()).slice(0, 7));
     setReportFrom(weeklyData?.weekStart || shiftDateStr(getTodayStr(), -6));
     setReportTo(weeklyData?.weekEnd || getTodayStr());
     setReportModal(true);
@@ -565,6 +569,13 @@ const WeldersAttendancePage = () => {
       if (mode === 'week') {
         params.weekEnd = weekEnd;
         params.cycle = weekCycle;
+      } else if (mode === 'month') {
+        if (!reportMonth) {
+          toast.error('Please select a month');
+          setDownloadingPdf('');
+          return;
+        }
+        params.month = reportMonth;
       } else if (mode === 'range') {
         if (!reportFrom || !reportTo) {
           toast.error('Please select both From Date and To Date');
@@ -585,10 +596,12 @@ const WeldersAttendancePage = () => {
       const filename = match
         ? match[1]
         : mode === 'full'
-        ? `Welders_Full_Report.pdf`
+        ? `Welders Full Report.pdf`
+        : mode === 'month'
+        ? `Welders Payout ${reportMonth}.pdf`
         : mode === 'range'
-        ? `Welders_Payout_${reportFrom}_to_${reportTo}.pdf`
-        : `Welders_Payout_${weeklyData?.weekStart || weekEnd}_to_${weeklyData?.weekEnd || weekEnd}.pdf`;
+        ? `Welders Payout ${reportFrom} to ${reportTo}.pdf`
+        : `Welders Payout ${weeklyData?.weekStart || weekEnd} to ${weeklyData?.weekEnd || weekEnd}.pdf`;
 
       const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
       const a = document.createElement('a');
@@ -1391,256 +1404,390 @@ const WeldersAttendancePage = () => {
       {/* TAB 2: SATURDAY WEEKLY PAYOUT */}
       {activeTab === 'weekly' && (
         <div className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
-                className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100"
-                title="Previous Week"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <div className="text-sm font-bold text-slate-900 px-2">
-                {weeklyData
-                  ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)} (${
-                      weekCycle === 'sat-fri' ? 'Sat–Fri • Sun Holiday' : weekCycle === 'sun-sat' ? 'Sun–Sat' : 'Mon–Sat'
-                    })`
-                  : `Ending ${weekEnd}`}
-              </div>
-              <button
-                onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))}
-                className="p-2 rounded-lg border border-slate-300 hover:bg-slate-100"
-                title="Next Week"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+          {(() => {
+            const allSummary = weeklyData?.summary || [];
+            const activeCount = allSummary.filter((s) => s.hasActivity).length;
+            const pendingCount = allSummary.filter((s) => s.hasActivity && !s.isPaid).length;
+            const paidCount = allSummary.filter((s) => s.hasActivity && s.isPaid).length;
+            const carryTotal = allSummary.reduce((sum, s) => sum + Number(s.carryForward || 0), 0);
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Configurable Sat-Fri (Sun Holiday) / Mon-Sat / Sun-Sat Cycle */}
-              <div className="inline-flex rounded-xl border border-slate-300 overflow-hidden text-xs font-semibold">
-                <button
-                  onClick={() => handleCycleChange('sat-fri')}
-                  className={`px-3 py-1.5 ${weekCycle === 'sat-fri' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
-                >
-                  Sat – Fri
-                </button>
-                <button
-                  onClick={() => handleCycleChange('mon-sat')}
-                  className={`px-3 py-1.5 ${weekCycle === 'mon-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
-                >
-                  Mon – Sat
-                </button>
-                <button
-                  onClick={() => handleCycleChange('sun-sat')}
-                  className={`px-3 py-1.5 ${weekCycle === 'sun-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
-                >
-                  Sun – Sat
-                </button>
-              </div>
-              <button
-                onClick={openReportModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer"
-                title="Download Payout Report PDF"
-              >
-                <Download className="w-3.5 h-3.5" /> Report PDF
-              </button>
-              {weeklyData?.totals?.netPayable > 0 && (
-                <button
-                  onClick={() => setPayModal({ label: 'All Welders', amount: weeklyData.totals.netPayable })}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Mark All Paid
-                </button>
-              )}
-            </div>
-          </div>
+            const filteredSummary = allSummary.filter((item) => {
+              if (weeklyFilter === 'active' && !item.hasActivity) return false;
+              if (weeklyFilter === 'pending' && !(item.hasActivity && !item.isPaid)) return false;
+              if (weeklyFilter === 'paid' && !(item.hasActivity && item.isPaid)) return false;
+              const q = weeklySearch.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                String(item.welder?.name || '').toLowerCase().includes(q) ||
+                String(item.welder?.phone || '').toLowerCase().includes(q)
+              );
+            });
 
-          {/* Summary KPI Cards */}
-          {weeklyData?.totals && (
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              <div className="bg-white border border-slate-200 rounded-2xl p-4">
-                <p className="text-xs font-semibold text-slate-500">Welders</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{weeklyData.totals.activeWelders}</p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4">
-                <p className="text-xs font-semibold text-slate-500">Days Worked</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{weeklyData.totals.totalDaysWorked}</p>
-              </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4">
-                <p className="text-xs font-semibold text-slate-500">Gross Earned</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">{formatINR(weeklyData.totals.grossEarned)}</p>
-              </div>
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-                <p className="text-xs font-semibold text-amber-800">Total Advances</p>
-                <p className="text-2xl font-bold text-amber-900 mt-1">{formatINR(weeklyData.totals.totalAdvances)}</p>
-              </div>
-              <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 col-span-2 lg:col-span-1">
-                <p className="text-xs font-semibold text-emerald-800">Net Payable (Sat)</p>
-                <p className="text-2xl font-bold text-emerald-900 mt-1">{formatINR(weeklyData.totals.netPayable)}</p>
-              </div>
-            </div>
-          )}
+            return (
+              <>
+                {/* Sharp Single Bordered KPI Summary Strip */}
+                {weeklyData?.totals && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
+                    <div className="px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Welders</p>
+                      <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                        {weeklyData.totals.activeWelders}
+                      </p>
+                    </div>
+                    <div className="px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Days Worked</p>
+                      <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                        {weeklyData.totals.totalDaysWorked}
+                      </p>
+                    </div>
+                    <div className="px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Gross Earned</p>
+                      <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                        {formatINR(weeklyData.totals.grossEarned)}
+                      </p>
+                    </div>
+                    <div className="px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Total Advances</p>
+                      <p className="text-xl font-extrabold text-amber-800 tabular-nums mt-0.5">
+                        {formatINR(weeklyData.totals.totalAdvances)}
+                      </p>
+                    </div>
+                    <div className="px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Net Payable</p>
+                      <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">
+                        {formatINR(weeklyData.totals.netPayable)}
+                      </p>
+                    </div>
+                    <div className="px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Extra Adv (Carry)</p>
+                      <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">
+                        {formatINR(carryTotal)}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
-            {loadingWeekly ? (
-              <div className="p-10 flex items-center justify-center gap-2 text-slate-500">
-                <Loader2 className="w-5 h-5 animate-spin" /> Calculating weekly payout...
-              </div>
-            ) : !weeklyData?.summary?.length ? (
-              <div className="p-10 text-center text-slate-500">No welder activity found for this week.</div>
-            ) : (
-              <table className="w-full text-sm text-left min-w-[820px]">
-                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3 font-bold">Welder</th>
-                    {weeklyData.days.map((d) => (
-                      <th
-                        key={d.date}
-                        className={`px-2 py-3 text-center font-bold ${d.isHoliday ? 'bg-amber-50/70 text-amber-800' : ''}`}
-                      >
-                        <div>{d.label}</div>
-                        <div className="text-[10px] font-medium text-slate-400">
-                          {d.isHoliday ? 'Holiday' : formatShortDate(d.date)}
-                        </div>
-                      </th>
-                    ))}
-                    <th className="px-3 py-3 text-right font-bold">Earned</th>
-                    <th className="px-3 py-3 text-right font-bold">Advance</th>
-                    <th className="px-3 py-3 text-right font-bold">Net Payable</th>
-                    <th className="px-4 py-3 text-right font-bold">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {weeklyData.summary.map((item) => (
-                    <tr key={item.welder._id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900">{item.welder.name}</div>
-                        <div className="text-[11px] text-slate-500">
-                          P:{item.presentCount} • H:{item.halfDayCount} • A:{item.absentCount}
-                        </div>
-                      </td>
-                      {item.days.map((d) => (
-                        <td
-                          key={d.date}
-                          className={`px-2 py-3 text-center ${d.isHoliday ? 'bg-amber-50/40' : ''}`}
+                {/* Control Toolbar */}
+                <div className="bg-white border border-slate-300 rounded-xl px-4 py-3 shadow-xs space-y-3">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    {/* Week Stepper */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
+                        <button
+                          onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
+                          className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-300 cursor-pointer"
+                          title="Previous Week"
                         >
-                          {d.status ? (
-                            <div className="inline-flex flex-col items-center gap-0.5">
-                              <span
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                  d.status === 'Present'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : d.status === 'Half Day'
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-rose-100 text-rose-800'
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <div className="px-3.5 py-1.5 text-sm font-bold text-slate-900 tabular-nums">
+                          {weeklyData
+                            ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)}`
+                            : `Ending ${weekEnd}`}
+                          <span className="ml-1.5 text-xs font-semibold text-slate-600">
+                            ({weekCycle === 'sat-fri' ? 'Sat–Fri' : weekCycle === 'sun-sat' ? 'Sun–Sat' : 'Mon–Sat'})
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setWeekEnd(shiftDateStr(weekEnd, 7))}
+                          className="p-2 hover:bg-slate-100 text-slate-700 border-l border-slate-300 cursor-pointer"
+                          title="Next Week"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Cycle Switcher + Report PDF + Mark All Paid */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                        <button
+                          onClick={() => handleCycleChange('sat-fri')}
+                          className={`px-3 py-1.5 cursor-pointer ${weekCycle === 'sat-fri' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}
+                        >
+                          Sat–Fri
+                        </button>
+                        <button
+                          onClick={() => handleCycleChange('mon-sat')}
+                          className={`px-3 py-1.5 cursor-pointer ${weekCycle === 'mon-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}
+                        >
+                          Mon–Sat
+                        </button>
+                        <button
+                          onClick={() => handleCycleChange('sun-sat')}
+                          className={`px-3 py-1.5 cursor-pointer ${weekCycle === 'sun-sat' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}
+                        >
+                          Sun–Sat
+                        </button>
+                      </div>
+                      <button
+                        onClick={openReportModal}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-900 bg-white hover:bg-slate-900 hover:text-white text-xs font-bold text-slate-900 transition cursor-pointer"
+                        title="Download Week / Month / Range / Full PDF Report"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Report PDF
+                      </button>
+                      {weeklyData?.totals?.netPayable > 0 && (
+                        <button
+                          onClick={() => setPayModal({ label: 'All Welders', amount: weeklyData.totals.netPayable })}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Mark All Paid
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Search & Filter Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-200">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={weeklySearch}
+                        onChange={(e) => setWeeklySearch(e.target.value)}
+                        placeholder="Search welder or phone..."
+                        className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-600"
+                      />
+                    </div>
+                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                      {[
+                        { id: 'all', label: `All (${allSummary.length})` },
+                        { id: 'active', label: `Active (${activeCount})` },
+                        { id: 'pending', label: `Pending (${pendingCount})` },
+                        { id: 'paid', label: `Paid (${paidCount})` }
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setWeeklyFilter(f.id)}
+                          className={`px-3 py-1.5 transition cursor-pointer ${
+                            weeklyFilter === f.id
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-white text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Enterprise Payout Register Table */}
+                <div className="bg-white border border-slate-300 rounded-xl shadow-xs overflow-hidden">
+                  {loadingWeekly ? (
+                    <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
+                      <Loader2 className="w-5 h-5 animate-spin" /> Calculating weekly payout...
+                    </div>
+                  ) : !weeklyData?.summary?.length ? (
+                    <div className="p-10 text-center text-sm font-semibold text-slate-700">
+                      No welder activity found for this week.
+                    </div>
+                  ) : filteredSummary.length === 0 ? (
+                    <div className="p-10 text-center text-sm font-semibold text-slate-700">
+                      No welders match your current search/filter.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left border-collapse min-w-[920px]">
+                        <thead>
+                          <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                            <th className="py-3 px-2.5 text-center w-10 border-r border-slate-700">#</th>
+                            <th className="py-3 px-3.5 min-w-[165px] border-r border-slate-700">Welder</th>
+                            {weeklyData.days.map((d) => (
+                              <th
+                                key={d.date}
+                                className={`py-2.5 px-2 text-center border-r border-slate-700 ${
+                                  d.isHoliday ? 'bg-slate-800 text-amber-300' : ''
                                 }`}
                               >
-                                {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : 'A'}
-                              </span>
-                              <span className="text-[10px] text-slate-600 font-medium">₹{d.amount}</span>
-                              {(d.extraHours > 0 || d.extraAmount > 0) && (
-                                <span
-                                  title={d.extraRemark || 'Overtime'}
-                                  className="text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1"
+                                <div>{d.label}</div>
+                                <div className="text-[10px] font-semibold text-slate-300 mt-0.5">
+                                  {d.isHoliday ? 'Holiday' : formatShortDate(d.date)}
+                                </div>
+                              </th>
+                            ))}
+                            <th className="py-3 px-3 text-right border-r border-slate-700">Earned</th>
+                            <th className="py-3 px-3 text-right border-r border-slate-700">Advance</th>
+                            <th className="py-3 px-3 text-right border-r border-slate-700">Net Payable</th>
+                            <th className="py-3 px-3.5 text-center w-[135px]">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {filteredSummary.map((item, idx) => (
+                            <tr key={item.welder._id} className="hover:bg-slate-50 transition-colors">
+                              <td className="py-3 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                                {idx + 1}
+                              </td>
+                              <td className="py-3 px-3.5 border-r border-slate-200">
+                                <div className="text-[13px] font-bold text-slate-900">{item.welder.name}</div>
+                                <div className="text-[11px] font-semibold text-slate-700 tabular-nums mt-0.5">
+                                  P:{item.presentCount} · H:{item.halfDayCount} · A:{item.absentCount}
+                                </div>
+                              </td>
+                              {item.days.map((d) => (
+                                <td
+                                  key={d.date}
+                                  className={`py-2.5 px-2 text-center border-r border-slate-200 ${
+                                    d.isHoliday ? 'bg-slate-50' : ''
+                                  }`}
                                 >
-                                  +OT {d.extraHours > 0 ? `${d.extraHours}h` : ''}{d.extraAmount > 0 ? ` ₹${d.extraAmount}` : ''}
-                                </span>
-                              )}
-                              {d.workingMinutes > 0 && (
-                                <span className="text-[9px] text-slate-500 font-mono">{formatDuration(d.workingMinutes)}</span>
-                              )}
-                              {(d.photoUrl || d.photoUrl2) && (
-                                <div className="flex items-center gap-1.5 mt-0.5">
-                                  {d.photoUrl && (
-                                    <button
-                                      onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date} (Photo 1)` })}
-                                      className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                                    >
-                                      <Eye className="w-2.5 h-2.5" /> P1
-                                    </button>
+                                  {d.status ? (
+                                    <div className="inline-flex flex-col items-center gap-0.5">
+                                      <span
+                                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                          d.status === 'Present'
+                                            ? 'bg-emerald-600 text-white'
+                                            : d.status === 'Half Day'
+                                            ? 'bg-amber-500 text-white'
+                                            : 'bg-rose-600 text-white'
+                                        }`}
+                                      >
+                                        {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : 'A'}
+                                      </span>
+                                      <span className="text-[11px] font-bold text-slate-900 tabular-nums">₹{d.amount}</span>
+                                      {(d.extraHours > 0 || d.extraAmount > 0) && (
+                                        <span
+                                          title={d.extraRemark || 'Overtime'}
+                                          className="text-[9px] font-bold text-slate-900 bg-slate-100 border border-slate-300 rounded px-1"
+                                        >
+                                          +OT {d.extraHours > 0 ? `${d.extraHours}h` : ''}{d.extraAmount > 0 ? ` ₹${d.extraAmount}` : ''}
+                                        </span>
+                                      )}
+                                      {d.workingMinutes > 0 && (
+                                        <span className="text-[9px] font-semibold text-slate-600 tabular-nums">
+                                          {formatDuration(d.workingMinutes)}
+                                        </span>
+                                      )}
+                                      {(d.photoUrl || d.photoUrl2) && (
+                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                          {d.photoUrl && (
+                                            <button
+                                              onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date} (Photo 1)` })}
+                                              className="text-[10px] font-bold text-blue-700 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                            >
+                                              <Eye className="w-2.5 h-2.5" /> P1
+                                            </button>
+                                          )}
+                                          {d.photoUrl2 && (
+                                            <button
+                                              onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl2), title: `${item.welder.name} — ${d.date} (Photo 2)` })}
+                                              className="text-[10px] font-bold text-blue-700 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                            >
+                                              <Eye className="w-2.5 h-2.5" /> P2
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : d.isHoliday ? (
+                                    <span className="text-[10px] font-bold text-slate-600 uppercase">Off</span>
+                                  ) : (
+                                    <span className="text-slate-400 font-semibold">—</span>
                                   )}
-                                  {d.photoUrl2 && (
-                                    <button
-                                      onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl2), title: `${item.welder.name} — ${d.date} (Photo 2)` })}
-                                      className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5"
-                                    >
-                                      <Eye className="w-2.5 h-2.5" /> P2
-                                    </button>
-                                  )}
+                                </td>
+                              ))}
+                              <td className="py-3 px-3 text-right font-bold text-slate-900 border-r border-slate-200 tabular-nums">
+                                {formatINR(item.grossEarned)}
+                              </td>
+                              <td className="py-3 px-3 text-right font-bold text-amber-800 border-r border-slate-200 tabular-nums">
+                                {formatINR(item.totalAdvances)}
+                              </td>
+                              <td className="py-3 px-3 text-right border-r border-slate-200 tabular-nums">
+                                <div className="font-extrabold text-emerald-700">{formatINR(item.netPayable)}</div>
+                                {item.carryForward > 0 && (
+                                  <div className="text-[10px] font-bold text-rose-700 mt-0.5">
+                                    Extra Adv: {formatINR(item.carryForward)}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 text-center">
+                                {!item.hasActivity ? (
+                                  <span className="inline-block px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600">
+                                    No Entries
+                                  </span>
+                                ) : item.isPaid ? (
+                                  <div className="inline-flex flex-col items-center gap-1">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 text-[11px] font-bold">
+                                      <CheckCircle2 className="w-3 h-3" /> Paid{item.paymentMode ? ` · ${item.paymentMode}` : ''}
+                                    </span>
+                                    {item.paymentProofUrl && (
+                                      <button
+                                        onClick={() => {
+                                          const url = resolvePhotoUrl(item.paymentProofUrl);
+                                          if (url.toLowerCase().endsWith('.pdf')) {
+                                            window.open(url, '_blank', 'noopener,noreferrer');
+                                          } else {
+                                            setPreviewPhoto({
+                                              url,
+                                              title: `${item.welder.name} — Payment Proof${item.paymentRef ? ` (${item.paymentRef})` : ''}`
+                                            });
+                                          }
+                                        }}
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline cursor-pointer"
+                                      >
+                                        <Eye className="w-3 h-3" /> View Proof
+                                      </button>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => {
+                                      setPayMode('Cash');
+                                      setPayProofFile(null);
+                                      setPayRef('');
+                                      setPayModal({
+                                        welderId: item.welder._id,
+                                        label: item.welder.name,
+                                        amount: item.netPayable
+                                      });
+                                    }}
+                                    className="px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                                  >
+                                    Mark Paid
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="bg-slate-100 border-t-2 border-slate-400 font-extrabold text-slate-900">
+                            <td colSpan={2} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
+                              Total ({filteredSummary.length} Welders)
+                            </td>
+                            <td colSpan={weeklyData.days.length} className="py-3 px-3 text-center text-[11px] font-bold text-slate-700 border-r border-slate-300">
+                              Days Worked: {filteredSummary.reduce((s, r) => s + Number(r.presentCount || 0) + Number(r.halfDayCount || 0) * 0.5, 0)}
+                            </td>
+                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
+                              {formatINR(filteredSummary.reduce((s, r) => s + Number(r.grossEarned || 0), 0))}
+                            </td>
+                            <td className="py-3 px-3 text-right text-amber-800 tabular-nums border-r border-slate-300">
+                              {formatINR(filteredSummary.reduce((s, r) => s + Number(r.totalAdvances || 0), 0))}
+                            </td>
+                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
+                              <div className="text-emerald-700">
+                                {formatINR(filteredSummary.reduce((s, r) => s + Number(r.netPayable || 0), 0))}
+                              </div>
+                              {filteredSummary.reduce((s, r) => s + Number(r.carryForward || 0), 0) > 0 && (
+                                <div className="text-[10px] font-bold text-rose-700">
+                                  Extra Adv: {formatINR(filteredSummary.reduce((s, r) => s + Number(r.carryForward || 0), 0))}
                                 </div>
                               )}
-                            </div>
-                          ) : d.isHoliday ? (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/70 text-[10px] font-semibold">
-                              Holiday
-                            </span>
-                          ) : (
-                            <span className="text-slate-300">-</span>
-                          )}
-                        </td>
-                      ))}
-                      <td className="px-3 py-3 text-right font-semibold text-slate-900">{formatINR(item.grossEarned)}</td>
-                      <td className="px-3 py-3 text-right font-semibold text-amber-700">{formatINR(item.totalAdvances)}</td>
-                      <td className="px-3 py-3 text-right">
-                        <div className="font-bold text-emerald-700">{formatINR(item.netPayable)}</div>
-                        {item.carryForward > 0 && (
-                          <div className="text-[10px] font-bold text-rose-600">
-                            Extra Adv: {formatINR(item.carryForward)}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {!item.hasActivity ? (
-                          <span className="text-xs text-slate-400">No entries</span>
-                        ) : item.isPaid ? (
-                          <div className="inline-flex flex-col items-end gap-1">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-                              <CheckCircle2 className="w-3 h-3" /> Paid{item.paymentMode ? ` · ${item.paymentMode}` : ''}
-                            </span>
-                            {item.paymentProofUrl && (
-                              <button
-                                onClick={() => {
-                                  const url = resolvePhotoUrl(item.paymentProofUrl);
-                                  if (url.toLowerCase().endsWith('.pdf')) {
-                                    window.open(url, '_blank', 'noopener,noreferrer');
-                                  } else {
-                                    setPreviewPhoto({
-                                      url,
-                                      title: `${item.welder.name} — Payment Proof${item.paymentRef ? ` (${item.paymentRef})` : ''}`
-                                    });
-                                  }
-                                }}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
-                              >
-                                <Eye className="w-3 h-3" /> View Proof
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              setPayMode('Cash');
-                              setPayProofFile(null);
-                              setPayRef('');
-                              setPayModal({
-                                welderId: item.welder._id,
-                                label: item.welder.name,
-                                amount: item.netPayable
-                              });
-                            }}
-                            className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                          >
-                            Mark Paid
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+                            </td>
+                            <td className="py-3 px-3 text-center text-[11px] font-bold text-slate-700">
+                              {paidCount}/{activeCount} Paid
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -2133,7 +2280,34 @@ const WeldersAttendancePage = () => {
                 </button>
               </div>
 
-              {/* Option 2: Custom From - To Date Range */}
+              {/* Option 2: Month-Wise Report */}
+              <div className="p-3 rounded-lg border border-emerald-300 bg-emerald-50/40 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Month-Wise Report</p>
+                    <p className="text-[11px] text-slate-700">Full month attendance &amp; advances statement</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="month"
+                    value={reportMonth}
+                    onChange={(e) => setReportMonth(e.target.value)}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    disabled={Boolean(downloadingPdf) || !reportMonth}
+                    onClick={() => handleDownloadPdf('month')}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    {downloadingPdf === 'month' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                    Download Month
+                  </button>
+                </div>
+              </div>
+
+              {/* Option 3: Custom From - To Date Range */}
               <div className="p-3 rounded-lg border border-slate-300 bg-white space-y-2.5">
                 <p className="text-xs font-bold text-slate-900">Custom Date Range</p>
                 <div className="grid grid-cols-2 gap-2.5">

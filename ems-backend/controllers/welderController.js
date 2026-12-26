@@ -841,14 +841,16 @@ export const markWeekPaid = async (req, res) => {
   }
 };
 
-// GET /api/welders/report/pdf?mode=week|range|full&weekEnd=YYYY-MM-DD&cycle=sat-fri&from=YYYY-MM-DD&to=YYYY-MM-DD
+// GET /api/welders/report/pdf?mode=week|month|range|full&weekEnd=YYYY-MM-DD&cycle=sat-fri&month=YYYY-MM&from=YYYY-MM-DD&to=YYYY-MM-DD
 export const downloadWelderReportPDF = async (req, res) => {
   try {
-    const mode = ['week', 'range', 'full'].includes(req.query.mode) ? req.query.mode : 'week';
+    const mode = ['week', 'month', 'range', 'full'].includes(req.query.mode) ? req.query.mode : 'week';
     const today = getTodayIST();
     let fromDate = today;
     let toDate = today;
     let reportTypeLabel = 'Weekly Report';
+    let title = 'WELDERS PAYOUT REPORT';
+    let monthLabelForFile = '';
 
     if (mode === 'week') {
       const cycle = VALID_CYCLES.includes(req.query.cycle) ? req.query.cycle : await readStoredCycle();
@@ -857,6 +859,24 @@ export const downloadWelderReportPDF = async (req, res) => {
       toDate = range.weekEnd;
       reportTypeLabel =
         cycle === 'sat-fri' ? 'Weekly (Sat-Fri)' : cycle === 'sun-sat' ? 'Weekly (Sun-Sat)' : 'Weekly (Mon-Sat)';
+      title = 'WELDERS WEEKLY PAYOUT REPORT';
+    } else if (mode === 'month') {
+      const rawMonth = String(req.query.month || today.slice(0, 7)).trim();
+      const mMatch = rawMonth.match(/^(\d{4})-(\d{2})$/);
+      const y = mMatch ? Number(mMatch[1]) : Number(today.slice(0, 4));
+      const m = mMatch ? Number(mMatch[2]) : Number(today.slice(5, 7));
+      const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      const mm = String(m).padStart(2, '0');
+      fromDate = `${y}-${mm}-01`;
+      toDate = `${y}-${mm}-${String(lastDay).padStart(2, '0')}`;
+      const mName = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-IN', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC'
+      });
+      reportTypeLabel = `Monthly (${mName})`;
+      title = `WELDERS MONTHLY PAYOUT REPORT`;
+      monthLabelForFile = mName;
     } else if (mode === 'range') {
       fromDate = String(req.query.from || today).trim();
       toDate = String(req.query.to || today).trim();
@@ -866,6 +886,7 @@ export const downloadWelderReportPDF = async (req, res) => {
         toDate = tmp;
       }
       reportTypeLabel = 'Custom Date Range';
+      title = 'WELDERS PAYOUT REPORT';
     } else if (mode === 'full') {
       const [firstAtt, firstAdv] = await Promise.all([
         WelderAttendance.findOne().sort({ date: 1 }).select('date').lean(),
@@ -875,6 +896,7 @@ export const downloadWelderReportPDF = async (req, res) => {
       fromDate = candidates[0] || today;
       toDate = today;
       reportTypeLabel = 'Full Report (All Time)';
+      title = 'WELDERS FULL PAYOUT REPORT';
     }
 
     const [welders, attList, advList] = await Promise.all([
@@ -915,11 +937,14 @@ export const downloadWelderReportPDF = async (req, res) => {
       carryForward: 0
     };
 
+    const hasAnyActivityInPeriod = attList.length > 0 || advList.length > 0;
+
     for (const w of welders) {
       const wKey = String(w._id);
       const wAtt = attByWelder[wKey] || [];
       const wAdv = advByWelder[wKey] || [];
       const hasActivity = wAtt.length > 0 || wAdv.length > 0;
+      if (hasAnyActivityInPeriod && !hasActivity) continue;
       if (!w.isActive && !hasActivity) continue;
 
       let presentCount = 0;
@@ -975,6 +1000,67 @@ export const downloadWelderReportPDF = async (req, res) => {
       });
     }
 
+    // Sort by activity value (most active first) for easy reading
+    summaryRows.sort((a, b) => (b.grossEarned + b.totalAdvances) - (a.grossEarned + a.totalAdvances));
+
+    // Build month-wise breakdown for multi-month / full reports
+    const monthBuckets = {};
+    const ensureBucket = (ym) => {
+      if (!monthBuckets[ym]) {
+        const [yy, mm] = ym.split('-').map(Number);
+        const label = new Date(Date.UTC(yy, (mm || 1) - 1, 1)).toLocaleDateString('en-IN', {
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC'
+        });
+        monthBuckets[ym] = {
+          monthKey: ym,
+          label,
+          welderIds: new Set(),
+          daysWorked: 0,
+          otHours: 0,
+          grossEarned: 0,
+          totalAdvances: 0,
+          advCount: 0
+        };
+      }
+      return monthBuckets[ym];
+    };
+
+    attList.forEach((r) => {
+      const ym = String(r.date || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      const b = ensureBucket(ym);
+      b.welderIds.add(String(r.welderId));
+      if (r.status === 'Present') b.daysWorked += 1;
+      else if (r.status === 'Half Day') b.daysWorked += 0.5;
+      b.otHours += Number(r.extraHours || 0);
+      b.grossEarned += Number(r.dailyAmount || 0) + Number(r.extraAmount || 0);
+    });
+
+    advList.forEach((a) => {
+      const ym = String(a.date || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      const b = ensureBucket(ym);
+      b.welderIds.add(String(a.welderId));
+      b.totalAdvances += Number(a.amount || 0);
+      b.advCount += 1;
+    });
+
+    const monthlyBreakdown = Object.values(monthBuckets)
+      .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+      .map((b) => ({
+        monthKey: b.monthKey,
+        label: b.label,
+        welderCount: b.welderIds.size,
+        daysWorked: b.daysWorked,
+        otHours: b.otHours,
+        grossEarned: b.grossEarned,
+        totalAdvances: b.totalAdvances,
+        advCount: b.advCount,
+        balance: b.grossEarned - b.totalAdvances
+      }));
+
     const attendanceDetails = attList.map((r) => ({
       ...r,
       welderName: welderMap[String(r.welderId)]?.name || 'Unknown'
@@ -987,16 +1073,19 @@ export const downloadWelderReportPDF = async (req, res) => {
 
     const filename =
       mode === 'full'
-        ? `Welders_Full_Report_${fromDate}_to_${toDate}.pdf`
-        : `Welders_Payout_${fromDate}_to_${toDate}.pdf`;
+        ? `Welders Full Report ${fromDate} to ${toDate}.pdf`
+        : mode === 'month' && monthLabelForFile
+        ? `Welders Payout ${monthLabelForFile}.pdf`
+        : `Welders Payout ${fromDate} to ${toDate}.pdf`;
 
     streamWelderPayoutPDF(res, {
-      title: mode === 'full' ? 'WELDERS FULL PAYOUT REPORT' : 'WELDERS PAYOUT REPORT',
+      title,
       reportTypeLabel,
       fromDate,
       toDate,
       summaryRows,
       totals,
+      monthlyBreakdown,
       attendanceDetails,
       advances,
       filename
