@@ -6,16 +6,15 @@ import PDFDocument from 'pdfkit';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const HEADER_BG_PATH = path.join(__dirname, '..', 'assets', 'letterhead-header-bg.jpg');
-const FOOTER_CLEAN_PATH = path.join(__dirname, '..', 'assets', 'letterhead-footer-clean.jpg');
+const HEADER_BG_PATH = path.join(__dirname, '..', 'assets', 'letterhead-header-bg.png');
 const SM_LOGO_HQ_PATH = path.join(__dirname, '..', 'assets', 'sm-logo-hq.png');
 const SRI_LOGO_HQ_PATH = path.join(__dirname, '..', 'assets', 'sri-logo-hq.png');
 
-// Exact proportional heights for A4 Landscape width (841.89 pt) from 1536x175 and 1536x94 strips
+// Exact proportional heights for A4 Landscape width (841.89 pt)
 const A4L_W = 841.89;
 const A4L_H = 595.28;
 const HEADER_H = (175 / 1536) * A4L_W; // ~95.9 pt
-const FOOTER_H = (94 / 1536) * A4L_W;  // ~51.5 pt
+const FOOTER_H = 34;                   // sleek vector footer bar height
 
 const fmtRs = (v) => {
   const n = Math.round(Number(v || 0));
@@ -468,27 +467,73 @@ export function streamWelderPayoutPDF(res, data) {
       .text(lbl, sx, sigY + 4, { width: sigW, align: 'center' });
   });
 
-  // Stamp spotless Footer Strip (no "computer generated" text) + Page Numbers
+  // Draw 100% razor-sharp VECTOR footer bar + Page Numbers on every page
   const range = doc.bufferedPageRange();
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);
-    if (fs.existsSync(FOOTER_CLEAN_PATH)) {
-      doc.image(FOOTER_CLEAN_PATH, 0, footerTopY, { width: A4L_W, height: FOOTER_H });
-    }
+
+    const barTop = A4L_H - FOOTER_H;
+    const barBot = A4L_H;
+    const diagLeft = A4L_W - 235;
+    const diagGap = 24;
+
+    // Pale-green full base strip
+    doc.rect(0, barTop, A4L_W, FOOTER_H).fill('#E8F2EA');
+    // Subtle crisp top hairline on pale-green strip
+    doc.moveTo(0, barTop).lineTo(A4L_W, barTop).lineWidth(0.8).strokeColor('#B7D4BC').stroke();
+
+    // Diagonal light-green accent stripe
+    doc
+      .polygon(
+        [diagLeft - 14, barBot],
+        [diagLeft + diagGap - 14, barTop],
+        [diagLeft + diagGap - 4, barTop],
+        [diagLeft - 4, barBot]
+      )
+      .fill('#98C8A0');
+
+    // Deep brand green diagonal ribbon (right side)
+    doc
+      .polygon(
+        [diagLeft, barBot],
+        [diagLeft + diagGap, barTop],
+        [A4L_W, barTop],
+        [A4L_W, barBot]
+      )
+      .fill(C.brandGreen);
+
+    // Razor-sharp vector "Together We Grow" + white accent rule
+    doc
+      .font('Times-BoldItalic')
+      .fontSize(14.5)
+      .fillColor('#FFFFFF')
+      .text('Together We Grow', diagLeft + 26, barTop + 9.5, {
+        width: 145,
+        align: 'left',
+        lineBreak: false
+      });
+    doc
+      .moveTo(diagLeft + 158, barTop + 17.5)
+      .lineTo(A4L_W - 18, barTop + 17.5)
+      .lineWidth(1.2)
+      .strokeColor('#FFFFFF')
+      .stroke();
+
+    // Crisp legend & page number cleanly above footer bar
     doc
       .font('Helvetica')
-      .fontSize(7.2)
+      .fontSize(7.4)
       .fillColor(C.dark)
-      .text('P = Present   H = Half Day   A = Absent   OT = Overtime', startX, footerTopY - 12, {
+      .text('P = Present   H = Half Day   A = Absent   OT = Overtime', startX, barTop - 13, {
         width: 300,
         align: 'left',
         lineBreak: false
       });
     doc
       .font('Helvetica-Bold')
-      .fontSize(7.5)
+      .fontSize(7.8)
       .fillColor(C.dark)
-      .text(`Page ${i + 1} of ${range.count}`, startX + pageWidth - 90, footerTopY - 12, {
+      .text(`Page ${i + 1} of ${range.count}`, startX + pageWidth - 90, barTop - 13, {
         width: 90,
         align: 'right',
         lineBreak: false
