@@ -243,7 +243,18 @@ export function streamWelderPayoutPDF(res, data) {
       y += h;
     };
 
-    if (y + 52 > maxY) {
+    // Prevent orphan/split sections:
+    // If the entire table fits on one page, keep it together on the next page when remaining space is too small.
+    // Otherwise ensure at least title + header + 3 rows fit before starting.
+    const rowH = 19;
+    const headerH = 21;
+    const titleH = 17;
+    const totalH = totalRow ? 21 : 0;
+    const usablePageH = maxY - (HEADER_H + 8);
+    const fullSectionH = titleH + headerH + Math.max(1, rows.length) * rowH + totalH;
+    const minStartH = titleH + headerH + Math.min(3, Math.max(1, rows.length)) * rowH;
+
+    if ((fullSectionH <= usablePageH && y + fullSectionH > maxY) || y + minStartH > maxY) {
       doc.addPage();
       y = drawHeaderStrip();
     }
