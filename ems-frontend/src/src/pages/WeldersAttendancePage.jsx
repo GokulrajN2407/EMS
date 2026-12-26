@@ -690,59 +690,68 @@ const WeldersAttendancePage = () => {
     : weldersList.filter((w) => w.isActive);
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-red-50 text-[#DC2C2B] flex items-center justify-center shrink-0">
-            <Wrench className="w-6 h-6" />
+    <div className="p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto space-y-4">
+      {/* Unified EMS Page Header & Underline Tabs */}
+      <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-[#DC2C2B] text-white flex items-center justify-center shrink-0">
+              <Wrench className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">
+                Welders Attendance &amp; Payroll
+              </h1>
+              <p className="text-xs font-medium text-slate-600 mt-0.5 truncate">
+                Daily wages, advances, weekly settlement &amp; reports
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">Welders Attendance &amp; Weekly Payout</h1>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Daily photo attendance, advance entries, and Saturday settlement summary.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => openAdvanceModal('')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition"
-          >
-            <Wallet className="w-4 h-4" /> + Add Advance
-          </button>
-          <button
-            onClick={openAddWelder}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-semibold transition"
-          >
-            <Plus className="w-4 h-4" /> Add Welder
-          </button>
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 bg-white border border-slate-200 p-1.5 rounded-2xl shadow-sm">
-        {[
-          { id: 'daily', label: 'Daily Attendance', icon: Camera },
-          { id: 'weekly', label: 'Saturday Weekly Payout', icon: IndianRupee },
-          { id: 'advances', label: 'Advances Log', icon: Wallet },
-          { id: 'welders', label: 'Welders List', icon: Users }
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
             <button
-              key={t.id}
-              onClick={() => setActiveTab(t.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
-                active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
-              }`}
+              onClick={() => openAdvanceModal('')}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-xs sm:text-sm font-bold transition cursor-pointer"
             >
-              <Icon className="w-4 h-4" />
-              {t.label}
+              <Wallet className="w-4 h-4 text-amber-700" /> Add Advance
             </button>
-          );
-        })}
+            <button
+              onClick={openAddWelder}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Add Welder
+            </button>
+          </div>
+        </div>
+
+        {/* Clean Underline Tab Bar (Mobile Scroll-Safe) */}
+        <div className="border-t border-slate-200 bg-slate-50 px-2 sm:px-4 overflow-x-auto">
+          <div className="flex items-center gap-1 min-w-max">
+            {[
+              { id: 'daily', label: 'Daily Attendance', icon: Camera },
+              { id: 'weekly', label: 'Weekly Payout', icon: IndianRupee },
+              { id: 'advances', label: 'Advances Log', icon: Wallet },
+              { id: 'welders', label: 'Welders List', icon: Users }
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 text-xs sm:text-sm whitespace-nowrap border-b-2 transition cursor-pointer ${
+                    active
+                      ? 'border-[#DC2C2B] text-[#DC2C2B] font-extrabold bg-white'
+                      : 'border-transparent text-slate-700 font-semibold hover:text-slate-900 hover:bg-slate-100/80'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* TAB 1: DAILY ATTENDANCE */}
@@ -1699,7 +1708,7 @@ const WeldersAttendancePage = () => {
                 </div>
 
                 {/* Enterprise Payout Register Table */}
-                <div className="bg-white border border-slate-300 rounded-xl shadow-xs overflow-hidden">
+                <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
                   {loadingWeekly ? (
                     <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
                       <Loader2 className="w-5 h-5 animate-spin" /> Calculating weekly payout...
@@ -1713,7 +1722,96 @@ const WeldersAttendancePage = () => {
                       No welders match your current search/filter.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                      {/* Mobile Weekly Payout Cards */}
+                      <div className="md:hidden divide-y divide-slate-200">
+                        {filteredSummary.map((item) => (
+                          <div key={item.welder._id} className="p-3.5 space-y-2.5 bg-white">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-sm font-extrabold text-slate-900 truncate">{item.welder.name}</div>
+                                <div className="text-[11px] font-semibold text-slate-700 tabular-nums mt-0.5">
+                                  P:{item.presentCount} · H:{item.halfDayCount} · A:{item.absentCount}
+                                </div>
+                                {item.bigAdvanceBalance > 0 && (
+                                  <div className="inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 text-[10px] font-bold text-rose-800 tabular-nums">
+                                    Big Adv Bal: {formatINR(item.bigAdvanceBalance)}
+                                  </div>
+                                )}
+                              </div>
+                              {!item.hasActivity ? (
+                                <span className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-600">
+                                  No Entries
+                                </span>
+                              ) : item.isPaid ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 text-[10px] font-bold shrink-0">
+                                  <CheckCircle2 className="w-3 h-3" /> Paid
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    setPayMode('Cash');
+                                    setPayProofFile(null);
+                                    setPayRef('');
+                                    setPayModal({ welderId: item.welder._id, label: item.welder.name, amount: item.netPayable });
+                                  }}
+                                  className="px-3 py-1 rounded bg-slate-900 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                                >
+                                  Mark Paid
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Day pills row */}
+                            <div className="grid grid-cols-7 gap-1">
+                              {item.days.map((d) => (
+                                <div
+                                  key={d.date}
+                                  className={`py-1 px-0.5 rounded border text-center ${
+                                    d.status === 'Present'
+                                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                                      : d.status === 'Half Day'
+                                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                                      : d.status === 'Absent'
+                                      ? 'border-rose-300 bg-rose-50 text-rose-900'
+                                      : 'border-slate-200 bg-slate-50 text-slate-500'
+                                  }`}
+                                >
+                                  <div className="text-[9px] font-bold uppercase">{d.label.slice(0, 2)}</div>
+                                  <div className="text-[10px] font-extrabold">
+                                    {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : d.status === 'Absent' ? 'A' : d.isHoliday ? '—' : '·'}
+                                  </div>
+                                  {d.dayAdvance > 0 && (
+                                    <div className="text-[8px] font-bold text-amber-800 leading-none">₹{d.dayAdvance}</div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Amounts strip */}
+                            <div className="grid grid-cols-3 border border-slate-200 rounded-md divide-x divide-slate-200 bg-slate-50 text-center">
+                              <div className="py-1.5 px-1">
+                                <div className="text-[9px] font-bold text-slate-600 uppercase">Earned</div>
+                                <div className="text-xs font-extrabold text-slate-900 tabular-nums">{formatINR(item.grossEarned)}</div>
+                              </div>
+                              <div className="py-1.5 px-1">
+                                <div className="text-[9px] font-bold text-amber-800 uppercase">Advance</div>
+                                <div className="text-xs font-extrabold text-amber-800 tabular-nums">{formatINR(item.totalAdvances)}</div>
+                              </div>
+                              <div className="py-1.5 px-1">
+                                <div className="text-[9px] font-bold text-slate-600 uppercase">
+                                  {item.carryForward > 0 ? '→ Advance' : 'Payable'}
+                                </div>
+                                <div className={`text-xs font-extrabold tabular-nums ${item.carryForward > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                  {item.carryForward > 0 ? formatINR(item.carryForward) : formatINR(item.netPayable)}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-xs text-left border-collapse min-w-[920px]">
                         <thead>
                           <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
@@ -1928,6 +2026,7 @@ const WeldersAttendancePage = () => {
                         </tfoot>
                       </table>
                     </div>
+                    </>
                   )}
                 </div>
               </>
@@ -2321,75 +2420,137 @@ const WeldersAttendancePage = () => {
 
       {/* TAB 4: WELDERS LIST */}
       {activeTab === 'welders' && (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-x-auto">
+        <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
           {loadingWelders ? (
-            <div className="p-10 flex items-center justify-center gap-2 text-slate-500">
+            <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
               <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
             </div>
           ) : weldersList.length === 0 ? (
-            <div className="p-10 text-center text-slate-500">No welders added yet.</div>
+            <div className="p-10 text-center text-sm font-semibold text-slate-700">No welders added yet.</div>
           ) : (
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
-                <tr>
-                  <th className="px-4 py-3 font-bold">Welder Name</th>
-                  <th className="px-4 py-3 font-bold">Phone / Login ID</th>
-                  <th className="px-4 py-3 font-bold">Portal Access</th>
-                  <th className="px-4 py-3 font-bold">Default Daily Wage</th>
-                  <th className="px-4 py-3 font-bold">Notes</th>
-                  <th className="px-4 py-3 font-bold">Status</th>
-                  <th className="px-4 py-3 text-right font-bold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+            <>
+              {/* Mobile Welders Cards */}
+              <div className="md:hidden divide-y divide-slate-200">
                 {weldersList.map((w) => (
-                  <tr key={w._id} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-bold text-slate-900">{w.name}</td>
-                    <td className="px-4 py-3 text-slate-700 font-medium">{w.loginId || w.phone || '-'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                        w.hasPassword
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-slate-100 text-slate-500 border-slate-200'
-                      }`}>
-                        {w.hasPassword ? 'Login Ready' : 'No Password'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(w.defaultDailyWage)}</td>
-                    <td className="px-4 py-3 text-slate-600">{w.notes || '-'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                        w.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
+                  <div key={w._id} className="p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold text-slate-900 truncate">{w.name}</div>
+                        <div className="text-xs font-semibold text-slate-700 tabular-nums mt-0.5">
+                          Wage: {formatINR(w.defaultDailyWage)}/day · {w.loginId || w.phone || 'No phone'}
+                        </div>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${
+                        w.isActive ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'
                       }`}>
                         {w.isActive ? 'Active' : 'Inactive'}
                       </span>
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className={`font-bold px-2 py-0.5 rounded border ${
+                        w.hasPassword ? 'bg-blue-50 text-blue-800 border-blue-300' : 'bg-slate-50 text-slate-600 border-slate-300'
+                      }`}>
+                        {w.hasPassword ? 'Portal Login Ready' : 'No Password'}
+                      </span>
+                      {w.notes && <span className="text-slate-600 truncate">{w.notes}</span>}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 pt-1">
                       <button
                         onClick={() => openLoginModal(w)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold"
+                        className="py-2 rounded border border-blue-300 bg-blue-50 text-blue-800 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
-                        <KeyRound className="w-3 h-3" /> {w.hasPassword ? 'Reset Login' : 'Set Login'}
+                        <KeyRound className="w-3 h-3" /> {w.hasPassword ? 'Reset' : 'Login'}
                       </button>
                       <button
                         onClick={() => openEditWelder(w)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-semibold"
+                        className="py-2 rounded border border-slate-300 bg-white text-slate-900 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <Edit2 className="w-3 h-3" /> Edit
                       </button>
                       <button
                         onClick={() => handleToggleWelderActive(w)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
-                          w.isActive ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                        className={`py-2 rounded text-[11px] font-bold border cursor-pointer ${
+                          w.isActive ? 'border-rose-300 text-rose-700 bg-white' : 'border-emerald-300 text-emerald-800 bg-white'
                         }`}
                       >
                         {w.isActive ? 'Deactivate' : 'Activate'}
                       </button>
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop Enterprise Welders Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                      <th className="py-3 px-3 text-center w-10 border-r border-slate-700">#</th>
+                      <th className="py-3 px-3.5 border-r border-slate-700">Welder Name</th>
+                      <th className="py-3 px-3.5 border-r border-slate-700">Phone / Login ID</th>
+                      <th className="py-3 px-3 text-center border-r border-slate-700">Portal Access</th>
+                      <th className="py-3 px-3 text-right border-r border-slate-700">Daily Wage</th>
+                      <th className="py-3 px-3.5 border-r border-slate-700">Notes</th>
+                      <th className="py-3 px-3 text-center border-r border-slate-700">Status</th>
+                      <th className="py-3 px-3.5 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {weldersList.map((w, idx) => (
+                      <tr key={w._id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">{idx + 1}</td>
+                        <td className="py-2.5 px-3.5 text-[13px] font-bold text-slate-900 border-r border-slate-200">{w.name}</td>
+                        <td className="py-2.5 px-3.5 font-semibold text-slate-800 border-r border-slate-200 tabular-nums">{w.loginId || w.phone || '—'}</td>
+                        <td className="py-2.5 px-3 text-center border-r border-slate-200">
+                          <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${
+                            w.hasPassword
+                              ? 'bg-blue-50 text-blue-800 border-blue-300'
+                              : 'bg-slate-50 text-slate-600 border-slate-300'
+                          }`}>
+                            {w.hasPassword ? 'Login Ready' : 'No Password'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-200 tabular-nums">
+                          {formatINR(w.defaultDailyWage)}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-slate-700 border-r border-slate-200">{w.notes || '—'}</td>
+                        <td className="py-2.5 px-3 text-center border-r border-slate-200">
+                          <span className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded border ${
+                            w.isActive ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'
+                          }`}>
+                            {w.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              onClick={() => openLoginModal(w)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer"
+                            >
+                              <KeyRound className="w-3 h-3" /> {w.hasPassword ? 'Reset Login' : 'Set Login'}
+                            </button>
+                            <button
+                              onClick={() => openEditWelder(w)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 text-[11px] font-bold cursor-pointer"
+                            >
+                              <Edit2 className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              onClick={() => handleToggleWelderActive(w)}
+                              className={`px-2.5 py-1 rounded text-[11px] font-bold border cursor-pointer ${
+                                w.isActive ? 'border-rose-300 text-rose-700 bg-white hover:bg-rose-50' : 'border-emerald-300 text-emerald-800 bg-white hover:bg-emerald-50'
+                              }`}
+                            >
+                              {w.isActive ? 'Deactivate' : 'Activate'}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
