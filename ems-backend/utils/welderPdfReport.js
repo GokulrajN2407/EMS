@@ -30,30 +30,27 @@ const fmtDur = (mins) => {
   return h > 0 ? `${h}h ${rem}m` : `${rem}m`;
 };
 
-// Restrained 3-color executive corporate palette (Navy + Brand Crimson + Forest Green)
+// Classic corporate statement palette: crisp dark ink + corporate navy + subtle green/maroon for accounting status
 const C = {
-  navy: '#1E293B',       // Primary: Headers, titles, primary borders
-  navySoft: '#334155',   // Secondary table headers
-  red: '#B91C1C',        // Brand accent 1: Thin rule, Pending / Absent / Extra Adv
-  green: '#15803D',      // Brand accent 2: Net Payable / Paid / Present / Settled
-  text: '#0F172A',
-  muted: '#475569',
-  subtle: '#64748B',
-  border: '#CBD5E1',
-  borderDark: '#94A3B8',
-  rowAlt: '#F8FAFC',
-  surface: '#F1F5F9',
-  white: '#FFFFFF',
-  greenTint: '#F0FDF4',
-  redTint: '#FEF2F2'
+  ink: '#000000',
+  dark: '#111827',
+  navy: '#1B365D',
+  navySub: '#2C4A70',
+  green: '#166534',
+  maroon: '#991B1B',
+  border: '#6B7280',
+  grid: '#9CA3AF',
+  lightBg: '#F3F4F6',
+  rowTint: '#F9FAFB',
+  white: '#FFFFFF'
 };
 
 /**
- * Streams a refined executive 3-color corporate PDF payout report to an Express response.
+ * Streams a clean, real-world corporate accounting PDF statement (no decorative AI bars, zero dim text).
  */
 export function streamWelderPayoutPDF(res, data) {
   const {
-    title = 'WELDERS PAYOUT REPORT',
+    title = 'WELDERS PAYOUT STATEMENT',
     reportTypeLabel = 'Statement',
     fromDate,
     toDate,
@@ -70,7 +67,7 @@ export function streamWelderPayoutPDF(res, data) {
   const doc = new PDFDocument({
     size: 'A4',
     layout: 'landscape',
-    margins: { top: 28, bottom: 34, left: 30, right: 30 },
+    margins: { top: 28, bottom: 36, left: 30, right: 30 },
     bufferPages: true,
     info: {
       Title: title,
@@ -80,7 +77,7 @@ export function streamWelderPayoutPDF(res, data) {
 
   doc.pipe(res);
 
-  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right; // ~781.89pt
+  const pageWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   const startX = doc.page.margins.left;
   const maxY = doc.page.height - doc.page.margins.bottom - 18;
 
@@ -97,30 +94,36 @@ export function streamWelderPayoutPDF(res, data) {
       .font('Helvetica-Bold')
       .fontSize(15)
       .fillColor(C.navy)
-      .text(title, startX + 148, topY + 7, { width: pageWidth - 296, align: 'center' });
+      .text(title, startX + 148, topY + 6, { width: pageWidth - 296, align: 'center' });
 
     doc
-      .font('Helvetica')
+      .font('Helvetica-Bold')
       .fontSize(8.5)
-      .fillColor(C.muted)
-      .text('Attendance, Overtime & Advance Settlement Statement', startX + 148, topY + 27, {
+      .fillColor(C.dark)
+      .text('THE SM GROUPS  &  THE SRI TECH (CIVIL & MECHANICAL)', startX + 148, topY + 25, {
         width: pageWidth - 296,
         align: 'center'
       });
 
-    // Clean dual-line brand rule (Navy + Crimson + Green segments)
-    const lineY = topY + 50;
-    const third = pageWidth / 3;
-    doc.rect(startX, lineY, third, 2.5).fill(C.red);
-    doc.rect(startX + third, lineY, third, 2.5).fill(C.navy);
-    doc.rect(startX + third * 2, lineY, third, 2.5).fill(C.green);
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor(C.dark)
+      .text('Attendance, Overtime & Advance Settlement Statement', startX + 148, topY + 37, {
+        width: pageWidth - 296,
+        align: 'center'
+      });
 
-    return lineY + 11;
+    // Single solid corporate double-rule
+    const lineY = topY + 52;
+    doc.moveTo(startX, lineY).lineTo(startX + pageWidth, lineY).lineWidth(1.5).strokeColor(C.navy).stroke();
+    doc.moveTo(startX, lineY + 3).lineTo(startX + pageWidth, lineY + 3).lineWidth(0.5).strokeColor(C.navy).stroke();
+
+    return lineY + 12;
   };
 
   let y = drawLetterhead();
 
-  // Generated timestamp in IST (Asia/Kolkata)
   const generatedStr = new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
     day: '2-digit',
@@ -131,63 +134,70 @@ export function streamWelderPayoutPDF(res, data) {
     hour12: true
   });
 
-  // Meta strip
-  doc.rect(startX, y, pageWidth, 23).fillAndStroke(C.surface, C.border);
+  // Clean document info bar (no dim text)
+  doc.rect(startX, y, pageWidth, 22).fillAndStroke(C.lightBg, C.border);
   doc
     .font('Helvetica-Bold')
     .fontSize(8.5)
-    .fillColor(C.navy)
-    .text('Period: ', startX + 11, y + 7.5, { continued: true })
+    .fillColor(C.ink)
+    .text('Statement Period: ', startX + 10, y + 7, { continued: true })
     .font('Helvetica')
-    .fillColor(C.text)
-    .text(`${fmtDate(fromDate)}  to  ${fmtDate(toDate)}`, { continued: true })
+    .text(`${fmtDate(fromDate)} to ${fmtDate(toDate)}`, { continued: true })
     .font('Helvetica-Bold')
-    .fillColor(C.navy)
-    .text('     |     Report Type: ', { continued: true })
+    .text('      |      Type: ', { continued: true })
     .font('Helvetica')
-    .fillColor(C.text)
     .text(reportTypeLabel, { continued: true })
     .font('Helvetica-Bold')
-    .fillColor(C.navy)
-    .text('     |     Generated: ', { continued: true })
+    .text('      |      Generated: ', { continued: true })
     .font('Helvetica')
-    .fillColor(C.text)
     .text(`${generatedStr} IST`);
 
-  y += 32;
+  y += 30;
 
-  // Clean KPI cards with subtle top accent stripe (no heavy rainbow fills)
-  const kpis = [
-    { label: 'ACTIVE WELDERS', value: String(totals.activeWelders || 0), accent: C.navy, bg: C.white, valColor: C.text },
-    { label: 'DAYS WORKED', value: String(Number(totals.totalDaysWorked || 0)), accent: C.navy, bg: C.white, valColor: C.text },
-    { label: 'GROSS EARNED (INCL. OT)', value: fmtRs(totals.grossEarned), accent: C.navy, bg: C.white, valColor: C.text },
-    { label: 'TOTAL ADVANCES', value: fmtRs(totals.totalAdvances), accent: C.red, bg: C.redTint, valColor: C.red },
-    { label: 'NET PAYABLE', value: fmtRs(totals.netPayable), accent: C.green, bg: C.greenTint, valColor: C.green }
+  // Compact connected summary table (no floating colored cards, no top stripes)
+  const summaryCells = [
+    { label: 'Active Welders', value: String(totals.activeWelders || 0), color: C.ink },
+    { label: 'Total Days Worked', value: String(Number(totals.totalDaysWorked || 0)), color: C.ink },
+    { label: 'Gross Earned (incl. OT)', value: fmtRs(totals.grossEarned), color: C.ink },
+    { label: 'Total Advances', value: fmtRs(totals.totalAdvances), color: C.maroon },
+    { label: 'Net Payable', value: fmtRs(totals.netPayable), color: C.green }
   ];
-  const kpiGap = 8;
-  const kpiW = (pageWidth - kpiGap * (kpis.length - 1)) / kpis.length;
-  const kpiH = 44;
+  const cellW = pageWidth / summaryCells.length;
+  const labelH = 17;
+  const valH = 26;
 
-  kpis.forEach((k, i) => {
-    const x = startX + i * (kpiW + kpiGap);
-    doc.rect(x, y, kpiW, kpiH).fillAndStroke(k.bg, C.border);
-    doc.rect(x, y, kpiW, 3).fill(k.accent);
+  // Header row
+  doc.rect(startX, y, pageWidth, labelH).fillAndStroke(C.navy, C.navy);
+  summaryCells.forEach((sc, i) => {
+    const cx = startX + i * cellW;
     doc
       .font('Helvetica-Bold')
-      .fontSize(6.8)
-      .fillColor(C.muted)
-      .text(k.label, x + 9, y + 10, { width: kpiW - 18 });
-    doc
-      .font('Helvetica-Bold')
-      .fontSize(13)
-      .fillColor(k.valColor)
-      .text(k.value, x + 9, y + 22, { width: kpiW - 18 });
+      .fontSize(7.5)
+      .fillColor(C.white)
+      .text(sc.label.toUpperCase(), cx + 4, y + 5, { width: cellW - 8, align: 'center', lineBreak: false });
+    if (i > 0) {
+      doc.moveTo(cx, y).lineTo(cx, y + labelH).lineWidth(0.5).strokeColor(C.white).stroke();
+    }
   });
+  y += labelH;
 
-  y += kpiH + 17;
+  // Value row
+  doc.rect(startX, y, pageWidth, valH).fillAndStroke(C.white, C.border);
+  summaryCells.forEach((sc, i) => {
+    const cx = startX + i * cellW;
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(12.5)
+      .fillColor(sc.color)
+      .text(sc.value, cx + 4, y + 6.5, { width: cellW - 8, align: 'center', lineBreak: false });
+    if (i > 0) {
+      doc.moveTo(cx, y).lineTo(cx, y + valH).lineWidth(0.6).strokeColor(C.border).stroke();
+    }
+  });
+  y += valH + 18;
 
-  // Table drawing helper
-  const drawTable = (sectionNum, sectionTitle, columns, rows, totalRow = null, headerColor = C.navy) => {
+  // Crisp corporate table drawer (plain underline heading — NO left accent stripe)
+  const drawTable = (sectionTitle, columns, rows, totalRow = null, headerBg = C.navy) => {
     const ensureSpace = (needed) => {
       if (y + needed > maxY) {
         doc.addPage();
@@ -197,50 +207,51 @@ export function streamWelderPayoutPDF(res, data) {
     };
 
     const drawTableHeader = () => {
-      const h = 23;
-      doc.rect(startX, y, pageWidth, h).fillAndStroke(headerColor, headerColor);
+      const h = 22;
+      doc.rect(startX, y, pageWidth, h).fillAndStroke(headerBg, headerBg);
       let cx = startX;
-      columns.forEach((col) => {
+      columns.forEach((col, i) => {
         doc
           .font('Helvetica-Bold')
-          .fontSize(7.4)
+          .fontSize(7.5)
           .fillColor(C.white)
-          .text(col.label, cx + 5, y + 7.5, {
+          .text(col.label, cx + 5, y + 7, {
             width: col.width - 10,
             align: col.align || 'left',
             lineBreak: false
           });
-        if (cx > startX) {
-          doc.moveTo(cx, y + 3).lineTo(cx, y + h - 3).lineWidth(0.4).strokeColor('#64748B').stroke();
+        if (i > 0) {
+          doc.moveTo(cx, y).lineTo(cx, y + h).lineWidth(0.4).strokeColor('#94A3B8').stroke();
         }
         cx += col.width;
       });
       y += h;
     };
 
-    if (y + 58 > maxY) {
+    if (y + 56 > maxY) {
       doc.addPage();
       y = drawLetterhead();
     }
 
-    // Section heading
-    doc.rect(startX, y, 4, 13).fill(C.red);
+    // Plain bold section title with clean bottom underline (no side bar!)
     doc
       .font('Helvetica-Bold')
       .fontSize(9.5)
       .fillColor(C.navy)
-      .text(`${sectionNum}. ${sectionTitle}`, startX + 9, y + 1.5);
-    y += 19;
+      .text(sectionTitle, startX, y);
+    y += 14;
+    doc.moveTo(startX, y).lineTo(startX + pageWidth, y).lineWidth(1).strokeColor(C.navy).stroke();
+    y += 5;
 
     drawTableHeader();
 
     if (rows.length === 0) {
-      doc.rect(startX, y, pageWidth, 23).fillAndStroke(C.white, C.border);
+      doc.rect(startX, y, pageWidth, 22).fillAndStroke(C.white, C.grid);
       doc
         .font('Helvetica')
         .fontSize(8)
-        .fillColor(C.subtle)
-        .text('No records found for this period.', startX + 8, y + 7.5, { width: pageWidth - 16, align: 'center' });
+        .fillColor(C.dark)
+        .text('No records found for this period.', startX + 8, y + 7, { width: pageWidth - 16, align: 'center' });
       y += 28;
       return;
     }
@@ -248,24 +259,24 @@ export function streamWelderPayoutPDF(res, data) {
     rows.forEach((row, rIdx) => {
       const rowH = 20;
       ensureSpace(rowH);
-      const bg = rIdx % 2 === 1 ? C.rowAlt : C.white;
-      doc.rect(startX, y, pageWidth, rowH).fillAndStroke(bg, C.border);
+      const bg = rIdx % 2 === 1 ? C.rowTint : C.white;
+      doc.rect(startX, y, pageWidth, rowH).fillAndStroke(bg, C.grid);
       let cx = startX;
-      columns.forEach((col) => {
+      columns.forEach((col, i) => {
         const val = String(row[col.key] ?? '');
-        const textColor = typeof col.colorFn === 'function' ? col.colorFn(val, row) : col.color || C.text;
+        const textColor = typeof col.colorFn === 'function' ? col.colorFn(val, row) : col.color || C.ink;
         doc
           .font(col.bold ? 'Helvetica-Bold' : 'Helvetica')
-          .fontSize(7.8)
+          .fontSize(8)
           .fillColor(textColor)
-          .text(val, cx + 5, y + 6.2, {
+          .text(val, cx + 5, y + 6, {
             width: col.width - 10,
             align: col.align || 'left',
             lineBreak: false,
             ellipsis: true
           });
-        if (cx > startX) {
-          doc.moveTo(cx, y).lineTo(cx, y + rowH).lineWidth(0.4).strokeColor(C.border).stroke();
+        if (i > 0) {
+          doc.moveTo(cx, y).lineTo(cx, y + rowH).lineWidth(0.5).strokeColor(C.grid).stroke();
         }
         cx += col.width;
       });
@@ -278,51 +289,50 @@ export function streamWelderPayoutPDF(res, data) {
         doc.addPage();
         y = drawLetterhead();
       }
-      doc.rect(startX, y, pageWidth, th).fillAndStroke(C.surface, C.navy);
+      doc.rect(startX, y, pageWidth, th).fillAndStroke(C.lightBg, C.ink);
       let cx = startX;
-      columns.forEach((col) => {
+      columns.forEach((col, i) => {
         const val = String(totalRow[col.key] ?? '');
-        const textColor = col.totalColor || C.navy;
         doc
           .font('Helvetica-Bold')
-          .fontSize(8)
-          .fillColor(textColor)
+          .fontSize(8.2)
+          .fillColor(col.totalColor || C.ink)
           .text(val, cx + 5, y + 7, {
             width: col.width - 10,
             align: col.align || 'left',
             lineBreak: false
           });
-        if (cx > startX) {
-          doc.moveTo(cx, y).lineTo(cx, y + th).lineWidth(0.4).strokeColor(C.borderDark).stroke();
+        if (i > 0) {
+          doc.moveTo(cx, y).lineTo(cx, y + th).lineWidth(0.5).strokeColor(C.border).stroke();
         }
         cx += col.width;
       });
       y += th;
     }
 
-    y += 15;
+    y += 16;
   };
 
-  // Scale column widths cleanly to exact pageWidth (~782pt)
+  // 1. Welder-wise Payout Summary (total = 781pt)
   const summaryCols = [
-    { key: 'sno', label: '#', width: 28, align: 'center', color: C.subtle },
-    { key: 'name', label: 'WELDER NAME', width: 140, bold: true },
-    { key: 'phone', label: 'PHONE', width: 80, color: C.muted },
+    { key: 'sno', label: 'S.NO', width: 32, align: 'center' },
+    { key: 'name', label: 'WELDER NAME', width: 138, bold: true },
+    { key: 'phone', label: 'PHONE', width: 80 },
     { key: 'present', label: 'P', width: 32, align: 'center', color: C.green, bold: true },
     { key: 'half', label: 'H', width: 32, align: 'center', bold: true },
-    { key: 'absent', label: 'A', width: 32, align: 'center', color: C.red, bold: true },
-    { key: 'ot', label: 'OT (HRS)', width: 52, align: 'right' },
+    { key: 'absent', label: 'A', width: 32, align: 'center', color: C.maroon, bold: true },
+    { key: 'ot', label: 'OT HRS', width: 50, align: 'right' },
     { key: 'earned', label: 'EARNED', width: 82, align: 'right', bold: true },
-    { key: 'advance', label: 'ADVANCE', width: 82, align: 'right', color: C.red, totalColor: C.red },
+    { key: 'advance', label: 'ADVANCE', width: 82, align: 'right', color: C.maroon, totalColor: C.maroon },
     { key: 'net', label: 'NET PAYABLE', width: 84, align: 'right', bold: true, color: C.green, totalColor: C.green },
-    { key: 'extraAdv', label: 'EXTRA ADV', width: 72, align: 'right', colorFn: (v) => (v !== '-' ? C.red : C.subtle), totalColor: C.red },
+    { key: 'extraAdv', label: 'EXTRA ADV', width: 72, align: 'right', colorFn: (v) => (v !== '-' ? C.maroon : C.ink), totalColor: C.maroon },
     {
       key: 'status',
       label: 'STATUS',
       width: 65,
       align: 'center',
       bold: true,
-      colorFn: (v) => (v === 'PAID' ? C.green : v === 'PENDING' ? C.red : C.subtle)
+      colorFn: (v) => (v === 'PAID' ? C.green : v === 'PENDING' ? C.maroon : C.ink)
     }
   ];
 
@@ -356,33 +366,33 @@ export function streamWelderPayoutPDF(res, data) {
     status: ''
   };
 
-  drawTable('1', 'WELDER-WISE PAYOUT SUMMARY', summaryCols, sumTableRows, sumTotalRow, C.navy);
+  drawTable('1. WELDER-WISE PAYOUT SUMMARY', summaryCols, sumTableRows, sumTotalRow, C.navy);
 
-  // 2. Daily Attendance Detail Log
+  // 2. Attendance Detail Log
   if (attendanceDetails.length > 0 && attendanceDetails.length <= 400) {
     const attCols = [
-      { key: 'sno', label: '#', width: 28, align: 'center', color: C.subtle },
+      { key: 'sno', label: 'S.NO', width: 32, align: 'center' },
       { key: 'date', label: 'DATE', width: 82 },
-      { key: 'name', label: 'WELDER NAME', width: 146, bold: true },
+      { key: 'name', label: 'WELDER NAME', width: 142, bold: true },
       {
         key: 'status',
         label: 'STATUS',
         width: 66,
         align: 'center',
         bold: true,
-        colorFn: (v) => (v === 'Present' ? C.green : v === 'Absent' ? C.red : C.navy)
+        colorFn: (v) => (v === 'Present' ? C.green : v === 'Absent' ? C.maroon : C.ink)
       },
-      { key: 'hours', label: 'WORK HRS', width: 62, align: 'center', color: C.muted },
+      { key: 'hours', label: 'WORK HRS', width: 62, align: 'center' },
       { key: 'wage', label: 'WAGE', width: 76, align: 'right' },
       { key: 'ot', label: 'OT / EXTRA', width: 92, align: 'right' },
-      { key: 'note', label: 'NOTE / OT REMARK', width: 164, color: C.muted },
+      { key: 'note', label: 'NOTE / OT REMARK', width: 164 },
       {
         key: 'paid',
         label: 'PAID',
         width: 65,
         align: 'center',
         bold: true,
-        colorFn: (v) => (v.startsWith('YES') ? C.green : C.red)
+        colorFn: (v) => (v.startsWith('YES') ? C.green : C.maroon)
       }
     ];
 
@@ -398,24 +408,24 @@ export function streamWelderPayoutPDF(res, data) {
       paid: a.isPaid ? (a.paymentMode ? `YES (${a.paymentMode})` : 'YES') : 'NO'
     }));
 
-    drawTable('2', `ATTENDANCE DETAIL LOG (${attendanceDetails.length} Entries)`, attCols, attTableRows, null, C.navySoft);
+    drawTable(`2. ATTENDANCE DETAIL LOG (${attendanceDetails.length} Entries)`, attCols, attTableRows, null, C.navySub);
   }
 
   // 3. Advance Breakup
   const advCols = [
-    { key: 'sno', label: '#', width: 28, align: 'center', color: C.subtle },
+    { key: 'sno', label: 'S.NO', width: 32, align: 'center' },
     { key: 'date', label: 'DATE', width: 86 },
-    { key: 'name', label: 'WELDER NAME', width: 158, bold: true },
-    { key: 'mode', label: 'MODE', width: 72, align: 'center', color: C.muted },
-    { key: 'note', label: 'NOTE / REMARK', width: 265, color: C.muted },
-    { key: 'amount', label: 'AMOUNT', width: 92, align: 'right', bold: true, color: C.red, totalColor: C.red },
+    { key: 'name', label: 'WELDER NAME', width: 156, bold: true },
+    { key: 'mode', label: 'MODE', width: 72, align: 'center' },
+    { key: 'note', label: 'NOTE / REMARK', width: 263 },
+    { key: 'amount', label: 'AMOUNT', width: 92, align: 'right', bold: true, color: C.maroon, totalColor: C.maroon },
     {
       key: 'status',
       label: 'STATUS',
       width: 80,
       align: 'center',
       bold: true,
-      colorFn: (v) => (v === 'SETTLED' ? C.green : C.red)
+      colorFn: (v) => (v === 'SETTLED' ? C.green : C.maroon)
     }
   ];
 
@@ -442,44 +452,44 @@ export function streamWelderPayoutPDF(res, data) {
         }
       : null;
 
-  drawTable('3', `ADVANCE BREAKUP (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.navySoft);
+  drawTable(`3. ADVANCE BREAKUP (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.navySub);
 
   // Signatures
   if (y + 56 > doc.page.height - doc.page.margins.bottom) {
     doc.addPage();
     y = drawLetterhead();
   }
-  const sigY = Math.max(y + 28, doc.page.height - doc.page.margins.bottom - 48);
+  const sigY = Math.max(y + 30, doc.page.height - doc.page.margins.bottom - 48);
   const sigLabels = ['Prepared By', 'Verified By (Accounts)', 'Approved By (Director)'];
   const gap = 46;
   const sigW = (pageWidth - gap * 2) / 3;
   sigLabels.forEach((lbl, i) => {
     const sx = startX + i * (sigW + gap);
-    doc.moveTo(sx, sigY).lineTo(sx + sigW, sigY).lineWidth(0.9).strokeColor(C.navy).stroke();
+    doc.moveTo(sx, sigY).lineTo(sx + sigW, sigY).lineWidth(0.9).strokeColor(C.ink).stroke();
     doc
       .font('Helvetica-Bold')
-      .fontSize(8.2)
-      .fillColor(C.navy)
+      .fontSize(8.5)
+      .fillColor(C.ink)
       .text(lbl, sx, sigY + 5, { width: sigW, align: 'center' });
   });
 
-  // Footer with page numbers
+  // Footer (crisp dark text, no dim grey)
   const range = doc.bufferedPageRange();
   for (let i = 0; i < range.count; i++) {
     doc.switchToPage(range.start + i);
-    const footY = doc.page.height - 22;
-    doc.moveTo(startX, footY - 5).lineTo(startX + pageWidth, footY - 5).lineWidth(0.4).strokeColor(C.border).stroke();
+    const footY = doc.page.height - 23;
+    doc.moveTo(startX, footY - 5).lineTo(startX + pageWidth, footY - 5).lineWidth(0.5).strokeColor(C.border).stroke();
     doc
       .font('Helvetica')
-      .fontSize(7.2)
-      .fillColor(C.subtle)
+      .fontSize(7.5)
+      .fillColor(C.dark)
       .text(
-        'The SM Groups & The Sri Tech (Civil & Mechanical)  |  P = Present  •  H = Half Day  •  A = Absent  •  OT = Overtime',
+        'The SM Groups & The Sri Tech (Civil & Mechanical)  |  P = Present   H = Half Day   A = Absent   OT = Overtime',
         startX,
         footY,
         { width: pageWidth - 100, align: 'left', lineBreak: false }
       );
-    doc.text(`Page ${i + 1} of ${range.count}`, startX + pageWidth - 90, footY, {
+    doc.font('Helvetica-Bold').text(`Page ${i + 1} of ${range.count}`, startX + pageWidth - 90, footY, {
       width: 90,
       align: 'right',
       lineBreak: false
