@@ -134,7 +134,12 @@ API.interceptors.response.use(
       if (error.response.status === 401) {
         clearApiCache();
         const currentPath = window.location.pathname;
-        if (currentPath !== '/login' && !currentPath.startsWith('/verify')) {
+        if (
+          currentPath !== '/login' &&
+          !currentPath.startsWith('/verify') &&
+          !currentPath.startsWith('/welder') &&
+          !currentPath.startsWith('/scan')
+        ) {
           localStorage.removeItem('userInfo');
           window.location.href = '/login';
         }
