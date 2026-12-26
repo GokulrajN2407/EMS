@@ -85,17 +85,29 @@ const getFridayForDate = (dateStr) => {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 };
 
+const getSundayForDate = (dateStr) => {
+  const [y, m, d] = String(dateStr || getTodayStr()).split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const diff = dt.getDay() === 0 ? 0 : 7 - dt.getDay();
+  dt.setDate(dt.getDate() + diff);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+
 const getWeekEndForCycle = (dateStr, cycle) =>
-  cycle === 'sat-fri' ? getFridayForDate(dateStr) : getSaturdayForDate(dateStr);
+  cycle === 'sat-fri'
+    ? getFridayForDate(dateStr)
+    : cycle === 'mon-sun'
+    ? getSundayForDate(dateStr)
+    : getSaturdayForDate(dateStr);
 
 const WeldersAttendancePage = () => {
   const backendBase = getBackendBaseUrl();
   const [activeTab, setActiveTab] = useState('daily'); // 'daily' | 'weekly' | 'advances' | 'welders'
 
-  // Week Cycle ('sat-fri' | 'mon-sat' | 'sun-sat')
-  const [weekCycle, setWeekCycle] = useState('sat-fri');
+  // Week Cycle ('mon-sun' | 'sat-fri' | 'mon-sat' | 'sun-sat')
+  const [weekCycle, setWeekCycle] = useState('mon-sun');
   const [selectedDate, setSelectedDate] = useState(getTodayStr());
-  const [weekEnd, setWeekEnd] = useState(getFridayForDate(getTodayStr()));
+  const [weekEnd, setWeekEnd] = useState(getSundayForDate(getTodayStr()));
 
   // Data
   const [dailyRows, setDailyRows] = useState([]);
@@ -115,6 +127,7 @@ const WeldersAttendancePage = () => {
   const [advTo, setAdvTo] = useState(getTodayStr());
   const [advWelderFilter, setAdvWelderFilter] = useState('');
   const [advStatusFilter, setAdvStatusFilter] = useState('all'); // 'all' | 'pending' | 'paid'
+  const [advTypeFilter, setAdvTypeFilter] = useState('all'); // 'all' | 'daily_advance' | 'big_advance'
   const [advSearch, setAdvSearch] = useState('');
   const [editingAdvanceId, setEditingAdvanceId] = useState(null);
 
@@ -132,6 +145,7 @@ const WeldersAttendancePage = () => {
     date: getTodayStr(),
     amount: '',
     paymentMode: 'Cash',
+    entryType: 'daily_advance',
     notes: '',
     isDeducted: false
   });
@@ -170,7 +184,7 @@ const WeldersAttendancePage = () => {
     API.get('/welders/settings')
       .then((res) => {
         const c = res.data?.cycle;
-        if (c === 'sat-fri' || c === 'sun-sat' || c === 'mon-sat') {
+        if (c === 'sat-fri' || c === 'mon-sun' || c === 'sun-sat' || c === 'mon-sat') {
           setWeekCycle(c);
           setWeekEnd(getWeekEndForCycle(getTodayStr(), c));
         }
@@ -185,13 +199,15 @@ const WeldersAttendancePage = () => {
       const rows = res.data?.rows || [];
       setDailyRows(rows);
       const nextDrafts = {};
-      rows.forEach(({ welder, attendance }) => {
+      rows.forEach(({ welder, attendance, dailyPocketAdvance, otherDayAdvance }) => {
         nextDrafts[welder._id] = {
           status: attendance?.status || 'Present',
           dailyAmount:
             attendance?.dailyAmount !== undefined
               ? String(attendance.dailyAmount)
               : String(welder.defaultDailyWage || 0),
+          dailyAdvance: dailyPocketAdvance ? String(dailyPocketAdvance) : '',
+          otherDayAdvance: Number(otherDayAdvance || 0),
           notes: attendance?.notes || '',
           extraHours: attendance?.extraHours ? String(attendance.extraHours) : '',
           extraAmount: attendance?.extraAmount ? String(attendance.extraAmount) : '',
@@ -249,18 +265,27 @@ const WeldersAttendancePage = () => {
       }
       if (advWelderFilter) params.welderId = advWelderFilter;
       if (advStatusFilter !== 'all') params.status = advStatusFilter;
+      if (advTypeFilter !== 'all') params.entryType = advTypeFilter;
 
       const res = await API.get('/welders/advances', { params });
       setAdvances(res.data?.advances || []);
       setAdvancesSummary(
-        res.data?.summary || { count: 0, totalAmount: 0, paidAmount: 0, pendingAmount: 0, byWelder: [] }
+        res.data?.summary || {
+          count: 0,
+          totalAmount: 0,
+          dailyAdvancesTotal: 0,
+          bigAdvancesTotal: 0,
+          paidAmount: 0,
+          pendingAmount: 0,
+          byWelder: []
+        }
       );
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load advances');
     } finally {
       setLoadingAdvances(false);
     }
-  }, [advScope, weekEnd, weekCycle, advMonth, advFrom, advTo, advWelderFilter, advStatusFilter]);
+  }, [advScope, weekEnd, weekCycle, advMonth, advFrom, advTo, advWelderFilter, advStatusFilter, advTypeFilter]);
 
   const fetchWelders = useCallback(async () => {
     try {
@@ -292,6 +317,8 @@ const WeldersAttendancePage = () => {
       const label =
         nextCycle === 'sat-fri'
           ? 'Sat – Fri (Sunday Holiday)'
+          : nextCycle === 'mon-sun'
+          ? 'Mon – Sun (Excel Cycle)'
           : nextCycle === 'sun-sat'
           ? 'Sun – Sat'
           : 'Mon – Sat';
@@ -356,6 +383,7 @@ const WeldersAttendancePage = () => {
       fd.append('date', selectedDate);
       fd.append('status', d.status);
       fd.append('dailyAmount', d.status === 'Absent' ? '0' : String(Number(d.dailyAmount) || 0));
+      fd.append('dailyAdvance', String(Math.max(0, Number(d.dailyAdvance) || 0)));
       fd.append('extraHours', String(Math.max(0, Number(d.extraHours) || 0)));
       fd.append('extraAmount', String(Math.max(0, Number(d.extraAmount) || 0)));
       fd.append('extraRemark', d.extraRemark || '');
@@ -451,6 +479,7 @@ const WeldersAttendancePage = () => {
       date: selectedDate || getTodayStr(),
       amount: '',
       paymentMode: 'Cash',
+      entryType: 'daily_advance',
       notes: '',
       isDeducted: false
     });
@@ -464,6 +493,7 @@ const WeldersAttendancePage = () => {
       date: adv.date || getTodayStr(),
       amount: String(adv.amount || ''),
       paymentMode: adv.paymentMode || 'Cash',
+      entryType: adv.entryType || 'daily_advance',
       notes: adv.notes || '',
       isDeducted: Boolean(adv.isDeducted)
     });
@@ -737,7 +767,7 @@ const WeldersAttendancePage = () => {
               if (dr?.isSaved) savedCount += 1;
               if (st !== 'Absent') totalWages += Number(dr?.dailyAmount ?? welder.defaultDailyWage ?? 0) || 0;
               totalOt += Number(dr?.extraAmount || 0) || 0;
-              totalDayAdv += Number(dayAdvance || 0) || 0;
+              totalDayAdv += (Number(dr?.dailyAdvance || 0) || 0) + (Number(dr?.otherDayAdvance ?? dayAdvance ?? 0) || 0);
             });
 
             const pendingCount = total - savedCount;
@@ -757,31 +787,37 @@ const WeldersAttendancePage = () => {
             return (
               <>
                 {/* Top KPI Summary Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Total Welders</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
+                  <div className="px-3.5 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Welders</p>
                     <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{total}</p>
                   </div>
-                  <div className="px-4 py-3">
+                  <div className="px-3.5 py-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Present</p>
                     <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">{presentCount}</p>
                   </div>
-                  <div className="px-4 py-3">
+                  <div className="px-3.5 py-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Half Day</p>
                     <p className="text-xl font-extrabold text-amber-700 tabular-nums mt-0.5">{halfCount}</p>
                   </div>
-                  <div className="px-4 py-3">
+                  <div className="px-3.5 py-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Absent</p>
                     <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">{absentCount}</p>
                   </div>
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Day Wage + OT</p>
+                  <div className="px-3.5 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Wage + OT</p>
                     <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                       {formatINR(totalWages + totalOt)}
                     </p>
                   </div>
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Saved Status</p>
+                  <div className="px-3.5 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Daily Adv Given</p>
+                    <p className="text-xl font-extrabold text-amber-800 tabular-nums mt-0.5">
+                      {formatINR(totalDayAdv)}
+                    </p>
+                  </div>
+                  <div className="px-3.5 py-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Saved</p>
                     <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                       {savedCount}<span className="text-sm font-semibold text-slate-500"> / {total}</span>
                     </p>
@@ -902,12 +938,13 @@ const WeldersAttendancePage = () => {
                             <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
                               <th className="py-3 px-3 text-center w-10 border-r border-slate-700">#</th>
                               <th className="py-3 px-3.5 min-w-[205px] border-r border-slate-700">Welder &amp; Punch Info</th>
-                              <th className="py-3 px-2.5 text-center w-[160px] border-r border-slate-700">Status</th>
-                              <th className="py-3 px-2.5 w-[108px] border-r border-slate-700">Wage (₹)</th>
-                              <th className="py-3 px-2.5 min-w-[240px] border-r border-slate-700">Overtime (Admin Entry)</th>
-                              <th className="py-3 px-2.5 min-w-[140px] border-r border-slate-700">General Note</th>
-                              <th className="py-3 px-2.5 w-[165px] border-r border-slate-700">Proof Photos</th>
-                              <th className="py-3 px-3 text-center w-[142px]">Action</th>
+                              <th className="py-3 px-2.5 text-center w-[150px] border-r border-slate-700">Status</th>
+                              <th className="py-3 px-2.5 w-[105px] border-r border-slate-700">Wage Earned (₹)</th>
+                              <th className="py-3 px-2.5 w-[112px] border-r border-slate-700">Daily Adv (₹)</th>
+                              <th className="py-3 px-2.5 min-w-[215px] border-r border-slate-700">Overtime (Admin Entry)</th>
+                              <th className="py-3 px-2.5 min-w-[125px] border-r border-slate-700">General Note</th>
+                              <th className="py-3 px-2.5 w-[155px] border-r border-slate-700">Proof Photos</th>
+                              <th className="py-3 px-3 text-center w-[125px]">Action</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 text-xs">
@@ -1058,7 +1095,7 @@ const WeldersAttendancePage = () => {
                                     </div>
                                   </td>
 
-                                  {/* Daily Wage */}
+                                  {/* Daily Wage Earned */}
                                   <td className="py-3 px-2.5 border-r border-slate-200">
                                     <input
                                       type="number"
@@ -1066,8 +1103,44 @@ const WeldersAttendancePage = () => {
                                       disabled={d.status === 'Absent'}
                                       value={d.status === 'Absent' ? '0' : d.dailyAmount}
                                       onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
+                                      title="Full day salary earned (NOT advance)"
                                       className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:border-slate-700 disabled:bg-slate-100 disabled:text-slate-500"
                                     />
+                                    <div className="text-[10px] font-semibold text-slate-600 mt-0.5 tabular-nums">
+                                      Rate: {formatINR(welder.defaultDailyWage)}
+                                    </div>
+                                  </td>
+
+                                  {/* Daily Advance Given Today (e.g. ₹200 pocket cash) */}
+                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={d.dailyAdvance ?? ''}
+                                      placeholder="0"
+                                      onChange={(e) => updateDraft(welder._id, { dailyAdvance: e.target.value })}
+                                      title="Cash/advance given today (deducted from weekend salary)"
+                                      className="w-full px-2.5 py-1.5 rounded-md border border-amber-300 bg-amber-50/40 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:border-amber-600"
+                                    />
+                                    {(() => {
+                                      const earned =
+                                        (d.status === 'Absent' ? 0 : Number(d.dailyAmount || 0)) +
+                                        (Number(d.extraAmount || 0) || 0);
+                                      const advGiven =
+                                        (Number(d.dailyAdvance || 0) || 0) +
+                                        (Number(d.otherDayAdvance || 0) || 0);
+                                      const net = earned - advGiven;
+                                      return (
+                                        <div className="text-[10px] font-bold mt-0.5 tabular-nums leading-tight">
+                                          {d.otherDayAdvance > 0 && (
+                                            <div className="text-amber-800">+Extra {formatINR(d.otherDayAdvance)}</div>
+                                          )}
+                                          <div className={net >= 0 ? 'text-emerald-700' : 'text-rose-700'}>
+                                            {net >= 0 ? `Bal +${formatINR(net)}` : `→Adv ${formatINR(Math.abs(net))}`}
+                                          </div>
+                                        </div>
+                                      );
+                                    })()}
                                   </td>
 
                                   {/* Overtime (Admin Entry) */}
@@ -1323,26 +1396,37 @@ const WeldersAttendancePage = () => {
                                 </div>
                               )}
 
-                              <div className="grid grid-cols-2 gap-2">
+                              <div className="grid grid-cols-3 gap-2">
                                 <div>
-                                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Daily Wage (₹)</label>
+                                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Wage Earned (₹)</label>
                                   <input
                                     type="number"
                                     min="0"
                                     disabled={d.status === 'Absent'}
                                     value={d.status === 'Absent' ? '0' : d.dailyAmount}
                                     onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
-                                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-bold text-slate-900 tabular-nums disabled:bg-slate-100"
+                                    className="w-full px-2 py-1.5 rounded-md border border-slate-300 text-xs font-bold text-slate-900 tabular-nums disabled:bg-slate-100"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">General Note</label>
+                                  <label className="block text-[10px] font-bold text-amber-800 uppercase mb-1">Daily Adv (₹)</label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={d.dailyAdvance ?? ''}
+                                    placeholder="0"
+                                    onChange={(e) => updateDraft(welder._id, { dailyAdvance: e.target.value })}
+                                    className="w-full px-2 py-1.5 rounded-md border border-amber-300 bg-amber-50/40 text-xs font-bold text-slate-900 tabular-nums"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold text-slate-700 uppercase mb-1">Note</label>
                                   <input
                                     type="text"
                                     value={d.notes}
                                     placeholder="Optional..."
                                     onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
-                                    className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-900"
+                                    className="w-full px-2 py-1.5 rounded-md border border-slate-300 text-xs font-medium text-slate-900"
                                   />
                                 </div>
                               </div>
@@ -1519,7 +1603,7 @@ const WeldersAttendancePage = () => {
                             ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)}`
                             : `Ending ${weekEnd}`}
                           <span className="ml-1.5 text-xs font-semibold text-slate-600">
-                            ({weekCycle === 'sat-fri' ? 'Sat–Fri' : weekCycle === 'sun-sat' ? 'Sun–Sat' : 'Mon–Sat'})
+                            ({weekCycle === 'sat-fri' ? 'Sat–Fri' : weekCycle === 'mon-sun' ? 'Mon–Sun' : weekCycle === 'sun-sat' ? 'Sun–Sat' : 'Mon–Sat'})
                           </span>
                         </div>
                         <button
@@ -1535,6 +1619,12 @@ const WeldersAttendancePage = () => {
                     {/* Cycle Switcher + Report PDF + Mark All Paid */}
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                        <button
+                          onClick={() => handleCycleChange('mon-sun')}
+                          className={`px-3 py-1.5 cursor-pointer ${weekCycle === 'mon-sun' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}
+                        >
+                          Mon–Sun
+                        </button>
                         <button
                           onClick={() => handleCycleChange('sat-fri')}
                           className={`px-3 py-1.5 cursor-pointer ${weekCycle === 'sat-fri' ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 hover:bg-slate-100'}`}
@@ -1659,6 +1749,11 @@ const WeldersAttendancePage = () => {
                                 <div className="text-[11px] font-semibold text-slate-700 tabular-nums mt-0.5">
                                   P:{item.presentCount} · H:{item.halfDayCount} · A:{item.absentCount}
                                 </div>
+                                {item.bigAdvanceBalance > 0 && (
+                                  <div className="inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 text-[10px] font-bold text-rose-800 tabular-nums">
+                                    Big Adv Bal: {formatINR(item.bigAdvanceBalance)}
+                                  </div>
+                                )}
                               </td>
                               {item.days.map((d) => (
                                 <td
@@ -1681,6 +1776,11 @@ const WeldersAttendancePage = () => {
                                         {d.status === 'Present' ? 'P' : d.status === 'Half Day' ? 'H' : 'A'}
                                       </span>
                                       <span className="text-[11px] font-bold text-slate-900 tabular-nums">₹{d.amount}</span>
+                                      {d.dayAdvance > 0 && (
+                                        <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded px-1 tabular-nums">
+                                          Adv ₹{d.dayAdvance}
+                                        </span>
+                                      )}
                                       {(d.extraHours > 0 || d.extraAmount > 0) && (
                                         <span
                                           title={d.extraRemark || 'Overtime'}
@@ -1716,7 +1816,18 @@ const WeldersAttendancePage = () => {
                                       )}
                                     </div>
                                   ) : d.isHoliday ? (
-                                    <span className="text-[10px] font-bold text-slate-600 uppercase">Off</span>
+                                    <div className="inline-flex flex-col items-center gap-0.5">
+                                      <span className="text-[10px] font-bold text-slate-600 uppercase">Off</span>
+                                      {d.dayAdvance > 0 && (
+                                        <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded px-1 tabular-nums">
+                                          Adv ₹{d.dayAdvance}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : d.dayAdvance > 0 ? (
+                                    <span className="text-[9px] font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded px-1 tabular-nums">
+                                      Adv ₹{d.dayAdvance}
+                                    </span>
                                   ) : (
                                     <span className="text-slate-400 font-semibold">—</span>
                                   )}
@@ -1840,8 +1951,12 @@ const WeldersAttendancePage = () => {
               : advances;
 
             const shownTotal = filteredAdvances.reduce((s, a) => s + Number(a.amount || 0), 0);
-            const shownPaid = filteredAdvances.reduce((s, a) => s + (a.isDeducted ? Number(a.amount || 0) : 0), 0);
-            const shownPending = shownTotal - shownPaid;
+            const shownDaily = filteredAdvances.reduce(
+              (s, a) => s + (a.entryType === 'big_advance' || a.entryType === 'opening_balance' ? 0 : Number(a.amount || 0)),
+              0
+            );
+            const shownBig = shownTotal - shownDaily;
+            const shownPending = filteredAdvances.reduce((s, a) => s + (a.isDeducted ? 0 : Number(a.amount || 0)), 0);
 
             return (
               <>
@@ -1852,12 +1967,12 @@ const WeldersAttendancePage = () => {
                     <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{filteredAdvances.length}</p>
                   </div>
                   <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Total Advances</p>
-                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{formatINR(shownTotal)}</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Daily / Weekly Advances</p>
+                    <p className="text-xl font-extrabold text-amber-800 tabular-nums mt-0.5">{formatINR(shownDaily)}</p>
                   </div>
                   <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Paid / Settled</p>
-                    <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">{formatINR(shownPaid)}</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Big Advance Ledger</p>
+                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{formatINR(shownBig)}</p>
                   </div>
                   <div className="px-4 py-3">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Pending / Outstanding</p>
@@ -1988,13 +2103,14 @@ const WeldersAttendancePage = () => {
                         />
                       </div>
 
-                      {(advWelderFilter || advSearch || advStatusFilter !== 'all' || advScope !== 'all') && (
+                      {(advWelderFilter || advSearch || advStatusFilter !== 'all' || advTypeFilter !== 'all' || advScope !== 'all') && (
                         <button
                           type="button"
                           onClick={() => {
                             setAdvWelderFilter('');
                             setAdvSearch('');
                             setAdvStatusFilter('all');
+                            setAdvTypeFilter('all');
                             setAdvScope('all');
                           }}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
@@ -2004,25 +2120,48 @@ const WeldersAttendancePage = () => {
                       )}
                     </div>
 
-                    <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
-                      {[
-                        { id: 'all', label: 'All' },
-                        { id: 'pending', label: 'Pending' },
-                        { id: 'paid', label: 'Paid' }
-                      ].map((st) => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => setAdvStatusFilter(st.id)}
-                          className={`px-3 py-1.5 cursor-pointer transition ${
-                            advStatusFilter === st.id
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-white text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          {st.label}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                        {[
+                          { id: 'all', label: 'All Types' },
+                          { id: 'daily_advance', label: 'Daily / Weekly' },
+                          { id: 'big_advance', label: 'Big Adv' }
+                        ].map((tp) => (
+                          <button
+                            key={tp.id}
+                            type="button"
+                            onClick={() => setAdvTypeFilter(tp.id)}
+                            className={`px-2.5 py-1.5 cursor-pointer transition ${
+                              advTypeFilter === tp.id
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {tp.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
+                        {[
+                          { id: 'all', label: 'All' },
+                          { id: 'pending', label: 'Pending' },
+                          { id: 'paid', label: 'Paid' }
+                        ].map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setAdvStatusFilter(st.id)}
+                            className={`px-3 py-1.5 cursor-pointer transition ${
+                              advStatusFilter === st.id
+                                ? 'bg-slate-900 text-white'
+                                : 'bg-white text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2046,10 +2185,10 @@ const WeldersAttendancePage = () => {
                           <div className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">
                             {formatINR(bw.totalAmount)}
                           </div>
-                          <div className="text-[10px] font-semibold text-slate-600 mt-0.5 tabular-nums">
-                            {bw.count} entries
-                            {bw.pendingAmount > 0 && (
-                              <span className="text-rose-700 font-bold"> · Pend {formatINR(bw.pendingAmount)}</span>
+                          <div className="text-[10px] font-semibold text-slate-600 mt-0.5 tabular-nums space-y-0.5">
+                            <div>Daily: {formatINR(bw.dailyTotal ?? bw.totalAmount)}</div>
+                            {bw.bigTotal > 0 && (
+                              <div className="text-rose-700 font-bold">Big Adv: {formatINR(bw.bigTotal)}</div>
                             )}
                           </div>
                         </button>
@@ -2075,8 +2214,9 @@ const WeldersAttendancePage = () => {
                           <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
                             <th className="py-3 px-2.5 text-center w-10 border-r border-slate-700">#</th>
                             <th className="py-3 px-3 w-[110px] border-r border-slate-700">Date</th>
-                            <th className="py-3 px-3.5 min-w-[150px] border-r border-slate-700">Welder</th>
-                            <th className="py-3 px-3 text-right w-[115px] border-r border-slate-700">Amount</th>
+                            <th className="py-3 px-3.5 min-w-[140px] border-r border-slate-700">Welder</th>
+                            <th className="py-3 px-2.5 text-center w-[95px] border-r border-slate-700">Type</th>
+                            <th className="py-3 px-3 text-right w-[110px] border-r border-slate-700">Amount</th>
                             <th className="py-3 px-2.5 text-center w-[75px] border-r border-slate-700">Mode</th>
                             <th className="py-3 px-3.5 border-r border-slate-700">Notes / Remark</th>
                             <th className="py-3 px-3 text-center w-[115px] border-r border-slate-700">Status</th>
@@ -2094,6 +2234,17 @@ const WeldersAttendancePage = () => {
                               </td>
                               <td className="py-2.5 px-3.5 font-bold text-slate-900 border-r border-slate-200">
                                 {a.welderId?.name || 'Welder'}
+                              </td>
+                              <td className="py-2.5 px-2 text-center border-r border-slate-200">
+                                {a.entryType === 'big_advance' || a.entryType === 'opening_balance' ? (
+                                  <span className="inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-300 text-[10px] font-bold text-rose-800">
+                                    Big Adv
+                                  </span>
+                                ) : (
+                                  <span className="inline-block px-2 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-800">
+                                    Daily
+                                  </span>
+                                )}
                               </td>
                               <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-200 tabular-nums">
                                 {formatINR(a.amount)}
@@ -2143,14 +2294,16 @@ const WeldersAttendancePage = () => {
                         </tbody>
                         <tfoot>
                           <tr className="bg-slate-100 border-t-2 border-slate-400 font-extrabold text-slate-900">
-                            <td colSpan={3} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
+                            <td colSpan={4} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
                               Total ({filteredAdvances.length} Entries)
                             </td>
                             <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
                               {formatINR(shownTotal)}
                             </td>
                             <td colSpan={4} className="py-3 px-3.5 text-[11px] font-bold text-slate-800 tabular-nums">
-                              Paid: <span className="text-emerald-700">{formatINR(shownPaid)}</span>
+                              Daily: <span className="text-amber-800">{formatINR(shownDaily)}</span>
+                              {'  ·  '}
+                              Big Adv: <span className="text-slate-900">{formatINR(shownBig)}</span>
                               {'  ·  '}
                               Pending: <span className="text-rose-700">{formatINR(shownPending)}</span>
                             </td>
@@ -2405,6 +2558,34 @@ const WeldersAttendancePage = () => {
                       {mode}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Advance Type</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAdvanceForm((p) => ({ ...p, entryType: 'daily_advance' }))}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      advanceForm.entryType !== 'big_advance' && advanceForm.entryType !== 'opening_balance'
+                        ? 'bg-amber-100 text-amber-900 border-amber-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Daily / Weekly (Deduct Sat)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdvanceForm((p) => ({ ...p, entryType: 'big_advance' }))}
+                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      advanceForm.entryType === 'big_advance' || advanceForm.entryType === 'opening_balance'
+                        ? 'bg-rose-100 text-rose-900 border-rose-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Big Advance Ledger
+                  </button>
                 </div>
               </div>
 

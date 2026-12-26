@@ -67,6 +67,7 @@ export function streamWelderPayoutPDF(res, data) {
     monthlyBreakdown = [],
     attendanceDetails = [],
     advances = [],
+    bigAdvances = [],
     filename = 'welders-payout-report.pdf'
   } = data;
 
@@ -174,10 +175,11 @@ export function streamWelderPayoutPDF(res, data) {
   // Compact connected summary strip (color ONLY on top header row)
   const summaryCells = [
     { label: 'ACTIVE WELDERS', value: String(totals.activeWelders || 0) },
-    { label: 'TOTAL DAYS WORKED', value: String(Number(totals.totalDaysWorked || 0)) },
-    { label: 'GROSS EARNED (INCL. OT)', value: fmtRs(totals.grossEarned) },
-    { label: 'TOTAL ADVANCES', value: fmtRs(totals.totalAdvances) },
-    { label: 'NET PAYABLE', value: fmtRs(totals.netPayable) }
+    { label: 'DAYS WORKED', value: String(Number(totals.totalDaysWorked || 0)) },
+    { label: 'SALARY EARNED (INCL. OT)', value: fmtRs(totals.grossEarned) },
+    { label: 'DAILY ADVANCES', value: fmtRs(totals.totalAdvances) },
+    { label: 'NET PAYABLE', value: fmtRs(totals.netPayable) },
+    { label: 'EXCESS TO ADVANCE', value: fmtRs(totals.carryForward) }
   ];
   const cellW = pageWidth / summaryCells.length;
   const labelH = 19;
@@ -498,7 +500,36 @@ export function streamWelderPayoutPDF(res, data) {
         }
       : null;
 
-  drawTable(`${sectionNo++}. ADVANCE BREAKUP (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.brandGreenSub);
+  drawTable(`${sectionNo++}. DAILY / WEEKLY ADVANCES (${advances.length} Entries)`, advCols, advTableRows, advTotalRow, C.brandGreenSub);
+
+  // Separate Big Advance / Opening Balance Ledger (never double-counted in weekly deductions)
+  if (bigAdvances.length > 0) {
+    const bigAdvRows = bigAdvances.map((a, i) => ({
+      sno: i + 1,
+      date: fmtDate(a.date),
+      name: a.welderName,
+      mode: a.paymentMode || 'Cash',
+      note: a.notes || '-',
+      amount: fmtRs(a.amount),
+      status: a.isDeducted ? 'SETTLED' : 'OUTSTANDING'
+    }));
+    const bigAdvTotalRow = {
+      sno: '',
+      date: '-',
+      name: `TOTAL (${bigAdvances.length} Entries)`,
+      mode: '-',
+      note: 'Separate from weekly deductions',
+      amount: fmtRs(bigAdvances.reduce((s, a) => s + Number(a.amount || 0), 0)),
+      status: '-'
+    };
+    drawTable(
+      `${sectionNo++}. BIG ADVANCE / OPENING BALANCE LEDGER (${bigAdvances.length} Entries)`,
+      advCols,
+      bigAdvRows,
+      bigAdvTotalRow,
+      C.brandGreen
+    );
+  }
 
   // Signatures block positioned cleanly above footer
   if (y + 52 > maxY) {

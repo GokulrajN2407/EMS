@@ -28,6 +28,18 @@ const welderAdvanceSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  entryType: {
+    type: String,
+    enum: ['daily_advance', 'big_advance', 'opening_balance'],
+    default: 'daily_advance',
+    index: true
+  },
+  source: {
+    type: String,
+    enum: ['manual', 'daily_attendance', 'excel_import', 'big_advance_sheet'],
+    default: 'manual',
+    index: true
+  },
   givenBy: {
     type: mongoose.Schema.Types.ObjectId,
     default: null
