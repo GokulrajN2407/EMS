@@ -58,16 +58,21 @@ const ProductManagement = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
-  // Allow admin, inventory, inventory_manager, Deepak (TSMG018), Satyarasu to edit and manage stock
+  // Allow admin, inventory/warehouse staff, Deepak (TSMG018), Satyarasu, Praveen Kumar (TSMG023) to edit and manage stock
   const lowerName = (user?.name || '').toLowerCase();
+  const lowerDept = (user?.department || '').toLowerCase();
+  const empCode = (user?.employeeId || user?.staffId || '').toUpperCase();
   const canManage = Boolean(user && (
     user.role?.toLowerCase() === 'admin' ||
     user.role?.toLowerCase().includes('inventory') ||
     user.role?.toLowerCase().includes('manager') ||
-    user.employeeId === 'TSMG018' ||
-    user.staffId === 'TSMG018' ||
+    lowerDept.includes('inventory') ||
+    lowerDept.includes('warehouse') ||
+    empCode === 'TSMG018' ||
+    empCode === 'TSMG023' ||
     lowerName.includes('deepak') ||
-    lowerName.includes('satya')
+    lowerName.includes('satya') ||
+    lowerName.includes('praveen')
   ));
   const isAdmin = user?.role?.toLowerCase() === 'admin';
   const basePath = isAdmin ? '/admin/products' : '/employee/products';
