@@ -124,13 +124,14 @@ const MemoryGalleryPage = () => {
   };
 
   const resolveImageUrl = (url) => {
-    if (!url) return '/sample_memories/festival_rangoli_lamps.jpg';
+    if (!url) return '';
     if (url.startsWith('data:') || url.startsWith('blob:')) return url;
     if (url.startsWith('http://') || url.startsWith('https://')) return url;
     if (url.startsWith('/sample_memories/')) return url;
 
     // Route uploaded memory photos through API streaming endpoint for reliable display
-    const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const backendUrl = import.meta.env.VITE_API_URL || (isLocal ? 'http://localhost:5006/api' : 'https://api.thesmgroups.com/api');
     const cleanApi = backendUrl.replace(/\/+$/, '');
     
     if (url.includes('/memories/') || url.includes('/uploads/')) {

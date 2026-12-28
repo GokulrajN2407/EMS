@@ -146,12 +146,13 @@ const AlbumLightboxModal = ({
   };
 
   const resolveImageUrl = (url) => {
-    if (!url) return '/sample_memories/festival_rangoli_lamps.jpg';
+    if (!url) return album?.coverImage || '';
     if (url.startsWith('data:') || url.startsWith('blob:')) return url;
     if (url.startsWith('http://') || url.startsWith('https://')) return url;
     if (url.startsWith('/sample_memories/')) return url;
 
-    const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const backendUrl = import.meta.env.VITE_API_URL || (isLocal ? 'http://localhost:5006/api' : 'https://api.thesmgroups.com/api');
     const cleanApi = backendUrl.replace(/\/+$/, '');
     
     if (url.includes('/memories/') || url.includes('/uploads/')) {
@@ -432,7 +433,7 @@ const AlbumLightboxModal = ({
                     alt={currentPhoto.caption || album.title}
                     onError={(e) => {
                       e.currentTarget.onerror = null;
-                      e.currentTarget.src = '/sample_memories/festival_rangoli_lamps.jpg';
+                      if (album?.coverImage) e.currentTarget.src = album.coverImage;
                     }}
                     className="max-h-[62vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-2xl transition-transform duration-300"
                   />
@@ -506,7 +507,7 @@ const AlbumLightboxModal = ({
                     alt={`Thumbnail ${idx + 1}`}
                     onError={(e) => {
                       e.currentTarget.onerror = null;
-                      e.currentTarget.src = '/sample_memories/festival_rangoli_lamps.jpg';
+                      if (album?.coverImage) e.currentTarget.src = album.coverImage;
                     }}
                     className="w-full h-full object-cover"
                   />
