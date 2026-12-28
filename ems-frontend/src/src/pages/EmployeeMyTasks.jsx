@@ -135,6 +135,31 @@ const EmployeeMyTasks = () => {
         </div>
       )}
 
+      {/* KPI Filter Cards (Clean Subtle Color Hierarchy) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { id: 'All', label: 'Total Assigned', count: tasks.length, cls: 'bg-white border-slate-200 hover:border-slate-300', activeCls: 'border-slate-400 ring-2 ring-slate-200 shadow-sm', textCls: 'text-slate-600', numCls: 'text-slate-900', dotCls: 'bg-slate-400' },
+          { id: 'In Progress', label: 'In Progress', count: tasks.filter((t) => t.status === 'In Progress').length, cls: 'bg-sky-50/40 border-sky-200 hover:border-sky-300', activeCls: 'border-sky-400 ring-2 ring-sky-100 shadow-sm', textCls: 'text-sky-800', numCls: 'text-sky-700', dotCls: 'bg-sky-500' },
+          { id: 'Pending Review', label: 'Needs Review', count: tasks.filter((t) => t.status === 'Pending Review').length, cls: 'bg-purple-50/40 border-purple-200 hover:border-purple-300', activeCls: 'border-purple-400 ring-2 ring-purple-100 shadow-sm', textCls: 'text-purple-800', numCls: 'text-purple-700', dotCls: 'bg-purple-500' },
+          { id: 'Completed', label: 'Completed', count: tasks.filter((t) => t.status === 'Completed').length, cls: 'bg-emerald-50/40 border-emerald-200 hover:border-emerald-300', activeCls: 'border-emerald-400 ring-2 ring-emerald-100 shadow-sm', textCls: 'text-emerald-800', numCls: 'text-emerald-700', dotCls: 'bg-emerald-500' }
+        ].map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => setStatusFilter(card.id)}
+            className={`text-left rounded-2xl p-3.5 sm:p-4 border transition-all shadow-xs hover:shadow-sm cursor-pointer ${card.cls} ${
+              statusFilter === card.id ? card.activeCls : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${card.textCls}`}>{card.label}</span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${card.dotCls}`} />
+            </div>
+            <p className={`text-2xl sm:text-3xl font-extrabold tabular-nums mt-1.5 leading-none ${card.numCls}`}>{card.count}</p>
+          </button>
+        ))}
+      </div>
+
       {/* Filter Bar */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Filter Objectives:</span>

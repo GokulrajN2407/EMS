@@ -501,81 +501,81 @@ const TaskManagement = () => {
         </div>
       )}
 
-      {/* Stats Summary Bar — Clickable Filter Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* Stats Summary Bar — Clickable Filter Cards (Clean Subtle Color Hierarchy) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
           onClick={() => setStatusFilter('All')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'All' ? 'border-indigo-500 ring-2 ring-indigo-100 shadow-sm' : 'border-slate-200 hover:border-indigo-300'
+          className={`text-left bg-white rounded-2xl p-3.5 sm:p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            statusFilter === 'All'
+              ? 'border-slate-400 ring-2 ring-slate-200 shadow-sm'
+              : 'border-slate-200 hover:border-slate-300'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider truncate">Total Tasks</span>
-            <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              <Layers className="w-4.5 h-4.5" />
-            </div>
+            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wide truncate">Total Tasks</span>
+            <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
           </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{totalTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Show all tasks</p>
+          <div className="mt-1.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums leading-none">{totalTasks}</span>
+            <p className="text-[11px] font-medium text-slate-500 mt-1 truncate">Show all tasks</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setStatusFilter('Pending Review')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'Pending Review' ? 'border-purple-500 ring-2 ring-purple-100 shadow-sm' : 'border-slate-200 hover:border-purple-300'
+          className={`text-left bg-purple-50/40 rounded-2xl p-3.5 sm:p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            statusFilter === 'Pending Review'
+              ? 'border-purple-400 ring-2 ring-purple-100 shadow-sm'
+              : 'border-purple-200 hover:border-purple-300'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider truncate">Needs Review</span>
-            <div className="w-9 h-9 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-              <Clock className="w-4.5 h-4.5" />
-            </div>
+            <span className="text-[11px] font-bold text-purple-800 uppercase tracking-wide truncate">Needs Review</span>
+            <span className={`w-2 h-2 rounded-full bg-purple-500 shrink-0 ${reviewTasks > 0 ? 'animate-pulse' : ''}`} />
           </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{reviewTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Waiting for approval</p>
+          <div className="mt-1.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-purple-700 tabular-nums leading-none">{reviewTasks}</span>
+            <p className="text-[11px] font-medium text-purple-700/80 mt-1 truncate">Waiting for approval</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setStatusFilter('In Progress')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'In Progress' ? 'border-sky-500 ring-2 ring-sky-100 shadow-sm' : 'border-slate-200 hover:border-sky-300'
+          className={`text-left bg-sky-50/40 rounded-2xl p-3.5 sm:p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            statusFilter === 'In Progress'
+              ? 'border-sky-400 ring-2 ring-sky-100 shadow-sm'
+              : 'border-sky-200 hover:border-sky-300'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-sky-700 uppercase tracking-wider truncate">In Progress</span>
-            <div className="w-9 h-9 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4.5 h-4.5" />
-            </div>
+            <span className="text-[11px] font-bold text-sky-800 uppercase tracking-wide truncate">In Progress</span>
+            <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
           </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{inProgressTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Team working on it</p>
+          <div className="mt-1.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-sky-700 tabular-nums leading-none">{inProgressTasks}</span>
+            <p className="text-[11px] font-medium text-sky-700/80 mt-1 truncate">Team working on it</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setStatusFilter('Completed')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'Completed' ? 'border-emerald-500 ring-2 ring-emerald-100 shadow-sm' : 'border-slate-200 hover:border-emerald-300'
+          className={`text-left bg-emerald-50/40 rounded-2xl p-3.5 sm:p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            statusFilter === 'Completed'
+              ? 'border-emerald-400 ring-2 ring-emerald-100 shadow-sm'
+              : 'border-emerald-200 hover:border-emerald-300'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider truncate">Completed</span>
-            <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4.5 h-4.5" />
-            </div>
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide truncate">Completed</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
           </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{completedTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Approved &amp; delivered</p>
+          <div className="mt-1.5">
+            <span className="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums leading-none">{completedTasks}</span>
+            <p className="text-[11px] font-medium text-emerald-700/80 mt-1 truncate">Approved &amp; delivered</p>
           </div>
         </button>
       </div>
