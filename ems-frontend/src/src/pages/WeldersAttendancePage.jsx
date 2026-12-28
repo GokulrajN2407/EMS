@@ -1311,42 +1311,60 @@ const WeldersAttendancePage = () => {
 
             return (
               <>
-                {/* Weekly KPI Cards (Matching EMS Light Style) */}
+                {/* Weekly KPI Cards (Clean Subtle Color Hierarchy) */}
                 {weeklyData?.totals && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Welders</p>
-                      <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Welders</p>
+                        <span className="w-2 h-2 rounded-full bg-slate-400" />
+                      </div>
+                      <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">
                         {weeklyData.totals.activeWelders}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Days Worked</p>
-                      <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="bg-slate-50/60 border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-700">Days Worked</p>
+                        <span className="w-2 h-2 rounded-full bg-slate-500" />
+                      </div>
+                      <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">
                         {weeklyData.totals.totalDaysWorked}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Gross Earned</p>
-                      <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="bg-blue-50/35 border border-blue-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-blue-800">Gross Earned</p>
+                        <span className="w-2 h-2 rounded-full bg-blue-500" />
+                      </div>
+                      <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">
                         {formatINR(weeklyData.totals.grossEarned)}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allow + Adv</p>
-                      <p className="text-xl font-bold text-amber-800 tabular-nums mt-1">
+                    <div className="bg-amber-50/45 border border-amber-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allow + Adv</p>
+                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      </div>
+                      <p className="text-2xl font-extrabold text-amber-800 tabular-nums mt-1 leading-none">
                         {formatINR(weeklyData.totals.totalAdvances)}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Net Payable</p>
-                      <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">
+                    <div className="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Net Payable</p>
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      </div>
+                      <p className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-1 leading-none">
                         {formatINR(weeklyData.totals.netPayable)}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Extra Adv (Carry)</p>
-                      <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">
+                    <div className="bg-rose-50/40 border border-rose-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-rose-800">Extra Adv (Carry)</p>
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      </div>
+                      <p className="text-2xl font-extrabold text-rose-700 tabular-nums mt-1 leading-none">
                         {formatINR(carryTotal)}
                       </p>
                     </div>
@@ -1722,23 +1740,35 @@ const WeldersAttendancePage = () => {
 
             return (
               <>
-                {/* Advances KPI Cards (Matching EMS Light Style) */}
+                {/* Advances KPI Cards (Clean Subtle Color Hierarchy) */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Total Entries</p>
-                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{filteredAdvances.length}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Total Entries</p>
+                      <span className="w-2 h-2 rounded-full bg-slate-400" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">{filteredAdvances.length}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allowance &amp; Daily Adv</p>
-                    <p className="text-2xl font-bold text-amber-700 tabular-nums mt-1">{formatINR(shownDaily)}</p>
+                  <div className="bg-amber-50/45 border border-amber-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allowance &amp; Daily Adv</p>
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-amber-800 tabular-nums mt-1 leading-none">{formatINR(shownDaily)}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-800">Big Advance Ledger</p>
-                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{formatINR(shownBig)}</p>
+                  <div className="bg-blue-50/35 border border-blue-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-blue-800">Big Advance Ledger</p>
+                      <span className="w-2 h-2 rounded-full bg-blue-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">{formatINR(shownBig)}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Pending / Outstanding</p>
-                    <p className="text-2xl font-bold text-rose-700 tabular-nums mt-1">{formatINR(shownPending)}</p>
+                  <div className="bg-rose-50/40 border border-rose-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-rose-800">Pending / Outstanding</p>
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-rose-700 tabular-nums mt-1 leading-none">{formatINR(shownPending)}</p>
                   </div>
                 </div>
 
@@ -2059,28 +2089,40 @@ const WeldersAttendancePage = () => {
       {/* TAB 4: WELDERS LIST */}
       {activeTab === 'welders' && (
         <div className="space-y-4">
-          {/* Welders Summary Strip */}
+                {/* Welders Summary Strip (Clean Subtle Color Hierarchy) */}
           {weldersList.length > 0 && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Total Welders</p>
-                <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{weldersList.length}</p>
+              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Total Welders</p>
+                  <span className="w-2 h-2 rounded-full bg-slate-400" />
+                </div>
+                <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">{weldersList.length}</p>
               </div>
-              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Active</p>
-                <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">
+              <div className="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Active</p>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                </div>
+                <p className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-1 leading-none">
                   {weldersList.filter((w) => w.isActive).length}
                 </p>
               </div>
-              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Inactive</p>
-                <p className="text-2xl font-bold text-slate-800 tabular-nums mt-0.5">
+              <div className="bg-slate-50/60 border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Inactive</p>
+                  <span className="w-2 h-2 rounded-full bg-slate-400" />
+                </div>
+                <p className="text-2xl font-extrabold text-slate-700 tabular-nums mt-1 leading-none">
                   {weldersList.filter((w) => !w.isActive).length}
                 </p>
               </div>
-              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Portal Ready</p>
-                <p className="text-2xl font-bold text-blue-700 tabular-nums mt-0.5">
+              <div className="bg-blue-50/35 border border-blue-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-blue-800">Portal Ready</p>
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                </div>
+                <p className="text-2xl font-extrabold text-blue-700 tabular-nums mt-1 leading-none">
                   {weldersList.filter((w) => w.hasPassword).length}
                 </p>
               </div>
@@ -2100,46 +2142,50 @@ const WeldersAttendancePage = () => {
               {weldersList.map((w) => (
                 <div
                   key={w._id}
-                  className={`bg-white border rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3 transition-colors hover:border-slate-300 ${
-                    w.isActive ? 'border-slate-300' : 'border-slate-300 bg-slate-50/50'
+                  className={`bg-white border rounded-2xl overflow-hidden shadow-xs hover:shadow-sm flex flex-col justify-between transition-all ${
+                    w.isActive ? 'border-slate-300' : 'border-slate-200 opacity-90'
                   }`}
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className={`px-4 py-3 border-b flex items-start justify-between gap-2 ${
+                      w.isActive ? 'bg-slate-100 border-slate-300' : 'bg-slate-50 border-slate-200'
+                    }`}>
                       <div className="min-w-0">
-                        <h3 className="text-base font-bold text-slate-900 truncate">{w.name}</h3>
-                        <p className="text-xs font-medium text-slate-700 mt-0.5 tabular-nums">
-                          Login ID / Phone: <span className="text-slate-700 font-semibold">{w.loginId || w.phone || 'Not set'}</span>
+                        <h3 className="text-sm font-bold text-slate-900 truncate">{w.name}</h3>
+                        <p className="text-[11px] font-medium text-slate-700 mt-0.5 tabular-nums">
+                          Login ID: <span className="text-slate-900 font-semibold">{w.loginId || w.phone || 'Not set'}</span>
                         </p>
                       </div>
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
                         w.isActive
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-400'
-                          : 'bg-slate-100 text-slate-800 border-slate-300'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                          : 'bg-slate-100 text-slate-700 border-slate-300'
                       }`}>
                         {w.isActive ? 'Active' : 'Inactive'}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-900 tabular-nums">
-                        {formatINR(w.defaultDailyWage)}<span className="text-slate-700 font-medium">/day</span>
-                      </span>
-                      <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-xl border ${
-                        w.hasPassword
-                          ? 'bg-blue-50 text-blue-700 border-blue-400'
-                          : 'bg-amber-50 text-amber-700 border-amber-400'
-                      }`}>
-                        {w.hasPassword ? 'Login Ready' : 'No Password'}
-                      </span>
-                    </div>
+                    <div className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 tabular-nums">
+                          {formatINR(w.defaultDailyWage)}<span className="text-slate-600 font-medium">/day</span>
+                        </span>
+                        <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-xl border ${
+                          w.hasPassword
+                            ? 'bg-blue-50/70 text-blue-800 border-blue-200'
+                            : 'bg-amber-50/70 text-amber-800 border-amber-200'
+                        }`}>
+                          {w.hasPassword ? 'Login Ready' : 'No Password'}
+                        </span>
+                      </div>
 
-                    {w.notes && (
-                      <p className="text-xs text-slate-800 line-clamp-2">{w.notes}</p>
-                    )}
+                      {w.notes && (
+                        <p className="text-xs text-slate-700 line-clamp-2">{w.notes}</p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-300">
+                  <div className="grid grid-cols-3 gap-2 px-4 py-3 bg-slate-50/60 border-t border-slate-200">
                     <button
                       onClick={() => openLoginModal(w)}
                       className="py-1.5 px-2 rounded-xl border border-blue-400 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
