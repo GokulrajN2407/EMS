@@ -796,40 +796,61 @@ const WeldersAttendancePage = () => {
 
             return (
               <>
-                {/* Top KPI Summary Cards (Matching EMS Light Style) */}
+                {/* Top KPI Summary Cards (Clean Subtle Color Hierarchy) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Welders</p>
-                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{total}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Welders</p>
+                      <span className="w-2 h-2 rounded-full bg-slate-400" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">{total}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Present</p>
-                    <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">{presentCount}</p>
+                  <div className="bg-emerald-50/40 border border-emerald-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Present</p>
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-1 leading-none">{presentCount}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Half Day</p>
-                    <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">{halfCount}</p>
+                  <div className="bg-amber-50/40 border border-amber-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Half Day</p>
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-amber-700 tabular-nums mt-1 leading-none">{halfCount}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Absent</p>
-                    <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">{absentCount}</p>
+                  <div className="bg-rose-50/40 border border-rose-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-rose-800">Absent</p>
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-rose-700 tabular-nums mt-1 leading-none">{absentCount}</p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Wage + OT</p>
-                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                  <div className="bg-blue-50/35 border border-blue-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-blue-800">Wage + OT</p>
+                      <span className="w-2 h-2 rounded-full bg-blue-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">
                       {formatINR(totalWages + totalOt)}
                     </p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Daily Allowance</p>
-                    <p className="text-xl font-bold text-amber-800 tabular-nums mt-1">
+                  <div className="bg-amber-50/45 border border-amber-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allowance</p>
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    </div>
+                    <p className="text-2xl font-extrabold text-amber-800 tabular-nums mt-1 leading-none">
                       {formatINR(totalDayAdv)}
                     </p>
                   </div>
-                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm col-span-2 sm:col-span-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Saved</p>
-                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
-                      {savedCount}<span className="text-sm font-medium text-slate-800"> / {total}</span>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition-shadow col-span-2 sm:col-span-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Saved</p>
+                      <span className={`w-2 h-2 rounded-full ${savedCount === total && total > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                    </div>
+                    <p className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 leading-none">
+                      {savedCount}<span className="text-sm font-semibold text-slate-500"> / {total}</span>
                     </p>
                   </div>
                 </div>
@@ -988,6 +1009,11 @@ const WeldersAttendancePage = () => {
                                 {dayAdvance > 0 && (
                                   <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-400 text-[11px] font-bold tabular-nums">
                                     Allowance: {formatINR(dayAdvance)}
+                                  </span>
+                                )}
+                                {d.stoveModel && (
+                                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-semibold max-w-[200px] truncate" title={d.stoveModel}>
+                                    {d.stoveModel}
                                   </span>
                                 )}
                               </div>
