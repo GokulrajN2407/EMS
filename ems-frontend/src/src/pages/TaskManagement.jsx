@@ -883,47 +883,68 @@ const TaskManagement = () => {
               ? 'text-amber-700 font-semibold'
               : 'text-slate-600 font-medium';
 
+          const headerTintClass =
+            task.status === 'Pending Review'
+              ? 'bg-purple-50/45 border-purple-200/80'
+              : task.status === 'In Progress'
+              ? 'bg-sky-50/40 border-sky-200/80'
+              : task.status === 'Completed'
+              ? 'bg-emerald-50/45 border-emerald-200/80'
+              : task.status === 'Pending'
+              ? 'bg-amber-50/45 border-amber-200/80'
+              : 'bg-slate-50 border-slate-200';
+
+          const priorityPillClass =
+            task.priority === 'Urgent'
+              ? 'bg-rose-50 text-rose-700 border-rose-200 font-bold'
+              : task.priority === 'High'
+              ? 'bg-amber-50 text-amber-800 border-amber-200 font-bold'
+              : task.priority === 'Medium'
+              ? 'bg-white text-slate-700 border-slate-200 font-semibold'
+              : 'bg-slate-100 text-slate-600 border-slate-200 font-medium';
+
           const statusText =
             task.status === 'Pending Review' ? 'Needs Review' : task.status;
 
           return (
             <div
               key={task._id}
-              className="group bg-white rounded-xl border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.05)] hover:shadow-[0_6px_18px_rgba(15,23,42,0.08)] hover:border-slate-300 transition-all flex flex-col h-full relative"
+              className="group bg-white rounded-2xl border border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col h-full relative overflow-hidden"
             >
-              {/* Card Body */}
-              <div className="p-5 flex flex-col flex-1">
-                {/* Top Meta & Actions */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs min-w-0">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className={`w-2 h-2 rounded-full shrink-0 ${priorityDotClass}`} />
-                      <span className={priorityTextClass}>{task.priority}</span>
-                    </span>
-                    <span className="text-slate-300">|</span>
-                    <span className="font-semibold text-slate-700 tabular-nums">{task.points} pts</span>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => openEditModal(task)}
-                      className="p-1.5 text-slate-500 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition cursor-pointer"
-                      title="Edit Task"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setDeleteTaskObj(task)}
-                      className="p-1.5 text-slate-500 hover:text-red-700 bg-slate-50 hover:bg-red-50 border border-slate-200 hover:border-red-200 rounded-lg transition cursor-pointer"
-                      title="Delete Task"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+              {/* Top Meta Strip & Actions */}
+              <div className={`px-4 py-2.5 border-b flex items-center justify-between gap-2 ${headerTintClass}`}>
+                <div className="flex items-center gap-1.5 text-[11px] min-w-0">
+                  <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${priorityPillClass}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${priorityDotClass}`} />
+                    <span>{task.priority}</span>
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50/80 text-amber-800 border border-amber-200 font-bold tabular-nums">
+                    +{task.points} pts
+                  </span>
                 </div>
 
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => openEditModal(task)}
+                    className="p-1.5 text-slate-500 hover:text-slate-900 bg-white/90 hover:bg-white border border-slate-200 rounded-lg transition cursor-pointer"
+                    title="Edit Task"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setDeleteTaskObj(task)}
+                    className="p-1.5 text-slate-500 hover:text-rose-700 bg-white/90 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-lg transition cursor-pointer"
+                    title="Delete Task"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Card Body */}
+              <div className="p-4 flex flex-col flex-1">
                 {/* Title & Description */}
-                <div className="mt-3 flex-1">
+                <div className="flex-1">
                   <h3
                     className="font-bold text-[15px] text-slate-900 leading-snug line-clamp-2"
                     title={task.title}
@@ -931,7 +952,7 @@ const TaskManagement = () => {
                     {task.title}
                   </h3>
                   {task.description && (
-                    <p className="text-[13px] text-slate-500 mt-1.5 line-clamp-2 leading-relaxed">
+                    <p className="text-[13px] text-slate-600 mt-1.5 line-clamp-2 leading-relaxed">
                       {task.description}
                     </p>
                   )}
@@ -943,20 +964,24 @@ const TaskManagement = () => {
                     <div className="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
                       {(task.assignedTo?.name || task.department || 'U').charAt(0).toUpperCase()}
                     </div>
-                    <span className="font-semibold text-slate-800 break-words">
+                    <span className="font-semibold text-slate-800 truncate" title={task.assignedTo?.name || task.department || 'Unassigned'}>
                       {task.assignedTo?.name || task.department || 'Unassigned'}
                     </span>
                   </div>
 
-                  <div className={`inline-flex items-center gap-1.5 shrink-0 font-semibold tabular-nums ${overdue ? 'text-red-700' : 'text-slate-600'}`}>
-                    <Calendar className={`w-3.5 h-3.5 ${overdue ? 'text-red-600' : 'text-slate-400'}`} />
+                  <div className={`inline-flex items-center gap-1 shrink-0 text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-full border ${
+                    overdue
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }`}>
+                    <Calendar className={`w-3 h-3 ${overdue ? 'text-rose-600' : 'text-slate-400'}`} />
                     <span>{overdue ? `Overdue · ${dueLabel}` : `Due ${dueLabel}`}</span>
                   </div>
                 </div>
 
                 {task.createdAt && (
-                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-                    <Clock className="w-3 h-3 text-slate-500 shrink-0" />
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                    <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                     <span>Assigned: {formatAssignedDateTime(task.createdAt)}</span>
                   </div>
                 )}
@@ -964,12 +989,12 @@ const TaskManagement = () => {
                 {isMainAdmin && (() => {
                   const pm = getLatestProofMeta(task);
                   return (
-                    <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] space-y-1 text-slate-700">
-                      <div>
+                    <div className="mt-3 px-3 py-2 rounded-xl bg-slate-50/90 border border-slate-200/80 text-[11px] space-y-1 text-slate-700">
+                      <div className="truncate" title={task.assignedByName || 'Admin'}>
                         <span className="font-semibold text-slate-900">Assigned by:</span>{' '}
                         {task.assignedByName || 'Admin'}
                       </div>
-                      <div>
+                      <div className="truncate">
                         <span className="font-semibold text-slate-900">Proof by:</span>{' '}
                         {pm ? (
                           <span className="font-semibold text-emerald-700">
@@ -977,11 +1002,11 @@ const TaskManagement = () => {
                             {pm.uploadedAt ? ` · ${formatAssignedDateTime(pm.uploadedAt)}` : ''}
                           </span>
                         ) : (
-                          <span className="font-medium text-rose-600">Not uploaded yet</span>
+                          <span className="font-semibold text-rose-600">Not uploaded yet</span>
                         )}
                       </div>
                       {task.status === 'Completed' && (
-                        <div className="font-semibold text-emerald-700">
+                        <div className="font-semibold text-emerald-700 truncate">
                           Completed{task.approvedByName ? ` · Approved by ${task.approvedByName}` : ''}
                           {task.completedAt ? ` (${formatAssignedDateTime(task.completedAt)})` : ''}
                         </div>
@@ -990,9 +1015,9 @@ const TaskManagement = () => {
                   );
                 })()}
 
-                {/* Tactile Clickable File Buttons */}
+                {/* Single-Row Compact File Buttons */}
                 {(task.referenceDocs?.length > 0 || task.attachments?.length > 0 || task.status !== 'Completed') && (
-                  <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                  <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center gap-1.5 flex-wrap">
                     {task.referenceDocs?.length > 0 && (
                       <button
                         type="button"
@@ -1001,12 +1026,12 @@ const TaskManagement = () => {
                           setDocRemark('');
                           setViewTaskDocs({ ...task, _viewerMode: 'reference', _viewerDocs: task.referenceDocs });
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-300 text-slate-800 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-800 text-[11px] font-semibold whitespace-nowrap transition cursor-pointer"
                         title="View reference documents"
                       >
-                        <Paperclip className="w-3.5 h-3.5 text-slate-500" />
-                        <span>View Ref</span>
-                        <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
+                        <Paperclip className="w-3 h-3 text-slate-500 shrink-0" />
+                        <span>Ref</span>
+                        <span className="px-1.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
                           {task.referenceDocs.length}
                         </span>
                       </button>
@@ -1019,12 +1044,12 @@ const TaskManagement = () => {
                           setDocRemark(task.attachments[0]?.remark || '');
                           setViewTaskDocs({ ...task, _viewerMode: 'proof', _viewerDocs: task.attachments });
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 active:scale-[0.98] border border-slate-300 hover:border-emerald-400 text-slate-900 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50/70 hover:bg-emerald-50 active:scale-[0.98] border border-emerald-200 text-emerald-900 text-[11px] font-semibold whitespace-nowrap transition cursor-pointer"
                         title="View uploaded proof documents"
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>View Proof</span>
-                        <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>Proof</span>
+                        <span className="px-1.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                           {task.attachments.length}
                         </span>
                       </button>
@@ -1036,10 +1061,10 @@ const TaskManagement = () => {
                           setUploadPreviews([]);
                           setUploadModalTask(task);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-[0.98] border border-slate-300 text-slate-800 text-xs font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-[0.98] border border-slate-200 text-slate-800 text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ml-auto"
                         title="Upload proof files"
                       >
-                        <UploadCloud className="w-3.5 h-3.5 text-slate-600" />
+                        <UploadCloud className="w-3 h-3 text-slate-600 shrink-0" />
                         <span>Add Proof</span>
                       </button>
                     )}
@@ -1048,14 +1073,14 @@ const TaskManagement = () => {
               </div>
 
               {/* Balanced Tactile Action Footer */}
-              <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 rounded-b-xl">
+              <div className="px-4 py-3 bg-slate-50/80 border-t border-slate-200/80">
                 {task.status === 'Pending Review' ? (
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => requestStatusChange(task, 'In Progress', 'revise')}
                       disabled={updatingTaskId === task._id}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-slate-800 bg-white border border-slate-300 shadow-[0_1px_2px_rgba(15,23,42,0.07)] hover:bg-amber-50 hover:border-amber-400 hover:text-amber-900 active:scale-[0.98] transition cursor-pointer disabled:opacity-60"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-50/80 border border-amber-200 hover:bg-amber-100 hover:border-amber-300 active:scale-[0.98] transition cursor-pointer disabled:opacity-60"
                     >
                       <Ban className="w-3.5 h-3.5 text-amber-600" />
                       <span>Revise</span>
@@ -1064,7 +1089,7 @@ const TaskManagement = () => {
                       type="button"
                       onClick={() => requestStatusChange(task, 'Completed', 'approve')}
                       disabled={updatingTaskId === task._id}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white bg-slate-900 border border-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.22)] hover:bg-emerald-700 hover:border-emerald-700 active:scale-[0.98] transition cursor-pointer disabled:opacity-60"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 border border-emerald-600 hover:bg-emerald-700 hover:border-emerald-700 shadow-xs active:scale-[0.98] transition cursor-pointer disabled:opacity-60"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{updatingTaskId === task._id ? 'Saving...' : 'Approve'}</span>
@@ -1140,11 +1165,11 @@ const TaskManagement = () => {
         // When viewing 'All', group cleanly by status so large task lists never feel messy
         if (statusFilter === 'All') {
           const groups = [
-            { key: 'Pending Review', label: 'Needs Review', dot: 'bg-purple-500', desc: 'Waiting for your approval' },
-            { key: 'In Progress', label: 'In Progress', dot: 'bg-sky-500', desc: 'Currently active' },
-            { key: 'Pending', label: 'Pending', dot: 'bg-amber-500', desc: 'Not started yet' },
-            { key: 'Completed', label: 'Completed', dot: 'bg-emerald-500', desc: 'Approved & delivered' },
-            { key: 'Cancelled', label: 'Cancelled', dot: 'bg-slate-400', desc: 'Stopped / archived' }
+            { key: 'Pending Review', label: 'Needs Review', dot: 'bg-purple-500', barCls: 'bg-purple-50/45 border-purple-200 hover:border-purple-300', badgeCls: 'bg-purple-100 text-purple-800', desc: 'Waiting for your approval' },
+            { key: 'In Progress', label: 'In Progress', dot: 'bg-sky-500', barCls: 'bg-sky-50/40 border-sky-200 hover:border-sky-300', badgeCls: 'bg-sky-100 text-sky-800', desc: 'Currently active' },
+            { key: 'Pending', label: 'Pending', dot: 'bg-amber-500', barCls: 'bg-amber-50/45 border-amber-200 hover:border-amber-300', badgeCls: 'bg-amber-100 text-amber-800', desc: 'Not started yet' },
+            { key: 'Completed', label: 'Completed', dot: 'bg-emerald-500', barCls: 'bg-emerald-50/45 border-emerald-200 hover:border-emerald-300', badgeCls: 'bg-emerald-100 text-emerald-800', desc: 'Approved & delivered' },
+            { key: 'Cancelled', label: 'Cancelled', dot: 'bg-slate-400', barCls: 'bg-slate-50 border-slate-200 hover:border-slate-300', badgeCls: 'bg-slate-200 text-slate-700', desc: 'Stopped / archived' }
           ]
             .map((g) => ({ ...g, items: filteredTasks.filter((t) => t.status === g.key) }))
             .filter((g) => g.items.length > 0);
@@ -1158,19 +1183,19 @@ const TaskManagement = () => {
                     <button
                       type="button"
                       onClick={() => setCollapsedSections((prev) => ({ ...prev, [g.key]: !prev[g.key] }))}
-                      className="w-full flex items-center justify-between gap-3 px-4 py-2.5 bg-white border border-slate-300 hover:border-slate-500 rounded-xl shadow-2xs transition text-left cursor-pointer"
+                      className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 border rounded-2xl shadow-xs transition text-left cursor-pointer ${g.barCls}`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${g.dot}`} />
                         <h2 className="text-sm font-bold text-slate-900">{g.label}</h2>
-                        <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-800 text-[11px] font-bold">
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${g.badgeCls}`}>
                           {g.items.length}
                         </span>
-                        <span className="text-xs text-slate-500 hidden sm:inline">— {g.desc}</span>
+                        <span className="text-xs text-slate-600 hidden sm:inline">— {g.desc}</span>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 shrink-0">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/80 border border-slate-200 text-[11px] font-semibold text-slate-700 shrink-0">
                         {isCollapsed ? 'Show' : 'Hide'}
-                        <ChevronDown className={`w-4 h-4 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
+                        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} />
                       </span>
                     </button>
 
