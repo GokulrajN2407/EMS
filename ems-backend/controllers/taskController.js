@@ -1,6 +1,94 @@
 import Task from '../models/Task.js';
 import Employee from '../models/Employee.js';
+import Admin from '../models/Admin.js';
 import ActivityLog from '../models/ActivityLog.js';
+
+// Helper: enrich task(s) with full admin-only audit fields (who assigned, who uploaded proof, who approved)
+// For non-admins, strips audit-only fields so only main admin sees them.
+const decorateTasksForRole = async (tasks, isAdmin) => {
+  const list = Array.isArray(tasks) ? tasks : [tasks];
+  if (!isAdmin) {
+    return list.map((raw) => {
+      const t = raw?.toObject ? raw.toObject() : { ...raw };
+      delete t.assignedByName;
+      delete t.assignedByRole;
+      delete t.approvedByName;
+      delete t.approvedAt;
+      if (Array.isArray(t.attachments)) {
+        t.attachments = t.attachments.map(({ uploadedByName, uploadedByRole, uploadedAt, ...rest }) => rest);
+      }
+      return t;
+    });
+  }
+
+  // Build creator lookup for legacy tasks missing assignedByName
+  const missingCreatorIds = [
+    ...new Set(
+      list
+        .filter((t) => !t?.assignedByName && t?.createdBy)
+        .map((t) => String(t.createdBy?._id || t.createdBy))
+    )
+  ];
+
+  const creatorMap = new Map();
+  if (missingCreatorIds.length > 0) {
+    const [admins, emps] = await Promise.all([
+      Admin.find({ _id: { $in: missingCreatorIds } }).select('name email role').lean(),
+      Employee.find({ _id: { $in: missingCreatorIds } }).select('name employeeId role department').lean()
+    ]);
+    admins.forEach((a) => creatorMap.set(String(a._id), { name: a.name || a.email || 'Admin', role: 'admin' }));
+    emps.forEach((e) => creatorMap.set(String(e._id), { name: `${e.name}${e.employeeId ? ` (${e.employeeId})` : ''}`, role: 'employee' }));
+  }
+
+  // Also check ActivityLog for legacy proof uploads missing uploadedByName
+  const legacyProofTaskIds = list
+    .filter((t) => Array.isArray(t?.attachments) && t.attachments.some((a) => !a?.uploadedByName))
+    .map((t) => t._id);
+
+  const proofLogMap = new Map();
+  if (legacyProofTaskIds.length > 0) {
+    const logs = await ActivityLog.find({
+      taskId: { $in: legacyProofTaskIds },
+      $or: [{ action: 'Updated Task Status' }, { description: /Pending Review|proof/i }]
+    })
+      .sort({ createdAt: -1 })
+      .select('taskId performedBy description createdAt')
+      .lean();
+    for (const log of logs) {
+      const k = String(log.taskId);
+      if (!proofLogMap.has(k) && /Pending Review|proof/i.test(log.description || '')) {
+        proofLogMap.set(k, {
+          name: String(log.performedBy || '').replace(/^(Admin|Employee):\s*/i, '').trim(),
+          at: log.createdAt
+        });
+      }
+    }
+  }
+
+  return list.map((raw) => {
+    const t = raw?.toObject ? raw.toObject() : { ...raw };
+    const creatorInfo = creatorMap.get(String(t.createdBy?._id || t.createdBy));
+    if (!t.assignedByName && creatorInfo) {
+      t.assignedByName = creatorInfo.name;
+      t.assignedByRole = creatorInfo.role;
+    }
+    const legacyProof = proofLogMap.get(String(t._id));
+    if (Array.isArray(t.attachments)) {
+      t.attachments = t.attachments.map((att) => {
+        if (att?.uploadedByName) return att;
+        if (legacyProof?.name) {
+          return {
+            ...att,
+            uploadedByName: legacyProof.name,
+            uploadedAt: att?.uploadedAt || legacyProof.at || null
+          };
+        }
+        return att;
+      });
+    }
+    return t;
+  });
+};
 
 // @desc    Get all tasks (Admin)
 // @route   GET /api/tasks
@@ -11,7 +99,9 @@ export const getTasks = async (req, res) => {
       .sort({ createdAt: -1 })
       .populate('assignedTo', 'name employeeId department designation')
       .lean();
-    res.json(tasks);
+    const isAdmin = req.user?.role === 'admin';
+    const result = await decorateTasksForRole(tasks, isAdmin);
+    res.json(result);
   } catch (error) {
     console.error('Get Tasks Error:', error);
     res.status(500).json({ message: 'Server error fetching tasks.' });
@@ -79,12 +169,18 @@ export const createTask = async (req, res) => {
       normalizedDueDateStr = minDueDateStr;
     }
 
+    const actorName = req.user?.name || req.user?.employeeId || 'Admin';
+    const actorRole = req.user?.role || 'admin';
+    const nowDate = new Date();
+
     const referenceDocs = (req.files || []).map((f) => ({
       filename: f.filename,
       originalName: f.originalname,
       mimeType: f.mimetype,
       size: f.size,
-      url: `/uploads/tasks/${f.filename}`
+      url: `/uploads/tasks/${f.filename}`,
+      uploadedByName: actorName,
+      uploadedAt: nowDate
     }));
 
     const task = await Task.create({
@@ -97,7 +193,9 @@ export const createTask = async (req, res) => {
       priority: priority || 'Medium',
       dueDate: new Date(`${normalizedDueDateStr}T00:00:00.000Z`),
       status: 'In Progress', // ALWAYS automatically set to 'In Progress' upon assignment
-      createdBy: req.user._id
+      createdBy: req.user._id,
+      assignedByName: actorName,
+      assignedByRole: actorRole
     });
 
     try {
@@ -181,20 +279,30 @@ export const updateTaskStatus = async (req, res) => {
     task.status = status;
 
     if (req.files && req.files.length > 0) {
+      const uploaderName = req.user?.name || req.user?.employeeId || 'Employee';
+      const uploaderRole = req.user?.role || 'employee';
+      const uploadedAt = new Date();
       const uploaded = req.files.map((f) => ({
         filename: f.filename,
         originalName: f.originalname,
         mimeType: f.mimetype,
         size: f.size,
-        url: `/uploads/tasks/${f.filename}`
+        url: `/uploads/tasks/${f.filename}`,
+        uploadedByName: uploaderName,
+        uploadedByRole: uploaderRole,
+        uploadedAt
       }));
       task.attachments = [...(task.attachments || []), ...uploaded];
     }
 
     if (status === 'Completed' && oldStatus !== 'Completed') {
       task.completedAt = Date.now();
+      task.approvedByName = req.user?.name || 'Admin';
+      task.approvedAt = new Date();
     } else if (status !== 'Completed') {
       task.completedAt = undefined;
+      task.approvedByName = '';
+      task.approvedAt = undefined;
     }
 
     await task.save();
@@ -237,9 +345,10 @@ export const updateTaskStatus = async (req, res) => {
       console.error('Failed to log activity for task status change:', logErr);
     }
 
-    const populatedTask = await Task.findById(task._id).populate('assignedTo', 'name employeeId department designation');
+    const populatedTask = await Task.findById(task._id).populate('assignedTo', 'name employeeId department designation').lean();
+    const [decorated] = await decorateTasksForRole([populatedTask || task], req.user?.role === 'admin');
 
-    return res.json(populatedTask || task);
+    return res.json(decorated || populatedTask || task);
   } catch (error) {
     console.error('Update Task Status Error:', error);
     return res.status(500).json({ message: 'Server error updating task status: ' + error.message });

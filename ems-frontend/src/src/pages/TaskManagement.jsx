@@ -5,6 +5,7 @@ import API, { clearApiCache } from '../services/api';
 import { downloadFile } from '../utils/downloadFile';
 import LogoSpinner from '../components/LogoSpinner';
 import useDepartments from '../hooks/useDepartments';
+import { useAuth } from '../context/AuthContext';
 import { 
   CheckSquare, 
   Plus, 
@@ -30,6 +31,8 @@ import {
 } from 'lucide-react';
 
 const TaskManagement = () => {
+  const { user } = useAuth();
+  const isMainAdmin = user?.role === 'admin';
   const [searchParams] = useSearchParams();
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -38,7 +41,7 @@ const TaskManagement = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [deptFilter, setDeptFilter] = useState('All');
-  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'table'
+  const [viewMode, setViewMode] = useState('table'); // 'table' | 'cards'
   const [uploadModalTask, setUploadModalTask] = useState(null);
   const [uploadPreviews, setUploadPreviews] = useState([]); // [{ file, previewUrl }]
   const [uploadDragActive, setUploadDragActive] = useState(false);
@@ -410,15 +413,56 @@ const TaskManagement = () => {
     });
   };
 
+  const isOverdue = (task) => {
+    if (!task?.dueDate || task.status === 'Completed' || task.status === 'Cancelled') return false;
+    const due = new Date(task.dueDate);
+    due.setHours(23, 59, 59, 999);
+    return due < new Date();
+  };
+
+  const getLatestProofMeta = (task) => {
+    const atts = Array.isArray(task?.attachments) ? task.attachments : [];
+    if (atts.length === 0) return null;
+    const withMeta = [...atts].reverse().find((a) => a?.uploadedByName);
+    return {
+      count: atts.length,
+      uploadedByName: withMeta?.uploadedByName || '',
+      uploadedAt: withMeta?.uploadedAt || null
+    };
+  };
+
+  const getStatusSolidBadge = (status) => {
+    switch (status) {
+      case 'Completed':
+        return 'bg-emerald-700 text-white';
+      case 'Pending Review':
+        return 'bg-purple-700 text-white';
+      case 'In Progress':
+        return 'bg-blue-700 text-white';
+      case 'Cancelled':
+        return 'bg-slate-500 text-white';
+      default:
+        return 'bg-amber-600 text-white';
+    }
+  };
+
+  const overdueTasks = tasks.filter(isOverdue).length;
+
   const filteredTasks = tasks.filter((t) => {
     const q = searchTerm.toLowerCase();
     const matchesSearch =
       (t.title || '').toLowerCase().includes(q) ||
       (t.description || '').toLowerCase().includes(q) ||
       (t.department || '').toLowerCase().includes(q) ||
+      (t.assignedByName || '').toLowerCase().includes(q) ||
       (t.assignedTo?.name && t.assignedTo.name.toLowerCase().includes(q));
 
-    const matchesStatus = statusFilter === 'All' || t.status === statusFilter;
+    const matchesStatus =
+      statusFilter === 'All'
+        ? true
+        : statusFilter === 'Overdue'
+        ? isOverdue(t)
+        : t.status === statusFilter;
     const matchesPriority = priorityFilter === 'All' || t.priority === priorityFilter;
     const taskDept = t.assignedTo?.department || t.department || '';
     const matchesDept = deptFilter === 'All' || taskDept === deptFilter;
@@ -432,13 +476,6 @@ const TaskManagement = () => {
   const inProgressTasks = tasks.filter(t => t.status === 'In Progress').length;
   const completedTasks = tasks.filter(t => t.status === 'Completed').length;
 
-  const isOverdue = (task) => {
-    if (!task?.dueDate || task.status === 'Completed' || task.status === 'Cancelled') return false;
-    const due = new Date(task.dueDate);
-    due.setHours(23, 59, 59, 999);
-    return due < new Date();
-  };
-
   const getStatusTopBar = (status) => {
     switch (status) {
       case 'Completed': return 'bg-emerald-500';
@@ -450,130 +487,46 @@ const TaskManagement = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-12">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FEF2F2] text-[#DC2C2B] border border-[#FECACA] uppercase tracking-wider inline-flex items-center gap-1.5 shadow-2xs">
-              <CheckSquare className="w-3 h-3 text-[#DC2C2B]" /> Deliverables & Tasks
-            </span>
+    <div className="space-y-4 pb-12">
+      {/* Unified EMS Page Header & Underline Tabs */}
+      <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-[#DC2C2B] text-white flex items-center justify-center shrink-0">
+              <CheckSquare className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+                Task Management
+              </h1>
+              <p className="text-xs font-medium text-slate-600 mt-0.5">
+                {isMainAdmin
+                  ? 'Full tracking: assigned by, proof uploaded by, completion & approval status'
+                  : 'Assign objectives, track deadlines, and monitor deliverables'}
+              </p>
+            </div>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Task Management</h1>
-          <p className="text-xs sm:text-sm text-slate-600 font-medium">Assign objectives, set performance points, and track delivery progress.</p>
-        </div>
 
-        <button
-          onClick={() => {
-            resetForm();
-            setShowAddModal(true);
-          }}
-          className="btn-primary text-xs bg-slate-900 hover:bg-black text-white font-extrabold py-2.5 px-4 rounded-xl shadow-sm hover:shadow-md transition-all flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4 text-[#DC2C2B]" />
-          <span>Create Task</span>
-        </button>
-      </div>
-
-      {successBanner && (
-        <div className="badge-success p-4 rounded-2xl text-xs flex items-center justify-between shadow-2xs font-semibold animate-fade-in">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span className="text-emerald-950 font-bold">{successBanner}</span>
-          </div>
-          <button onClick={() => setSuccessBanner(null)} className="text-emerald-500 hover:text-emerald-800 p-1">
-            <X className="w-4 h-4" />
+          <button
+            onClick={() => {
+              resetForm();
+              setShowAddModal(true);
+            }}
+            className="inline-flex items-center justify-center gap-1.5 bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-bold py-2 px-4 rounded-lg transition cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Task</span>
           </button>
         </div>
-      )}
 
-      {/* Stats Summary Bar — Clickable Filter Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <button
-          type="button"
-          onClick={() => setStatusFilter('All')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'All' ? 'border-indigo-500 ring-2 ring-indigo-100 shadow-sm' : 'border-slate-200 hover:border-indigo-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider truncate">Total Tasks</span>
-            <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              <Layers className="w-4.5 h-4.5" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{totalTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Show all tasks</p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('Pending Review')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'Pending Review' ? 'border-purple-500 ring-2 ring-purple-100 shadow-sm' : 'border-slate-200 hover:border-purple-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider truncate">Needs Review</span>
-            <div className="w-9 h-9 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-              <Clock className="w-4.5 h-4.5" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{reviewTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Waiting for approval</p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('In Progress')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'In Progress' ? 'border-sky-500 ring-2 ring-sky-100 shadow-sm' : 'border-slate-200 hover:border-sky-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-sky-700 uppercase tracking-wider truncate">In Progress</span>
-            <div className="w-9 h-9 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4.5 h-4.5" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{inProgressTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Team working on it</p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('Completed')}
-          className={`text-left bg-white rounded-2xl p-4 border transition-all flex flex-col justify-between min-w-0 ${
-            statusFilter === 'Completed' ? 'border-emerald-500 ring-2 ring-emerald-100 shadow-sm' : 'border-slate-200 hover:border-emerald-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider truncate">Completed</span>
-            <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4.5 h-4.5" />
-            </div>
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">{completedTasks}</span>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Approved &amp; delivered</p>
-          </div>
-        </button>
-      </div>
-
-      {/* Status Tabs + Filter Bar + Table/Cards Toggle */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        {/* Clean Underline Status Tabs (Mobile Scroll-Safe) */}
+        <div className="border-t border-slate-200 bg-slate-50 px-2 sm:px-4 overflow-x-auto">
+          <div className="flex items-center gap-1 min-w-max">
             {[
-              { id: 'All', label: 'All', count: totalTasks },
-              { id: 'Pending Review', label: 'Needs Review', count: reviewTasks, highlight: true },
+              { id: 'All', label: 'All Tasks', count: totalTasks },
+              { id: 'Pending Review', label: 'Needs Review', count: reviewTasks },
               { id: 'In Progress', label: 'In Progress', count: inProgressTasks },
+              { id: 'Overdue', label: 'Overdue', count: overdueTasks },
               ...(pendingTasks > 0 ? [{ id: 'Pending', label: 'Pending', count: pendingTasks }] : []),
               { id: 'Completed', label: 'Completed', count: completedTasks }
             ].map((tab) => {
@@ -583,62 +536,93 @@ const TaskManagement = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm whitespace-nowrap border-b-2 transition cursor-pointer ${
                     active
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : tab.highlight && tab.count > 0
-                      ? 'bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'border-[#DC2C2B] text-[#DC2C2B] font-extrabold bg-white'
+                      : 'border-transparent text-slate-700 font-semibold hover:text-slate-900 hover:bg-slate-100/80'
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    active ? 'bg-white/20 text-white' : 'bg-white text-slate-700'
-                  }`}>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${
+                      active
+                        ? 'bg-[#DC2C2B] text-white'
+                        : tab.id === 'Overdue' && tab.count > 0
+                        ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                        : tab.id === 'Pending Review' && tab.count > 0
+                        ? 'bg-purple-100 text-purple-800 border border-purple-300'
+                        : 'bg-slate-200 text-slate-800'
+                    }`}
+                  >
                     {tab.count}
                   </span>
                 </button>
               );
             })}
           </div>
-
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('cards')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                viewMode === 'cards' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" /> Cards
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                viewMode === 'table' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" /> Table
-            </button>
-          </div>
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div className="sm:col-span-2 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search task title, department, or employee..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="input-saas w-full pl-9 text-sm py-2"
-            />
+      {successBanner && (
+        <div className="bg-emerald-50 border border-emerald-300 px-4 py-3 rounded-lg text-xs flex items-center justify-between font-bold text-emerald-900">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span>{successBanner}</span>
           </div>
+          <button onClick={() => setSuccessBanner(null)} className="text-emerald-700 hover:text-emerald-950 p-1 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Sharp Single Bordered KPI Summary Strip — Clickable */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 bg-white border border-slate-300 rounded-lg overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+        {[
+          { id: 'All', label: 'Total Tasks', value: totalTasks, sub: 'All records', cls: 'text-slate-900' },
+          { id: 'Pending Review', label: 'Needs Review', value: reviewTasks, sub: 'Waiting approval', cls: 'text-purple-700' },
+          { id: 'In Progress', label: 'In Progress', value: inProgressTasks, sub: 'Not completed', cls: 'text-blue-700' },
+          { id: 'Overdue', label: 'Overdue', value: overdueTasks, sub: 'Past due date', cls: 'text-rose-700' },
+          { id: 'Completed', label: 'Completed', value: completedTasks, sub: 'Done & approved', cls: 'text-emerald-700' }
+        ].map((k) => {
+          const active = statusFilter === k.id;
+          return (
+            <button
+              key={k.id}
+              type="button"
+              onClick={() => setStatusFilter(k.id)}
+              className={`px-4 py-3 text-left transition cursor-pointer ${
+                active ? 'bg-slate-100 ring-1 ring-inset ring-slate-400' : 'bg-white hover:bg-slate-50'
+              }`}
+            >
+              <p className={`text-[11px] font-bold uppercase tracking-wider ${k.cls}`}>{k.label}</p>
+              <p className={`text-2xl font-extrabold tabular-nums mt-0.5 ${k.cls}`}>{k.value}</p>
+              <p className="text-[11px] font-medium text-slate-600 mt-0.5">{k.sub}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filter & View Mode Toolbar */}
+      <div className="bg-white rounded-lg border border-slate-300 p-3 flex flex-col lg:flex-row lg:items-center gap-2.5">
+        <div className="flex-1 relative">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder={
+              isMainAdmin
+                ? 'Search task, department, assigned by, employee...'
+                : 'Search task title, department, or employee...'
+            }
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-700"
+          />
+        </div>
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
           <select
             value={deptFilter}
             onChange={(e) => setDeptFilter(e.target.value)}
-            className="input-saas w-full text-sm py-2 font-medium"
+            className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:border-slate-700"
           >
             <option value="All">All Departments</option>
             {departments.map(d => (
@@ -648,7 +632,7 @@ const TaskManagement = () => {
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="input-saas w-full text-sm py-2 font-medium"
+            className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:border-slate-700"
           >
             <option value="All">All Priorities</option>
             <option value="Low">Low</option>
@@ -656,6 +640,26 @@ const TaskManagement = () => {
             <option value="High">High</option>
             <option value="Urgent">Urgent</option>
           </select>
+          <div className="col-span-2 sm:col-span-1 inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer ${
+                viewMode === 'table' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" /> Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer ${
+                viewMode === 'cards' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Cards
+            </button>
+          </div>
         </div>
       </div>
 
@@ -669,163 +673,363 @@ const TaskManagement = () => {
           <p className="text-xs text-slate-500">Try another status tab, adjust filters, or create a new task.</p>
         </div>
       ) : viewMode === 'table' ? (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[920px]">
-            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">
-              <tr>
-                <th className="px-4 py-3 font-bold">Task</th>
-                <th className="px-3 py-3 font-bold">Team / Assignee</th>
-                <th className="px-3 py-3 font-bold">Due Date</th>
-                <th className="px-3 py-3 font-bold">Priority &amp; Pts</th>
-                <th className="px-3 py-3 font-bold">Documents</th>
-                <th className="px-3 py-3 font-bold">Status</th>
-                <th className="px-4 py-3 text-right font-bold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredTasks.map((task) => {
-                const overdue = isOverdue(task);
-                return (
-                  <tr key={task._id} className="hover:bg-slate-50/80 transition align-middle">
-                    <td className="px-4 py-3.5 max-w-[270px]">
-                      <div className="font-bold text-slate-900 leading-snug line-clamp-1" title={task.title}>
-                        {task.title}
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5 line-clamp-1" title={task.description}>
-                        {task.description}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-extrabold text-slate-700 shrink-0">
-                          {(task.assignedTo?.name || task.department || 'U').charAt(0).toUpperCase()}
-                        </div>
-                        <span className="text-xs font-semibold text-slate-800 whitespace-nowrap">
-                          {task.assignedTo?.name || task.department || 'Unassigned'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
-                      <div className={`text-xs font-semibold ${overdue ? 'text-rose-600' : 'text-slate-700'}`}>
-                        {new Date(task.dueDate).toLocaleDateString('en-GB')}
-                      </div>
-                      {task.createdAt && (
-                        <div className="text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">
-                          Assigned: {formatAssignedDateTime(task.createdAt)}
-                        </div>
-                      )}
+        <div className="bg-white rounded-lg border border-slate-300 overflow-hidden">
+          {/* Mobile Compact Register Cards */}
+          <div className="lg:hidden divide-y divide-slate-200">
+            {filteredTasks.map((task) => {
+              const overdue = isOverdue(task);
+              const proofMeta = getLatestProofMeta(task);
+              const isDone = task.status === 'Completed';
+              return (
+                <div key={task._id} className="p-3.5 space-y-2.5 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getStatusSolidBadge(task.status)}`}>
+                        {task.status === 'Pending Review' ? 'Needs Review' : task.status}
+                      </span>
                       {overdue && (
-                        <span className="text-[10px] font-bold text-rose-600 uppercase">Overdue</span>
+                        <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 text-rose-700 text-[10px] font-bold uppercase">
+                          Overdue
+                        </span>
                       )}
-                    </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] border ${getPriorityBadgeStyle(task.priority)}`}>
-                          {task.priority}
-                        </span>
-                        <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                          +{task.points}
-                        </span>
+                      <h3 className="text-sm font-extrabold text-slate-900 mt-1.5 leading-snug">{task.title}</h3>
+                      {task.description && (
+                        <p className="text-xs text-slate-700 mt-0.5 line-clamp-2">{task.description}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button onClick={() => openEditModal(task)} className="p-1.5 rounded border border-slate-300 bg-white text-slate-700" title="Edit">
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => setDeleteTaskObj(task)} className="p-1.5 rounded border border-slate-300 bg-white text-rose-700" title="Delete">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="text-xs font-semibold text-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>Team: <strong>{task.assignedTo?.name || task.department || 'Unassigned'}</strong></span>
+                    <span className={overdue ? 'text-rose-700 font-bold' : ''}>Due: {new Date(task.dueDate).toLocaleDateString('en-GB')}</span>
+                    <span>{task.priority} · {task.points} pts</span>
+                  </div>
+
+                  {isMainAdmin && (
+                    <div className="bg-slate-50 border border-slate-200 rounded-md p-2.5 text-[11px] space-y-1">
+                      <div className="text-slate-900">
+                        <span className="font-bold">Assigned By:</span> {task.assignedByName || 'Admin'}
+                        {task.createdAt ? ` · ${formatAssignedDateTime(task.createdAt)}` : ''}
                       </div>
-                    </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        {task.referenceDocs?.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDocIdx(0);
-                              setDocRemark('');
-                              setViewTaskDocs({ ...task, _viewerMode: 'reference', _viewerDocs: task.referenceDocs });
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold"
-                          >
-                            <Paperclip className="w-3 h-3" /> Ref ({task.referenceDocs.length})
-                          </button>
-                        )}
-                        {task.attachments?.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDocIdx(0);
-                              setDocRemark(task.attachments[0]?.remark || '');
-                              setViewTaskDocs({ ...task, _viewerMode: 'proof', _viewerDocs: task.attachments });
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold"
-                          >
-                            <CheckCircle2 className="w-3 h-3" /> Proof ({task.attachments.length})
-                          </button>
-                        )}
-                        {task.status !== 'Completed' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadPreviews([]);
-                              setUploadModalTask(task);
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold"
-                            title="Upload proof files"
-                          >
-                            <UploadCloud className="w-3 h-3" /> Add
-                          </button>
-                        )}
+                      <div className="text-slate-900">
+                        <span className="font-bold">Proof Uploaded:</span>{' '}
+                        {proofMeta
+                          ? `${proofMeta.uploadedByName || 'Uploaded'} (${proofMeta.count})${proofMeta.uploadedAt ? ` · ${formatAssignedDateTime(proofMeta.uploadedAt)}` : ''}`
+                          : 'No proof uploaded yet'}
                       </div>
-                    </td>
-                    <td className="px-3 py-3.5 whitespace-nowrap">
-                      <select
-                        value={task.status}
-                        onChange={(e) => requestStatusChange(task, e.target.value, 'status')}
-                        className={`text-xs font-bold py-1 px-2.5 rounded-full border cursor-pointer focus:outline-none ${getStatusBadgeStyle(task.status)}`}
+                      {isDone && (
+                        <div className="text-emerald-800 font-bold">
+                          Completed{task.approvedByName ? ` by ${task.approvedByName}` : ''}
+                          {task.completedAt ? ` · ${formatAssignedDateTime(task.completedAt)}` : ''}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {task.referenceDocs?.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDocIdx(0);
+                          setDocRemark('');
+                          setViewTaskDocs({ ...task, _viewerMode: 'reference', _viewerDocs: task.referenceDocs });
+                        }}
+                        className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-900 text-xs font-bold inline-flex items-center gap-1"
                       >
-                        <option value="In Progress">In Progress</option>
-                        <option value="Pending Review">Pending Review</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                      </select>
-                    </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        {task.status === 'Pending Review' && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => requestStatusChange(task, 'Completed', 'approve')}
-                              disabled={updatingTaskId === task._id}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => requestStatusChange(task, 'In Progress', 'revise')}
-                              disabled={updatingTaskId === task._id}
-                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold"
-                            >
-                              Revise
-                            </button>
-                          </>
+                        <Paperclip className="w-3.5 h-3.5" /> Ref ({task.referenceDocs.length})
+                      </button>
+                    )}
+                    {task.attachments?.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDocIdx(0);
+                          setDocRemark(task.attachments[0]?.remark || '');
+                          setViewTaskDocs({ ...task, _viewerMode: 'proof', _viewerDocs: task.attachments });
+                        }}
+                        className="px-2.5 py-1.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-bold inline-flex items-center gap-1"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Proof ({task.attachments.length})
+                      </button>
+                    )}
+                    {!isDone && (
+                      <button
+                        type="button"
+                        onClick={() => { setUploadPreviews([]); setUploadModalTask(task); }}
+                        className="px-2.5 py-1.5 rounded border border-slate-300 bg-slate-100 text-slate-900 text-xs font-bold inline-flex items-center gap-1"
+                      >
+                        <UploadCloud className="w-3.5 h-3.5" /> Add Proof
+                      </button>
+                    )}
+                  </div>
+
+                  {task.status === 'Pending Review' ? (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => requestStatusChange(task, 'In Progress', 'revise')}
+                        className="py-2 rounded-lg border border-amber-400 bg-amber-50 text-amber-900 text-xs font-bold"
+                      >
+                        Revise
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => requestStatusChange(task, 'Completed', 'approve')}
+                        className="py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold"
+                      >
+                        Approve &amp; Complete
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={task.status}
+                      onChange={(e) => requestStatusChange(task, e.target.value, 'status')}
+                      className="w-full py-2 px-3 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-900"
+                    >
+                      <option value="In Progress">In Progress (Not Completed)</option>
+                      <option value="Pending Review">Needs Review</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </select>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Enterprise Task Register Table */}
+          <div className="hidden lg:block overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
+                  <th className="py-3 px-3 text-center w-10 border-r border-slate-700">#</th>
+                  <th className="py-3 px-3.5 min-w-[230px] border-r border-slate-700">Task &amp; Team</th>
+                  <th className="py-3 px-3 text-center w-[140px] border-r border-slate-700">Status</th>
+                  <th className="py-3 px-3 w-[115px] border-r border-slate-700">Due Date</th>
+                  {isMainAdmin && (
+                    <th className="py-3 px-3.5 min-w-[250px] border-r border-slate-700">Admin Tracking (Assigned / Proof)</th>
+                  )}
+                  <th className="py-3 px-3 w-[155px] border-r border-slate-700">Files &amp; Proof</th>
+                  <th className="py-3 px-3 text-center w-[155px]">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filteredTasks.map((task, idx) => {
+                  const overdue = isOverdue(task);
+                  const proofMeta = getLatestProofMeta(task);
+                  const isDone = task.status === 'Completed';
+                  return (
+                    <tr key={task._id} className="hover:bg-slate-50 transition-colors align-top">
+                      <td className="py-3.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                        {idx + 1}
+                      </td>
+
+                      {/* Task Title, Desc, Full Team Name, Priority & Pts */}
+                      <td className="py-3 px-3.5 border-r border-slate-200">
+                        <div className="text-[13px] font-extrabold text-slate-900 leading-snug">
+                          {task.title}
+                        </div>
+                        {task.description && (
+                          <div className="text-xs text-slate-700 mt-0.5 line-clamp-2 leading-relaxed">
+                            {task.description}
+                          </div>
                         )}
-                        <button
-                          onClick={() => openEditModal(task)}
-                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
-                          title="Edit Task"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTaskObj(task)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                          title="Delete Task"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 font-bold text-slate-900">
+                            {task.assignedTo?.name || task.department || 'Unassigned'}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded border font-bold ${
+                            task.priority === 'Urgent'
+                              ? 'bg-rose-50 text-rose-800 border-rose-300'
+                              : task.priority === 'High'
+                              ? 'bg-amber-50 text-amber-800 border-amber-300'
+                              : 'bg-white text-slate-700 border-slate-300'
+                          }`}>
+                            {task.priority}
+                          </span>
+                          <span className="font-bold text-slate-700 tabular-nums">{task.points} pts</span>
+                        </div>
+                      </td>
+
+                      {/* Clear Instant Status */}
+                      <td className="py-3 px-2.5 text-center border-r border-slate-200">
+                        <span className={`inline-block w-full py-1 px-2 rounded text-[11px] font-bold uppercase ${getStatusSolidBadge(task.status)}`}>
+                          {task.status === 'Pending Review' ? 'Needs Review' : task.status}
+                        </span>
+                        <div className="mt-1.5">
+                          <select
+                            value={task.status}
+                            onChange={(e) => requestStatusChange(task, e.target.value, 'status')}
+                            className="w-full text-[11px] font-semibold py-1 px-1.5 rounded border border-slate-300 bg-white text-slate-800 cursor-pointer focus:outline-none focus:border-slate-700"
+                          >
+                            <option value="In Progress">In Progress</option>
+                            <option value="Pending Review">Needs Review</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                        </div>
+                      </td>
+
+                      {/* Due Date */}
+                      <td className="py-3 px-3 border-r border-slate-200 whitespace-nowrap">
+                        <div className={`text-xs font-extrabold tabular-nums ${overdue ? 'text-rose-700' : 'text-slate-900'}`}>
+                          {new Date(task.dueDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                        </div>
+                        {overdue ? (
+                          <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-300 text-rose-700 text-[10px] font-bold uppercase">
+                            Overdue
+                          </span>
+                        ) : isDone ? (
+                          <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold uppercase">
+                            Done
+                          </span>
+                        ) : (
+                          <span className="inline-block mt-1 text-[10px] font-semibold text-slate-600">Pending</span>
+                        )}
+                      </td>
+
+                      {/* MAIN ADMIN ONLY AUDIT COLUMN */}
+                      {isMainAdmin && (
+                        <td className="py-3 px-3.5 border-r border-slate-200 space-y-1.5 text-[11px]">
+                          <div>
+                            <span className="font-bold text-slate-600 uppercase text-[10px]">Assigned By: </span>
+                            <span className="font-bold text-slate-900">{task.assignedByName || 'Admin'}</span>
+                            {task.createdAt && (
+                              <div className="text-[10px] text-slate-600 tabular-nums">
+                                {formatAssignedDateTime(task.createdAt)}
+                              </div>
+                            )}
+                          </div>
+                          <div className="pt-1 border-t border-slate-200">
+                            <span className="font-bold text-slate-600 uppercase text-[10px]">Proof By: </span>
+                            {proofMeta ? (
+                              <>
+                                <span className="font-bold text-emerald-800">
+                                  {proofMeta.uploadedByName || 'Uploaded'}
+                                </span>
+                                {proofMeta.uploadedAt && (
+                                  <div className="text-[10px] text-slate-600 tabular-nums">
+                                    {formatAssignedDateTime(proofMeta.uploadedAt)}
+                                  </div>
+                                )}
+                              </>
+                            ) : (
+                              <span className="font-semibold text-rose-700">No proof uploaded</span>
+                            )}
+                          </div>
+                          {isDone && (
+                            <div className="pt-1 border-t border-slate-200 text-emerald-800 font-bold">
+                              Approved{task.approvedByName ? `: ${task.approvedByName}` : ''}
+                              {task.completedAt && (
+                                <div className="text-[10px] font-semibold text-emerald-700 tabular-nums">
+                                  {formatAssignedDateTime(task.completedAt)}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      )}
+
+                      {/* Files & Proof Buttons */}
+                      <td className="py-3 px-3 border-r border-slate-200">
+                        <div className="flex flex-col gap-1.5">
+                          {task.referenceDocs?.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDocIdx(0);
+                                setDocRemark('');
+                                setViewTaskDocs({ ...task, _viewerMode: 'reference', _viewerDocs: task.referenceDocs });
+                              }}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-900 text-[11px] font-bold cursor-pointer"
+                            >
+                              <Paperclip className="w-3 h-3" /> Ref ({task.referenceDocs.length})
+                            </button>
+                          )}
+                          {task.attachments?.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedDocIdx(0);
+                                setDocRemark(task.attachments[0]?.remark || '');
+                                setViewTaskDocs({ ...task, _viewerMode: 'proof', _viewerDocs: task.attachments });
+                              }}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-[11px] font-bold cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3 h-3" /> Proof ({task.attachments.length})
+                            </button>
+                          )}
+                          {!isDone && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUploadPreviews([]);
+                                setUploadModalTask(task);
+                              }}
+                              className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-900 text-[11px] font-bold cursor-pointer"
+                            >
+                              <UploadCloud className="w-3 h-3" /> Add Proof
+                            </button>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="py-3 px-2.5 text-center">
+                        <div className="flex flex-col gap-1.5">
+                          {task.status === 'Pending Review' && (
+                            <div className="grid grid-cols-2 gap-1">
+                              <button
+                                type="button"
+                                onClick={() => requestStatusChange(task, 'Completed', 'approve')}
+                                disabled={updatingTaskId === task._id}
+                                className="py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => requestStatusChange(task, 'In Progress', 'revise')}
+                                disabled={updatingTaskId === task._id}
+                                className="py-1.5 rounded border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-bold cursor-pointer"
+                              >
+                                Revise
+                              </button>
+                            </div>
+                          )}
+                          <div className="grid grid-cols-2 gap-1">
+                            <button
+                              onClick={() => openEditModal(task)}
+                              className="py-1.5 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              title="Edit Task"
+                            >
+                              <Edit3 className="w-3 h-3" /> Edit
+                            </button>
+                            <button
+                              onClick={() => setDeleteTaskObj(task)}
+                              className="py-1.5 px-2 rounded border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                              title="Delete Task"
+                            >
+                              <Trash2 className="w-3 h-3" /> Del
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (() => {
         const renderCard = (task) => {
@@ -918,12 +1122,35 @@ const TaskManagement = () => {
                   </div>
                 </div>
 
-                {task.createdAt && (
-                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <Clock className="w-3 h-3 text-slate-400 shrink-0" />
-                    <span>Assigned: {formatAssignedDateTime(task.createdAt)}</span>
-                  </div>
-                )}
+                {/* Main Admin Audit Box on Card View */}
+                {isMainAdmin && (() => {
+                  const proofMeta = getLatestProofMeta(task);
+                  return (
+                    <div className="mt-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] space-y-1">
+                      <div className="text-slate-900">
+                        <span className="font-bold">Assigned By:</span> {task.assignedByName || 'Admin'}
+                        {task.createdAt ? ` · ${formatAssignedDateTime(task.createdAt)}` : ''}
+                      </div>
+                      <div className="text-slate-900">
+                        <span className="font-bold">Proof By:</span>{' '}
+                        {proofMeta ? (
+                          <span className="font-semibold text-emerald-800">
+                            {proofMeta.uploadedByName || 'Uploaded'} ({proofMeta.count})
+                            {proofMeta.uploadedAt ? ` · ${formatAssignedDateTime(proofMeta.uploadedAt)}` : ''}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-rose-700">No proof uploaded</span>
+                        )}
+                      </div>
+                      {task.status === 'Completed' && (
+                        <div className="text-emerald-800 font-bold">
+                          Completed{task.approvedByName ? ` by ${task.approvedByName}` : ''}
+                          {task.completedAt ? ` · ${formatAssignedDateTime(task.completedAt)}` : ''}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Tactile Clickable File Buttons */}
                 {(task.referenceDocs?.length > 0 || task.attachments?.length > 0 || task.status !== 'Completed') && (
@@ -1421,7 +1648,15 @@ const TaskManagement = () => {
                 return (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200 shrink-0">
-                      <span className="text-xs font-bold text-slate-800 truncate">{att.originalName}</span>
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-slate-800 truncate block">{att.originalName}</span>
+                        {isMainAdmin && (att.uploadedByName || att.uploadedAt) && (
+                          <span className="text-[11px] font-semibold text-emerald-800 block mt-0.5">
+                            Uploaded by: {att.uploadedByName || 'Unknown'}
+                            {att.uploadedAt ? ` · ${formatAssignedDateTime(att.uploadedAt)}` : ''}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"

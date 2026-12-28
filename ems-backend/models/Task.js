@@ -38,7 +38,9 @@ const taskSchema = new mongoose.Schema({
       originalName: String,
       mimeType: String,
       size: Number,
-      url: String
+      url: String,
+      uploadedByName: { type: String, default: '' },
+      uploadedAt: { type: Date, default: null }
     }],
     default: []
   },
@@ -51,7 +53,10 @@ const taskSchema = new mongoose.Schema({
       url: String,
       remark: { type: String, default: '' },
       remarked: { type: Boolean, default: false },
-      remarkedBy: { type: String, default: '' }
+      remarkedBy: { type: String, default: '' },
+      uploadedByName: { type: String, default: '' },
+      uploadedByRole: { type: String, default: '' },
+      uploadedAt: { type: Date, default: null }
     }],
     default: []
   },
@@ -61,6 +66,21 @@ const taskSchema = new mongoose.Schema({
     default: 'In Progress'
   },
   completedAt: {
+    type: Date
+  },
+  assignedByName: {
+    type: String,
+    default: ''
+  },
+  assignedByRole: {
+    type: String,
+    default: ''
+  },
+  approvedByName: {
+    type: String,
+    default: ''
+  },
+  approvedAt: {
     type: Date
   },
   createdBy: {
