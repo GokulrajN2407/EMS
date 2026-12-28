@@ -10,6 +10,7 @@ import LeadDetailsModal from '../components/LeadDetailsModal';
 import LeadHistoryModal from '../components/LeadHistoryModal';
 import StoveMediaViewerModal from '../components/StoveMediaViewerModal';
 import PaymentQrModal from '../components/PaymentQrModal';
+import QuickStockModal, { HighStockStrip } from '../components/QuickStockModal';
 import ForwardLeadModal from '../components/ForwardLeadModal';
 import { findStoveProduct } from '../constants/stoveProducts';
 import { formatPhoneNumber } from '../utils/phoneUtils';
@@ -46,7 +47,8 @@ import {
   FileText,
   Users,
   ExternalLink,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Package
 } from 'lucide-react';
 
 const OFFICE_MAPS_URL = 'https://maps.app.goo.gl/NxP117QnMtWrWHtS8';
@@ -180,6 +182,7 @@ const EmployeeMarketingLeads = () => {
   const [historyLead, setHistoryLead] = useState(null);
   const [expandedStoves, setExpandedStoves] = useState({});
   const [isPaymentQrOpen, setIsPaymentQrOpen] = useState(false);
+  const [isQuickStockOpen, setIsQuickStockOpen] = useState(false);
   const [isStoveMediaViewerOpen, setIsStoveMediaViewerOpen] = useState(false);
   const [selectedStoveForMedia, setSelectedStoveForMedia] = useState(null);
   const [selectedCustomerPhoneForMedia, setSelectedCustomerPhoneForMedia] = useState('');
@@ -368,6 +371,16 @@ const EmployeeMarketingLeads = () => {
 
           <button
             type="button"
+            onClick={() => setIsQuickStockOpen(true)}
+            className="h-9 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg border border-emerald-200 transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            title="Check live stove & product stock (highest stock first)"
+          >
+            <Package className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Live Stock</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => navigate('/employee/stoves')}
             className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
           >
@@ -387,6 +400,9 @@ const EmployeeMarketingLeads = () => {
           </button>
         </div>
       </div>
+
+      {/* Live High-Stock Quick Strip */}
+      <HighStockStrip onOpenModal={() => setIsQuickStockOpen(true)} />
 
       {/* Forwarded For You Priority Strip (Ultra-Compact 1-Line Bar) */}
       {Array.isArray(stats.forwardedForYou) && stats.forwardedForYou.length > 0 && (
@@ -1320,6 +1336,7 @@ const EmployeeMarketingLeads = () => {
         </div>
       )}
       <PaymentQrModal isOpen={isPaymentQrOpen} onClose={() => setIsPaymentQrOpen(false)} />
+      <QuickStockModal isOpen={isQuickStockOpen} onClose={() => setIsQuickStockOpen(false)} />
     </div>
   );
 };

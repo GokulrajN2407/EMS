@@ -11,6 +11,7 @@ import LeadDetailsModal from '../components/LeadDetailsModal';
 import LeadHistoryModal from '../components/LeadHistoryModal';
 import StoveMediaManagerModal from '../components/StoveMediaManagerModal';
 import PaymentQrModal from '../components/PaymentQrModal';
+import QuickStockModal, { HighStockStrip } from '../components/QuickStockModal';
 import ForwardLeadModal from '../components/ForwardLeadModal';
 import { exportToExcel } from '../utils/excelExport';
 import { findStoveProduct } from '../constants/stoveProducts';
@@ -57,7 +58,8 @@ import {
   Truck,
   FileText,
   ExternalLink,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Package
 } from 'lucide-react';
 
 const PURCHASE_PURPOSES = [
@@ -144,6 +146,7 @@ const AdminMarketingLeads = () => {
   const [historyLead, setHistoryLead] = useState(null);
   const [expandedStoves, setExpandedStoves] = useState({});
   const [isPaymentQrOpen, setIsPaymentQrOpen] = useState(false);
+  const [isQuickStockOpen, setIsQuickStockOpen] = useState(false);
   const [selectedLeadIds, setSelectedLeadIds] = useState([]);
   const [selectingAllMatching, setSelectingAllMatching] = useState(false);
   const [isBulkForwardOpen, setIsBulkForwardOpen] = useState(false);
@@ -642,6 +645,16 @@ const AdminMarketingLeads = () => {
 
           <button
             type="button"
+            onClick={() => setIsQuickStockOpen(true)}
+            className="h-9 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg border border-emerald-200 shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            title="Check live stove & product stock (highest stock first)"
+          >
+            <Package className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Live Stock</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => navigate('/admin/stoves')}
             className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg border border-slate-200 shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
           >
@@ -791,6 +804,9 @@ const AdminMarketingLeads = () => {
           <div className="text-xl font-black text-amber-950 mt-0.5 tabular-nums">{stats.conversionRate || 0}%</div>
         </div>
       </div>
+
+      {/* Live High-Stock Quick Strip */}
+      <HighStockStrip onOpenModal={() => setIsQuickStockOpen(true)} />
 
       {/* 3. Unified Table Container (Toolbar + Table + Pagination) */}
       <div className="bg-white border border-slate-200 rounded-lg shadow-2xs overflow-hidden">
@@ -2105,6 +2121,7 @@ const AdminMarketingLeads = () => {
         }}
       />
       <PaymentQrModal isOpen={isPaymentQrOpen} onClose={() => setIsPaymentQrOpen(false)} />
+      <QuickStockModal isOpen={isQuickStockOpen} onClose={() => setIsQuickStockOpen(false)} />
     </div>
   );
 };
