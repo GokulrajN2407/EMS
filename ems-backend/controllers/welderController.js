@@ -233,6 +233,7 @@ export const welderUploadStovePhoto = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Stove work photo is required.' });
     }
     const stovePhotoUrl = `/uploads/welders/${file.filename}`;
+    const stoveModel = String(req.body?.stoveModel || '').trim();
     const stoveNote = String(req.body?.note || '').trim();
 
     let existing = await WelderAttendance.findOne({ welderId: req.welder._id, date: today });
@@ -243,15 +244,13 @@ export const welderUploadStovePhoto = async (req, res) => {
         status: 'Present',
         dailyAmount: Number(req.welder.defaultDailyWage || 0),
         photoUrl2: stovePhotoUrl,
+        stoveModel,
         notes: stoveNote
       });
     } else {
       existing.photoUrl2 = stovePhotoUrl;
-      if (stoveNote) {
-        existing.notes = existing.notes
-          ? (existing.notes.includes(stoveNote) ? existing.notes : `${existing.notes} | Stove: ${stoveNote}`)
-          : `Stove: ${stoveNote}`;
-      }
+      if (stoveModel) existing.stoveModel = stoveModel;
+      if (stoveNote) existing.notes = stoveNote;
     }
 
     await existing.save();
@@ -559,7 +558,7 @@ export const getDailyAttendance = async (req, res) => {
 // POST /api/welders/attendance (multipart/form-data with optional/required photo)
 export const saveDailyAttendance = async (req, res) => {
   try {
-    const { welderId, date, status, dailyAmount, notes = '', extraHours = 0, extraAmount = 0, extraRemark = '' } = req.body || {};
+    const { welderId, date, status, dailyAmount, notes = '', stoveModel = '', extraHours = 0, extraAmount = 0, extraRemark = '' } = req.body || {};
     if (!welderId || !mongoose.Types.ObjectId.isValid(welderId)) {
       return res.status(400).json({ message: 'Valid welder is required.' });
     }
@@ -597,6 +596,7 @@ export const saveDailyAttendance = async (req, res) => {
           dailyAmount: amount,
           photoUrl: finalPhotoUrl,
           photoUrl2: finalPhotoUrl2,
+          stoveModel: String(stoveModel || '').trim(),
           extraHours: cleanExtraHours,
           extraAmount: cleanExtraAmount,
           extraRemark: String(extraRemark || '').trim(),

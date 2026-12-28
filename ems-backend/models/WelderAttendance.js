@@ -34,6 +34,11 @@ const welderAttendanceSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  stoveModel: {
+    type: String,
+    default: '',
+    trim: true
+  },
   // Welder self check-in / check-out tracking
   checkInAt: {
     type: Date,

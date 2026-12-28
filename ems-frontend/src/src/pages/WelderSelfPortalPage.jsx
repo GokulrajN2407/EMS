@@ -253,8 +253,8 @@ const WelderSelfPortalPage = () => {
     try {
       const fd = new FormData();
       fd.append('photo', stovePhotoFile);
-      const combinedNote = stoveNote.trim() ? `[${stoveModel}] ${stoveNote.trim()}` : `[${stoveModel}]`;
-      fd.append('note', combinedNote);
+      fd.append('stoveModel', stoveModel);
+      if (stoveNote.trim()) fd.append('note', stoveNote.trim());
       await axios.post(`${getApiBaseUrl()}/welders/self/stove-photo`, fd, {
         headers: { ...authHeaders(), 'Content-Type': 'multipart/form-data' }
       });

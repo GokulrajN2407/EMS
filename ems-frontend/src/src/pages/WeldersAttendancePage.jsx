@@ -229,6 +229,7 @@ const WeldersAttendancePage = () => {
           photoUrl2: attendance?.photoUrl2 || '',
           photoFile2: null,
           photoPreview2: '',
+          stoveModel: attendance?.stoveModel || '',
           isSaved: Boolean(attendance)
         };
       });
@@ -388,6 +389,7 @@ const WeldersAttendancePage = () => {
       fd.append('extraHours', String(Math.max(0, Number(d.extraHours) || 0)));
       fd.append('extraAmount', String(Math.max(0, Number(d.extraAmount) || 0)));
       fd.append('extraRemark', d.extraRemark || '');
+      fd.append('stoveModel', d.stoveModel || '');
       fd.append('notes', d.notes || '');
       if (d.photoFile) fd.append('photo', d.photoFile);
       if (d.photoFile2) fd.append('photo2', d.photoFile2);
@@ -967,7 +969,7 @@ const WeldersAttendancePage = () => {
                             className="bg-white border border-slate-400 rounded-2xl shadow-sm overflow-hidden transition hover:border-slate-400"
                           >
                             {/* Top Bar: Welder Info + Status + Actions */}
-                            <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-400 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                            <div className="px-4 py-3 bg-[#e8eef5] border-b border-slate-400 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                                 <span className="text-sm font-bold text-slate-900">{welder.name}</span>
                                 <span className="text-xs font-medium text-slate-800 tabular-nums">
@@ -1212,12 +1214,7 @@ const WeldersAttendancePage = () => {
                                 </div>
                                 <select
                                   value={d.stoveModel || ''}
-                                  onChange={(e) => {
-                                    const chosen = e.target.value;
-                                    const baseNote = String(d.notes || '').replace(/^\[[^\]]+\]\s*/, '').trim();
-                                    const nextNotes = chosen ? `[${chosen}]${baseNote ? ` ${baseNote}` : ''}` : baseNote;
-                                    updateDraft(welder._id, { stoveModel: chosen, notes: nextNotes });
-                                  }}
+                                  onChange={(e) => updateDraft(welder._id, { stoveModel: e.target.value })}
                                   className="mt-1.5 w-full px-2 py-1.5 rounded-lg border border-slate-400 bg-white text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-slate-700"
                                 >
                                   <option value="">Select Stove Model...</option>
@@ -1455,10 +1452,10 @@ const WeldersAttendancePage = () => {
                     {filteredSummary.map((item) => (
                       <div
                         key={item.welder._id}
-                        className="bg-white border border-slate-400 rounded-2xl p-4 shadow-sm hover:border-slate-400 transition-colors space-y-3"
+                        className="bg-white border border-slate-400 rounded-2xl shadow-sm overflow-hidden transition-colors"
                       >
                         {/* Card Top Bar */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="px-4 py-3 bg-[#e8eef5] border-b border-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-sm font-bold text-slate-900">{item.welder.name}</h3>
@@ -1537,6 +1534,7 @@ const WeldersAttendancePage = () => {
                         </div>
 
                         {/* 7-Day Responsive Grid */}
+                        <div className="p-4 space-y-3">
                         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
                           {item.days.map((d) => (
                             <div
@@ -1649,6 +1647,7 @@ const WeldersAttendancePage = () => {
                               Extra Adv Carry: <strong>{formatINR(item.carryForward)}</strong>
                             </span>
                           )}
+                        </div>
                         </div>
                       </div>
                     ))}
