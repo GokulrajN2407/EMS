@@ -61,6 +61,7 @@ const PayslipManagement = lazy(() => import('./pages/admin/PayslipManagement'));
 const ProductManagement = lazy(() => import('./pages/admin/ProductManagement'));
 const CategoryManagement = lazy(() => import('./pages/admin/CategoryManagement'));
 const CommerceHubPage = lazy(() => import('./pages/admin/CommerceHubPage'));
+const FlipkartOrdersPage = lazy(() => import('./pages/FlipkartOrdersPage'));
 const StockSectionPage = lazy(() => import('./pages/admin/StockSectionPage'));
 const CouriersPage = lazy(() => import('./pages/admin/CouriersPage'));
 const EmployeeBillingContainer = lazy(() => import('./pages/EmployeeBillingContainer'));
@@ -131,6 +132,7 @@ function App() {
                 <Route path="/admin/quotations/edit/:id" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/admin/inventory" element={<Layout><FlipkartInventory /></Layout>} />
                 <Route path="/admin/commerce-hub" element={<Layout><CommerceHubPage /></Layout>} />
+                <Route path="/admin/flipkart-orders" element={<Layout><FlipkartOrdersPage /></Layout>} />
                 <Route path="/admin/stock/open" element={<Layout><StockSectionPage section="open" /></Layout>} />
                 <Route path="/admin/stock/sales" element={<Layout><StockSectionPage section="sales" /></Layout>} />
                 <Route path="/admin/stock/current" element={<Layout><StockSectionPage section="current" /></Layout>} />
@@ -159,6 +161,7 @@ function App() {
               <Route element={<ProtectedRoute allowedRoles={['employee']} />}>
                 <Route path="/employee" element={<Layout><EmployeeDashboard /></Layout>} />
                 <Route path="/employee/commerce-hub" element={<Layout><CommerceHubPage /></Layout>} />
+                <Route path="/employee/flipkart-orders" element={<Layout><FlipkartOrdersPage /></Layout>} />
                 <Route path="/employee/products" element={<Layout><ProductManagement /></Layout>} />
                 <Route path="/employee/stock/open" element={<Layout><StockSectionPage section="open" /></Layout>} />
                 <Route path="/employee/stock/sales" element={<Layout><StockSectionPage section="sales" /></Layout>} />

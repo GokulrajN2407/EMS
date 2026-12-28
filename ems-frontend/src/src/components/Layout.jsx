@@ -41,7 +41,8 @@ import {
   Calculator,
   ArrowRightLeft,
   Wrench,
-  MessageSquare
+  MessageSquare,
+  ShoppingBag
 } from 'lucide-react';
 import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
@@ -241,6 +242,7 @@ const Layout = ({ children }) => {
       title: 'Inventory & Stock',
       items: [
         { name: 'Operations Hub', path: '/admin/commerce-hub', icon: Boxes },
+        { name: 'Flipkart Orders', path: '/admin/flipkart-orders', icon: ShoppingBag },
         { name: 'Products Catalog', path: '/admin/products', icon: Package },
         { name: 'Couriers & Shipments', path: '/admin/couriers', icon: Truck },
       ]
@@ -299,6 +301,7 @@ const Layout = ({ children }) => {
       items: [
         ...(isWarehouseOrDhanush ? [
           { name: 'Operations Hub', path: '/employee/commerce-hub', icon: Boxes },
+          { name: 'Flipkart Orders', path: '/employee/flipkart-orders', icon: ShoppingBag },
           { name: 'Products Catalog', path: '/employee/products', icon: Package },
         ] : []),
         { name: 'Couriers & Shipments', path: '/employee/couriers', icon: Truck },
