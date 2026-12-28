@@ -1182,7 +1182,7 @@ const WeldersAttendancePage = () => {
                                     title="Upload Photo 1"
                                   >
                                     <Camera className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{previewSrc ? 'P1 ✓' : missingPhoto ? 'P1 *' : 'P1'}</span>
+                                    <span>{previewSrc ? 'Photo ✓' : missingPhoto ? 'Photo *' : 'Photo'}</span>
                                     <input
                                       type="file"
                                       accept="image/*"
@@ -1197,10 +1197,10 @@ const WeldersAttendancePage = () => {
                                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                                         : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
                                     }`}
-                                    title="Upload Photo 2 (Optional)"
+                                    title="Upload Stove Work Photo (Optional)"
                                   >
                                     <Camera className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{previewSrc2 ? 'P2 ✓' : 'P2'}</span>
+                                    <span>{previewSrc2 ? 'Stove ✓' : 'Stove Photo'}</span>
                                     <input
                                       type="file"
                                       accept="image/*"
@@ -1214,19 +1214,19 @@ const WeldersAttendancePage = () => {
                                     {previewSrc && (
                                       <button
                                         type="button"
-                                        onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — ${selectedDate} (Photo 1)` })}
+                                        onClick={() => setPreviewPhoto({ url: previewSrc, title: `${welder.name} — ${selectedDate} (Attendance Photo)` })}
                                         className="hover:underline cursor-pointer"
                                       >
-                                        View P1
+                                        View Photo
                                       </button>
                                     )}
                                     {previewSrc2 && (
                                       <button
                                         type="button"
-                                        onClick={() => setPreviewPhoto({ url: previewSrc2, title: `${welder.name} — ${selectedDate} (Photo 2)` })}
+                                        onClick={() => setPreviewPhoto({ url: previewSrc2, title: `${welder.name} — ${selectedDate} (Stove Work Photo)` })}
                                         className="hover:underline cursor-pointer"
                                       >
-                                        View P2
+                                        View Stove
                                       </button>
                                     )}
                                   </div>
@@ -1572,21 +1572,21 @@ const WeldersAttendancePage = () => {
                                     </span>
                                   )}
                                   {(d.photoUrl || d.photoUrl2) && (
-                                    <div className="flex items-center gap-2 mt-0.5">
+                                    <div className="flex flex-col items-center gap-0.5 mt-0.5">
                                       {d.photoUrl && (
                                         <button
-                                          onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date} (Photo 1)` })}
-                                          className="text-[10px] font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                          onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl), title: `${item.welder.name} — ${d.date} (Attendance Photo)` })}
+                                          className="text-[10px] font-bold text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                                         >
-                                          <Eye className="w-2.5 h-2.5" /> P1
+                                          <Eye className="w-2.5 h-2.5 shrink-0" /> View Photo
                                         </button>
                                       )}
                                       {d.photoUrl2 && (
                                         <button
-                                          onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl2), title: `${item.welder.name} — ${d.date} (Photo 2)` })}
-                                          className="text-[10px] font-bold text-blue-600 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                          onClick={() => setPreviewPhoto({ url: resolvePhotoUrl(d.photoUrl2), title: `${item.welder.name} — ${d.date} (Stove Work Photo)` })}
+                                          className="text-[10px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                                         >
-                                          <Eye className="w-2.5 h-2.5" /> P2
+                                          <Eye className="w-2.5 h-2.5 shrink-0" /> View Stove
                                         </button>
                                       )}
                                     </div>

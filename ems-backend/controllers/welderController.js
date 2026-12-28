@@ -224,6 +224,43 @@ export const welderCheckOut = async (req, res) => {
   }
 };
 
+// POST /api/welders/self/stove-photo  (multipart: photo + optional note)
+export const welderUploadStovePhoto = async (req, res) => {
+  try {
+    const today = getTodayIST();
+    const file = req.files?.photo?.[0] || req.file || null;
+    if (!file) {
+      return res.status(400).json({ success: false, message: 'Stove work photo is required.' });
+    }
+    const stovePhotoUrl = `/uploads/welders/${file.filename}`;
+    const stoveNote = String(req.body?.note || '').trim();
+
+    let existing = await WelderAttendance.findOne({ welderId: req.welder._id, date: today });
+    if (!existing) {
+      existing = new WelderAttendance({
+        welderId: req.welder._id,
+        date: today,
+        status: 'Present',
+        dailyAmount: Number(req.welder.defaultDailyWage || 0),
+        photoUrl2: stovePhotoUrl,
+        notes: stoveNote
+      });
+    } else {
+      existing.photoUrl2 = stovePhotoUrl;
+      if (stoveNote) {
+        existing.notes = existing.notes
+          ? (existing.notes.includes(stoveNote) ? existing.notes : `${existing.notes} | Stove: ${stoveNote}`)
+          : `Stove: ${stoveNote}`;
+      }
+    }
+
+    await existing.save();
+    res.json({ success: true, attendance: existing, message: 'Stove photo saved!' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to save stove photo', error: err.message });
+  }
+};
+
 const toISODate = (d) => {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');

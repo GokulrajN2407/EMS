@@ -85,6 +85,13 @@ const WelderSelfPortalPage = () => {
   const [nowMs, setNowMs] = useState(Date.now());
   const fileRef = useRef(null);
 
+  // Daily Stove Work Photo state
+  const [stovePhotoFile, setStovePhotoFile] = useState(null);
+  const [stovePhotoPreview, setStovePhotoPreview] = useState('');
+  const [stoveNote, setStoveNote] = useState('');
+  const [uploadingStove, setUploadingStove] = useState(false);
+  const stoveFileRef = useRef(null);
+
   const authHeaders = useCallback(() => ({
     Authorization: `Bearer ${token}`
   }), [token]);
@@ -221,6 +228,39 @@ const WelderSelfPortalPage = () => {
       toast.error(err.response?.data?.message || 'Failed to save attendance');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleStovePhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setStovePhotoFile(file);
+    setStovePhotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleUploadStovePhoto = async () => {
+    if (!stovePhotoFile) {
+      toast.error('Select or capture today\'s stove work photo first');
+      return;
+    }
+    setUploadingStove(true);
+    try {
+      const fd = new FormData();
+      fd.append('photo', stovePhotoFile);
+      if (stoveNote.trim()) fd.append('note', stoveNote.trim());
+      await axios.post(`${getApiBaseUrl()}/welders/self/stove-photo`, fd, {
+        headers: { ...authHeaders(), 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Stove photo uploaded!');
+      setStovePhotoFile(null);
+      setStovePhotoPreview('');
+      setStoveNote('');
+      if (stoveFileRef.current) stoveFileRef.current.value = '';
+      await fetchToday();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to upload stove photo');
+    } finally {
+      setUploadingStove(false);
     }
   };
 
@@ -521,6 +561,75 @@ const WelderSelfPortalPage = () => {
             </div>
           </div>
         )}
+
+        {/* Today's Stove Work Photo Upload */}
+        <div className="bg-white border border-slate-300 rounded-xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Today&apos;s Stove Work Photo</h3>
+              <p className="text-[11px] text-slate-600">
+                Upload a photo of the stove you worked on today
+              </p>
+            </div>
+            {attendance?.photoUrl2 && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-[10px] font-bold text-emerald-800 shrink-0">
+                Uploaded ✓
+              </span>
+            )}
+          </div>
+
+          {stovePhotoPreview ? (
+            <img
+              src={stovePhotoPreview}
+              alt="Stove work preview"
+              className="w-full max-h-56 object-cover rounded-lg border border-slate-300"
+            />
+          ) : attendance?.photoUrl2 ? (
+            <img
+              src={attendance.photoUrl2.startsWith('http') ? attendance.photoUrl2 : `${getApiBaseUrl().replace(/\/api\/?$/, '')}${attendance.photoUrl2}`}
+              alt="Uploaded stove work"
+              className="w-full max-h-56 object-cover rounded-lg border border-slate-300"
+            />
+          ) : null}
+
+          <input
+            ref={stoveFileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleStovePhotoChange}
+            className="hidden"
+          />
+
+          <input
+            type="text"
+            value={stoveNote}
+            onChange={(e) => setStoveNote(e.target.value)}
+            placeholder="Which stove? (e.g. M7 Turbo - 2 pcs)"
+            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-slate-500"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => stoveFileRef.current?.click()}
+              className="py-2.5 px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Camera className="w-4 h-4" />
+              {stovePhotoPreview || attendance?.photoUrl2 ? 'Retake Photo' : 'Take Stove Photo'}
+            </button>
+
+            <button
+              type="button"
+              disabled={uploadingStove || !stovePhotoFile}
+              onClick={handleUploadStovePhoto}
+              className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              {uploadingStove ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              Upload Stove
+            </button>
+          </div>
+        </div>
 
         {/* Recent 7 Days History */}
         <div className="bg-white border border-slate-300 rounded-xl overflow-hidden">

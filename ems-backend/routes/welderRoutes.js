@@ -8,6 +8,7 @@ import {
   getWelderToday,
   welderCheckIn,
   welderCheckOut,
+  welderUploadStovePhoto,
   setWelderLogin,
   getWeekSettings,
   updateWeekSettings,
@@ -93,6 +94,7 @@ router.post('/auth/login', welderLogin);
 router.get('/self/today', protectWelder, getWelderToday);
 router.post('/self/check-in', protectWelder, handlePhotoUpload, welderCheckIn);
 router.post('/self/check-out', protectWelder, handlePhotoUpload, welderCheckOut);
+router.post('/self/stove-photo', protectWelder, handlePhotoUpload, welderUploadStovePhoto);
 
 // --- Admin / Deepak Protected Management Routes ---
 router.use(protect);
