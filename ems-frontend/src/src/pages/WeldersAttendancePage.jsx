@@ -692,7 +692,7 @@ const WeldersAttendancePage = () => {
   return (
     <div className="p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto space-y-4">
       {/* Header (Matching EMS Light Style) */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="bg-white border border-slate-300 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-xl bg-red-50 text-[#DC2C2B] flex items-center justify-center shrink-0">
             <Wrench className="w-5 h-5" />
@@ -701,7 +701,7 @@ const WeldersAttendancePage = () => {
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">
               Welders Attendance &amp; Payroll
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 truncate">
+            <p className="text-xs sm:text-sm text-slate-700 mt-0.5 truncate">
               Daily wages, advances, weekly settlement &amp; PDF reports
             </p>
           </div>
@@ -710,7 +710,7 @@ const WeldersAttendancePage = () => {
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
           <button
             onClick={() => openAdvanceModal('')}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs sm:text-sm font-semibold transition cursor-pointer"
           >
             <Wallet className="w-4 h-4" /> + Add Advance
           </button>
@@ -724,7 +724,7 @@ const WeldersAttendancePage = () => {
       </div>
 
       {/* Tabs (Mobile Scroll-Safe) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm overflow-x-auto">
+      <div className="bg-white border border-slate-300 rounded-2xl p-1.5 shadow-sm overflow-x-auto">
         <div className="flex items-center gap-1.5 min-w-max">
           {[
             { id: 'daily', label: 'Daily Attendance', icon: Camera },
@@ -741,7 +741,7 @@ const WeldersAttendancePage = () => {
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                   active
                     ? 'bg-slate-900 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    : 'text-slate-800 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -795,38 +795,38 @@ const WeldersAttendancePage = () => {
               <>
                 {/* Top KPI Summary Cards (Matching EMS Light Style) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Welders</p>
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Welders</p>
                     <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{total}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Present</p>
                     <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">{presentCount}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Half Day</p>
                     <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">{halfCount}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Absent</p>
                     <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">{absentCount}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Wage + OT</p>
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Wage + OT</p>
                     <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                       {formatINR(totalWages + totalOt)}
                     </p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Daily Adv</p>
-                    <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Daily Allowance</p>
+                    <p className="text-xl font-bold text-amber-800 tabular-nums mt-1">
                       {formatINR(totalDayAdv)}
                     </p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm col-span-2 sm:col-span-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Saved</p>
+                  <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm col-span-2 sm:col-span-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Saved</p>
                     <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
-                      {savedCount}<span className="text-sm font-medium text-slate-400"> / {total}</span>
+                      {savedCount}<span className="text-sm font-medium text-slate-800"> / {total}</span>
                     </p>
                   </div>
                 </div>
@@ -839,13 +839,13 @@ const WeldersAttendancePage = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedDate(shiftDateStr(selectedDate, -1))}
-                        className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-200 cursor-pointer"
+                        className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-300 cursor-pointer"
                         title="Previous Day"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
                       <div className="flex items-center gap-1.5 px-2.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                        <Calendar className="w-3.5 h-3.5 text-slate-800 shrink-0" />
                         <input
                           type="date"
                           value={selectedDate}
@@ -871,12 +871,12 @@ const WeldersAttendancePage = () => {
                         Today
                       </button>
                     )}
-                    <span className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg">
+                    <span className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-300 px-2.5 py-1.5 rounded-lg">
                       Photo mandatory for Present / Half Day
                     </span>
                     {totalDayAdv > 0 && (
-                      <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1.5 rounded-lg tabular-nums">
-                        Today Advances: {formatINR(totalDayAdv)}
+                      <span className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded-lg tabular-nums">
+                        Today Allowance: {formatINR(totalDayAdv)}
                       </span>
                     )}
                   </div>
@@ -884,13 +884,13 @@ const WeldersAttendancePage = () => {
                   {/* Search & Filter */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-slate-700 absolute left-2.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={dailySearch}
                         onChange={(e) => setDailySearch(e.target.value)}
                         placeholder="Search welder or phone..."
-                        className="pl-8 pr-3 py-1.5 w-48 sm:w-56 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-600"
+                        className="pl-8 pr-3 py-1.5 w-48 sm:w-56 rounded-lg border border-slate-300 text-xs font-semibold text-slate-900 placeholder:text-slate-800 focus:outline-none focus:border-slate-600"
                       />
                     </div>
                     <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden divide-x divide-slate-300 text-xs font-bold">
@@ -963,34 +963,34 @@ const WeldersAttendancePage = () => {
                         return (
                           <div
                             key={welder._id}
-                            className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden transition hover:border-slate-300"
+                            className="bg-white border border-slate-300 rounded-2xl shadow-sm overflow-hidden transition hover:border-slate-300"
                           >
                             {/* Top Bar: Welder Info + Status + Actions */}
-                            <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                            <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-300 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
                                 <span className="text-sm font-bold text-slate-900">{welder.name}</span>
-                                <span className="text-xs font-medium text-slate-600 tabular-nums">
+                                <span className="text-xs font-medium text-slate-800 tabular-nums">
                                   Rate: {formatINR(welder.defaultDailyWage)}/day
                                   {welder.phone ? ` · ${welder.phone}` : ''}
                                 </span>
                                 {d.isSaved ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-300 text-[11px] font-semibold">
                                     <CheckCircle2 className="w-3 h-3" /> Saved
                                   </span>
                                 ) : (
-                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold">
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-semibold">
                                     Pending
                                   </span>
                                 )}
                                 {dayAdvance > 0 && (
-                                  <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold tabular-nums">
-                                    Adv: {formatINR(dayAdvance)}
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-bold tabular-nums">
+                                    Allowance: {formatINR(dayAdvance)}
                                   </span>
                                 )}
                               </div>
 
                               <div className="flex flex-wrap items-center gap-2">
-                                <div className="inline-flex rounded-xl border border-slate-200 overflow-hidden bg-white divide-x divide-slate-200">
+                                <div className="inline-flex rounded-xl border border-slate-300 overflow-hidden bg-white divide-x divide-slate-300">
                                   {[
                                     { value: 'Present', label: 'Present', cls: 'bg-emerald-600 text-white' },
                                     { value: 'Half Day', label: 'Half Day', cls: 'bg-amber-500 text-white' },
@@ -1015,7 +1015,7 @@ const WeldersAttendancePage = () => {
                                 <button
                                   type="button"
                                   onClick={() => openAdvanceModal(welder._id)}
-                                  className="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                                  className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
                                 >
                                   + Advance
                                 </button>
@@ -1094,7 +1094,7 @@ const WeldersAttendancePage = () => {
                             {/* Clean Spacious Responsive Fields Grid (Fits Every Window Size!) */}
                             <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-start">
                               <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
                                   Wage Earned (₹)
                                 </label>
                                 <input
@@ -1103,13 +1103,13 @@ const WeldersAttendancePage = () => {
                                   disabled={d.status === 'Absent'}
                                   value={d.status === 'Absent' ? '0' : d.dailyAmount}
                                   onChange={(e) => updateDraft(welder._id, { dailyAmount: e.target.value })}
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-slate-400 disabled:bg-slate-100 disabled:text-slate-400"
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-slate-400 disabled:bg-slate-100 disabled:text-slate-800"
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-semibold text-amber-800 mb-1">
-                                  Daily Adv (₹)
+                                <label className="block text-[11px] font-bold text-amber-900 mb-1">
+                                  Daily Allowance (₹)
                                 </label>
                                 <input
                                   type="number"
@@ -1117,15 +1117,15 @@ const WeldersAttendancePage = () => {
                                   value={d.dailyAdvance ?? ''}
                                   placeholder="0"
                                   onChange={(e) => updateDraft(welder._id, { dailyAdvance: e.target.value })}
-                                  className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/40 text-sm font-semibold text-slate-900 tabular-nums focus:outline-none focus:border-amber-400"
+                                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/50 text-sm font-bold text-slate-900 tabular-nums focus:outline-none focus:border-amber-500"
                                 />
-                                <p className={`text-[11px] font-semibold mt-1 tabular-nums ${netToday >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                  {netToday >= 0 ? `Bal: +${formatINR(netToday)}` : `→ Adv: ${formatINR(Math.abs(netToday))}`}
+                                <p className={`text-[11px] font-bold mt-1 tabular-nums ${netToday >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
+                                  {netToday >= 0 ? `Bal: +${formatINR(netToday)}` : `→ Extra Adv: ${formatINR(Math.abs(netToday))}`}
                                 </p>
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
                                   OT Hours
                                 </label>
                                 <input
@@ -1135,12 +1135,12 @@ const WeldersAttendancePage = () => {
                                   value={d.extraHours ?? ''}
                                   placeholder="0"
                                   onChange={(e) => updateDraft(welder._id, { extraHours: e.target.value })}
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 tabular-nums focus:outline-none focus:border-slate-400"
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 tabular-nums focus:outline-none focus:border-slate-400"
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
                                   OT Amount (₹)
                                 </label>
                                 <input
@@ -1149,12 +1149,12 @@ const WeldersAttendancePage = () => {
                                   value={d.extraAmount ?? ''}
                                   placeholder="0"
                                   onChange={(e) => updateDraft(welder._id, { extraAmount: e.target.value })}
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-900 tabular-nums focus:outline-none focus:border-slate-400"
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-900 tabular-nums focus:outline-none focus:border-slate-400"
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
                                   Note / OT Remark
                                 </label>
                                 <input
@@ -1162,12 +1162,12 @@ const WeldersAttendancePage = () => {
                                   value={d.notes}
                                   placeholder="Optional note..."
                                   onChange={(e) => updateDraft(welder._id, { notes: e.target.value })}
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-800 focus:outline-none focus:border-slate-400"
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                <label className="block text-[11px] font-semibold text-slate-800 mb-1">
                                   Proof Photos
                                 </label>
                                 <div className="flex items-center gap-2">
@@ -1177,7 +1177,7 @@ const WeldersAttendancePage = () => {
                                         ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
                                         : previewSrc
                                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                        : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
                                     }`}
                                     title="Upload Photo 1"
                                   >
@@ -1195,7 +1195,7 @@ const WeldersAttendancePage = () => {
                                     className={`flex-1 cursor-pointer py-2 px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition ${
                                       previewSrc2
                                         ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                                        : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100'
                                     }`}
                                     title="Upload Photo 2 (Optional)"
                                   >
@@ -1272,37 +1272,37 @@ const WeldersAttendancePage = () => {
                 {/* Weekly KPI Cards (Matching EMS Light Style) */}
                 {weeklyData?.totals && (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Welders</p>
+                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Welders</p>
                       <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                         {weeklyData.totals.activeWelders}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Days Worked</p>
+                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Days Worked</p>
                       <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                         {weeklyData.totals.totalDaysWorked}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Gross Earned</p>
+                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Gross Earned</p>
                       <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                         {formatINR(weeklyData.totals.grossEarned)}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Total Advances</p>
-                      <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">
+                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allow + Adv</p>
+                      <p className="text-xl font-bold text-amber-800 tabular-nums mt-1">
                         {formatINR(weeklyData.totals.totalAdvances)}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Net Payable</p>
                       <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">
                         {formatINR(weeklyData.totals.netPayable)}
                       </p>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Extra Adv (Carry)</p>
                       <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">
                         {formatINR(carryTotal)}
@@ -1312,11 +1312,11 @@ const WeldersAttendancePage = () => {
                 )}
 
                 {/* Control Toolbar (Light EMS Style) */}
-                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3.5 shadow-sm space-y-3">
+                <div className="bg-white border border-slate-300 rounded-2xl px-4 py-3.5 shadow-sm space-y-3">
                   <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
                     {/* Week Stepper */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                      <div className="inline-flex items-center border border-slate-300 rounded-xl overflow-hidden bg-slate-50">
                         <button
                           onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
                           className="p-2 hover:bg-white text-slate-700 cursor-pointer transition-colors"
@@ -1328,7 +1328,7 @@ const WeldersAttendancePage = () => {
                           {weeklyData
                             ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)}`
                             : `Ending ${weekEnd}`}
-                          <span className="ml-1.5 text-xs font-medium text-slate-500">
+                          <span className="ml-1.5 text-xs font-medium text-slate-700">
                             ({weekCycle === 'sat-fri' ? 'Sat–Fri' : weekCycle === 'mon-sun' ? 'Mon–Sun' : weekCycle === 'sun-sat' ? 'Sun–Sat' : 'Mon–Sat'})
                           </span>
                         </div>
@@ -1357,7 +1357,7 @@ const WeldersAttendancePage = () => {
                             className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
                               weekCycle === cy.id
                                 ? 'bg-white text-slate-900 shadow-xs font-bold'
-                                : 'text-slate-600 hover:text-slate-900'
+                                : 'text-slate-800 hover:text-slate-900'
                             }`}
                           >
                             {cy.label}
@@ -1366,10 +1366,10 @@ const WeldersAttendancePage = () => {
                       </div>
                       <button
                         onClick={openReportModal}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer whitespace-nowrap"
                         title="Download Week / Month / Range / Full PDF Report"
                       >
-                        <Download className="w-3.5 h-3.5 text-slate-600" /> Report PDF
+                        <Download className="w-3.5 h-3.5 text-slate-800" /> Report PDF
                       </button>
                       {weeklyData?.totals?.netPayable > 0 && (
                         <button
@@ -1383,15 +1383,15 @@ const WeldersAttendancePage = () => {
                   </div>
 
                   {/* Search & Filter Row */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-slate-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-3 border-t border-slate-300">
                     <div className="relative flex-1 max-w-xs">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-slate-800 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={weeklySearch}
                         onChange={(e) => setWeeklySearch(e.target.value)}
                         placeholder="Search welder or phone..."
-                        className="pl-8 pr-3 py-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 transition-colors"
+                        className="pl-8 pr-3 py-1.5 w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder:text-slate-800 focus:outline-none focus:border-slate-400 transition-colors"
                       />
                     </div>
                     <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-0.5 text-xs font-semibold flex-wrap self-start sm:self-auto">
@@ -1408,7 +1408,7 @@ const WeldersAttendancePage = () => {
                           className={`px-3 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                             weeklyFilter === f.id
                               ? 'bg-white text-slate-900 shadow-xs font-bold'
-                              : 'text-slate-600 hover:text-slate-900'
+                              : 'text-slate-800 hover:text-slate-900'
                           }`}
                         >
                           {f.label}
@@ -1420,15 +1420,15 @@ const WeldersAttendancePage = () => {
 
                 {/* Responsive Weekly Payout Cards (Zero Overflow on Any Screen) */}
                 {loadingWeekly ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
                     <Loader2 className="w-5 h-5 animate-spin" /> Calculating weekly payout...
                   </div>
                 ) : !weeklyData?.summary?.length ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm font-semibold text-slate-600 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-10 text-center text-sm font-semibold text-slate-800 shadow-sm">
                     No welder activity found for this week.
                   </div>
                 ) : filteredSummary.length === 0 ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm font-semibold text-slate-600 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-10 text-center text-sm font-semibold text-slate-800 shadow-sm">
                     No welders match your current search/filter.
                   </div>
                 ) : (
@@ -1436,7 +1436,7 @@ const WeldersAttendancePage = () => {
                     {filteredSummary.map((item) => (
                       <div
                         key={item.welder._id}
-                        className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm hover:border-slate-300 transition-colors space-y-3"
+                        className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm hover:border-slate-300 transition-colors space-y-3"
                       >
                         {/* Card Top Bar */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -1447,19 +1447,19 @@ const WeldersAttendancePage = () => {
                                 P:{item.presentCount} · H:{item.halfDayCount} · A:{item.absentCount}
                               </span>
                               {item.bigAdvanceBalance > 0 && (
-                                <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700 tabular-nums">
+                                <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-300 text-[10px] font-bold text-rose-700 tabular-nums">
                                   Big Adv Bal: {formatINR(item.bigAdvanceBalance)}
                                 </span>
                               )}
                             </div>
                             {item.welder.phone && (
-                              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">{item.welder.phone}</p>
+                              <p className="text-[11px] text-slate-700 mt-0.5 tabular-nums">{item.welder.phone}</p>
                             )}
                           </div>
 
                           <div className="flex items-center gap-2.5 flex-wrap">
                             <div className="text-left sm:text-right">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-700">
                                 {item.carryForward > 0 ? 'Extra Adv (Carry)' : 'Net Payable'}
                               </p>
                               <p className={`text-base font-extrabold tabular-nums leading-tight ${
@@ -1470,12 +1470,12 @@ const WeldersAttendancePage = () => {
                             </div>
 
                             {!item.hasActivity ? (
-                              <span className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
+                              <span className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700">
                                 No Entries
                               </span>
                             ) : item.isPaid ? (
                               <div className="flex items-center gap-1.5">
-                                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-bold">
+                                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 text-xs font-bold">
                                   <CheckCircle2 className="w-3.5 h-3.5" /> Paid{item.paymentMode ? ` · ${item.paymentMode}` : ''}
                                 </span>
                                 {item.paymentProofUrl && (
@@ -1491,7 +1491,7 @@ const WeldersAttendancePage = () => {
                                         });
                                       }
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-700 cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-blue-300 bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-blue-700 cursor-pointer"
                                   >
                                     <Eye className="w-3 h-3" /> Proof
                                   </button>
@@ -1524,17 +1524,17 @@ const WeldersAttendancePage = () => {
                               key={d.date}
                               className={`rounded-xl border p-2 text-center transition-colors ${
                                 d.status === 'Present'
-                                  ? 'border-emerald-200 bg-emerald-50/60'
+                                  ? 'border-emerald-300 bg-emerald-50/60'
                                   : d.status === 'Half Day'
-                                  ? 'border-amber-200 bg-amber-50/60'
+                                  ? 'border-amber-300 bg-amber-50/60'
                                   : d.status === 'Absent'
-                                  ? 'border-rose-200 bg-rose-50/60'
+                                  ? 'border-rose-300 bg-rose-50/60'
                                   : d.isHoliday
-                                  ? 'border-slate-200 bg-slate-50/80'
-                                  : 'border-slate-100 bg-slate-50/40'
+                                  ? 'border-slate-300 bg-slate-50/80'
+                                  : 'border-slate-300 bg-slate-50/40'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-500 mb-1">
+                              <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-700 mb-1">
                                 <span className="uppercase">{d.label}</span>
                                 <span className="tabular-nums">{formatShortDate(d.date).split(' ')[0]}</span>
                               </div>
@@ -1554,20 +1554,20 @@ const WeldersAttendancePage = () => {
                                   </span>
                                   <span className="text-xs font-bold text-slate-900 tabular-nums mt-0.5">₹{d.amount}</span>
                                   {d.dayAdvance > 0 && (
-                                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 tabular-nums">
-                                      Adv ₹{d.dayAdvance}
+                                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-300 rounded px-1.5 tabular-nums">
+                                      Allow ₹{d.dayAdvance}
                                     </span>
                                   )}
                                   {(d.extraHours > 0 || d.extraAmount > 0) && (
                                     <span
                                       title={d.extraRemark || 'Overtime'}
-                                      className="text-[10px] font-semibold text-slate-700 bg-white border border-slate-200 rounded px-1.5"
+                                      className="text-[10px] font-semibold text-slate-700 bg-white border border-slate-300 rounded px-1.5"
                                     >
                                       +OT {d.extraHours > 0 ? `${d.extraHours}h` : ''}{d.extraAmount > 0 ? ` ₹${d.extraAmount}` : ''}
                                     </span>
                                   )}
                                   {d.workingMinutes > 0 && (
-                                    <span className="text-[10px] font-medium text-slate-500 tabular-nums">
+                                    <span className="text-[10px] font-medium text-slate-700 tabular-nums">
                                       {formatDuration(d.workingMinutes)}
                                     </span>
                                   )}
@@ -1594,39 +1594,39 @@ const WeldersAttendancePage = () => {
                                 </div>
                               ) : d.isHoliday ? (
                                 <div className="py-1 flex flex-col items-center gap-0.5">
-                                  <span className="text-[10px] font-semibold text-slate-500 uppercase">Holiday</span>
+                                  <span className="text-[10px] font-semibold text-slate-700 uppercase">Holiday</span>
                                   {d.dayAdvance > 0 && (
-                                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 tabular-nums">
-                                      Adv ₹{d.dayAdvance}
+                                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-300 rounded px-1.5 tabular-nums">
+                                      Allow ₹{d.dayAdvance}
                                     </span>
                                   )}
                                 </div>
                               ) : d.dayAdvance > 0 ? (
                                 <div className="py-1">
-                                  <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 tabular-nums">
-                                    Adv ₹{d.dayAdvance}
+                                  <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-300 rounded px-1.5 tabular-nums">
+                                    Allow ₹{d.dayAdvance}
                                   </span>
                                 </div>
                               ) : (
-                                <div className="py-2 text-xs text-slate-300 font-semibold">—</div>
+                                <div className="py-2 text-xs text-slate-700 font-semibold">—</div>
                               )}
                             </div>
                           ))}
                         </div>
 
                         {/* Bottom Mini Summary */}
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
-                          <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-300 text-xs">
+                          <span className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 text-slate-700 font-semibold tabular-nums">
                             Earned: <strong className="text-slate-900">{formatINR(item.grossEarned)}</strong>
                           </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold tabular-nums">
-                            Advances: <strong>{formatINR(item.totalAdvances)}</strong>
+                          <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 font-bold tabular-nums">
+                            Allow + Adv: <strong>{formatINR(item.totalAdvances)}</strong>
                           </span>
-                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold tabular-nums">
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-semibold tabular-nums">
                             Payable: <strong>{formatINR(item.netPayable)}</strong>
                           </span>
                           {item.carryForward > 0 && (
-                            <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold tabular-nums">
+                            <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 font-semibold tabular-nums">
                               Extra Adv Carry: <strong>{formatINR(item.carryForward)}</strong>
                             </span>
                           )}
@@ -1635,7 +1635,7 @@ const WeldersAttendancePage = () => {
                     ))}
 
                     {/* Totals Summary Card */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-800">
+                    <div className="bg-slate-50 border border-slate-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-800">
                       <span>
                         Total: {filteredSummary.length} Welders · {paidCount}/{activeCount} Paid · Days Worked:{' '}
                         {filteredSummary.reduce((s, r) => s + Number(r.presentCount || 0) + Number(r.halfDayCount || 0) * 0.5, 0)}
@@ -1680,26 +1680,26 @@ const WeldersAttendancePage = () => {
               <>
                 {/* Advances KPI Cards (Matching EMS Light Style) */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Entries</p>
+                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Total Entries</p>
                     <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{filteredAdvances.length}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Daily / Weekly Advances</p>
+                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800">Allowance &amp; Daily Adv</p>
                     <p className="text-2xl font-bold text-amber-700 tabular-nums mt-1">{formatINR(shownDaily)}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">Big Advance Ledger</p>
+                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-800">Big Advance Ledger</p>
                     <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{formatINR(shownBig)}</p>
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-4 shadow-sm">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Pending / Outstanding</p>
                     <p className="text-2xl font-bold text-rose-700 tabular-nums mt-1">{formatINR(shownPending)}</p>
                   </div>
                 </div>
 
                 {/* Full Filter & Scope Toolbar (Light EMS Style) */}
-                <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3.5 shadow-sm space-y-3">
+                <div className="bg-white border border-slate-300 rounded-2xl px-4 py-3.5 shadow-sm space-y-3">
                   <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
                     {/* View Scope Tabs */}
                     <div className="flex flex-wrap items-center gap-2">
@@ -1717,7 +1717,7 @@ const WeldersAttendancePage = () => {
                             className={`px-3 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
                               advScope === s.id
                                 ? 'bg-white text-slate-900 shadow-xs font-bold'
-                                : 'text-slate-600 hover:text-slate-900'
+                                : 'text-slate-800 hover:text-slate-900'
                             }`}
                           >
                             {s.label}
@@ -1730,12 +1730,12 @@ const WeldersAttendancePage = () => {
                           type="month"
                           value={advMonth}
                           onChange={(e) => setAdvMonth(e.target.value)}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900"
                         />
                       )}
 
                       {advScope === 'week' && (
-                        <div className="inline-flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                        <div className="inline-flex items-center border border-slate-300 rounded-xl overflow-hidden bg-slate-50">
                           <button
                             type="button"
                             onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
@@ -1762,14 +1762,14 @@ const WeldersAttendancePage = () => {
                             type="date"
                             value={advFrom}
                             onChange={(e) => setAdvFrom(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900"
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 font-semibold text-slate-900"
                           />
-                          <span className="font-semibold text-slate-500">to</span>
+                          <span className="font-semibold text-slate-700">to</span>
                           <input
                             type="date"
                             value={advTo}
                             onChange={(e) => setAdvTo(e.target.value)}
-                            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900"
+                            className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50 font-semibold text-slate-900"
                           />
                         </div>
                       )}
@@ -1780,9 +1780,9 @@ const WeldersAttendancePage = () => {
                       <button
                         type="button"
                         onClick={openReportModal}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <Download className="w-3.5 h-3.5 text-slate-600" /> Report PDF
+                        <Download className="w-3.5 h-3.5 text-slate-800" /> Report PDF
                       </button>
                       <button
                         type="button"
@@ -1795,12 +1795,12 @@ const WeldersAttendancePage = () => {
                   </div>
 
                   {/* Welder + Status + Search Row */}
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-3 border-t border-slate-100">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-3 border-t border-slate-300">
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         value={advWelderFilter}
                         onChange={(e) => setAdvWelderFilter(e.target.value)}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
+                        className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-400"
                       >
                         <option value="">All Welders</option>
                         {weldersList.map((w) => (
@@ -1811,13 +1811,13 @@ const WeldersAttendancePage = () => {
                       </select>
 
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-3.5 h-3.5 text-slate-800 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           value={advSearch}
                           onChange={(e) => setAdvSearch(e.target.value)}
                           placeholder="Search notes, welder, date..."
-                          className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
+                          className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder:text-slate-800 focus:outline-none focus:border-slate-400"
                         />
                       </div>
 
@@ -1831,7 +1831,7 @@ const WeldersAttendancePage = () => {
                             setAdvTypeFilter('all');
                             setAdvScope('all');
                           }}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
                         >
                           Clear Filters
                         </button>
@@ -1842,7 +1842,7 @@ const WeldersAttendancePage = () => {
                       <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-0.5 text-xs font-semibold">
                         {[
                           { id: 'all', label: 'All Types' },
-                          { id: 'daily_advance', label: 'Daily' },
+                          { id: 'daily_advance', label: 'Allowance' },
                           { id: 'big_advance', label: 'Big Adv' }
                         ].map((tp) => (
                           <button
@@ -1852,7 +1852,7 @@ const WeldersAttendancePage = () => {
                             className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
                               advTypeFilter === tp.id
                                 ? 'bg-white text-slate-900 shadow-xs font-bold'
-                                : 'text-slate-600 hover:text-slate-900'
+                                : 'text-slate-800 hover:text-slate-900'
                             }`}
                           >
                             {tp.label}
@@ -1873,7 +1873,7 @@ const WeldersAttendancePage = () => {
                             className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
                               advStatusFilter === st.id
                                 ? 'bg-white text-slate-900 shadow-xs font-bold'
-                                : 'text-slate-600 hover:text-slate-900'
+                                : 'text-slate-800 hover:text-slate-900'
                             }`}
                           >
                             {st.label}
@@ -1886,10 +1886,10 @@ const WeldersAttendancePage = () => {
 
                 {/* Welder-Wise Total Advance Summary (Click any welder to filter!) */}
                 {advancesSummary.byWelder?.length > 0 && !advWelderFilter && (
-                  <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
+                  <div className="bg-white border border-slate-300 rounded-2xl overflow-hidden shadow-sm">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-300 text-slate-700 text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
                       <span>Welder-Wise Total Advances (Click a welder to view their full history)</span>
-                      <span className="tabular-nums text-slate-500">{advancesSummary.byWelder.length} Welders</span>
+                      <span className="tabular-nums text-slate-700">{advancesSummary.byWelder.length} Welders</span>
                     </div>
                     <div className="p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5">
                       {advancesSummary.byWelder.map((bw) => (
@@ -1897,13 +1897,13 @@ const WeldersAttendancePage = () => {
                           key={bw.welderId}
                           type="button"
                           onClick={() => setAdvWelderFilter(bw.welderId)}
-                          className="p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-left transition cursor-pointer"
+                          className="p-3 rounded-xl border border-slate-300 bg-white hover:border-slate-300 hover:bg-slate-50 text-left transition cursor-pointer"
                         >
                           <div className="text-xs font-bold text-slate-900 truncate">{bw.name}</div>
                           <div className="text-sm font-extrabold text-slate-900 tabular-nums mt-0.5">
                             {formatINR(bw.totalAmount)}
                           </div>
-                          <div className="text-[10px] font-semibold text-slate-600 mt-0.5 tabular-nums space-y-0.5">
+                          <div className="text-[10px] font-semibold text-slate-800 mt-0.5 tabular-nums space-y-0.5">
                             <div>Daily: {formatINR(bw.dailyTotal ?? bw.totalAmount)}</div>
                             {bw.bigTotal > 0 && (
                               <div className="text-rose-700 font-bold">Big Adv: {formatINR(bw.bigTotal)}</div>
@@ -1917,11 +1917,11 @@ const WeldersAttendancePage = () => {
 
                 {/* Responsive Advances List Cards (Zero Horizontal Scroll) */}
                 {loadingAdvances ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
                     <Loader2 className="w-5 h-5 animate-spin" /> Loading advances...
                   </div>
                 ) : filteredAdvances.length === 0 ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm font-semibold text-slate-600 shadow-sm">
+                  <div className="bg-white border border-slate-300 rounded-2xl p-10 text-center text-sm font-semibold text-slate-800 shadow-sm">
                     No advance entries found for the selected filters.
                   </div>
                 ) : (
@@ -1931,24 +1931,24 @@ const WeldersAttendancePage = () => {
                       return (
                         <div
                           key={a._id}
-                          className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm hover:border-slate-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          className="bg-white border border-slate-300 rounded-2xl px-4 py-3 shadow-sm hover:border-slate-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                         >
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-sm font-bold text-slate-900">{a.welderId?.name || 'Welder'}</span>
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                                 isBig
-                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-300'
+                                  : 'bg-amber-50 text-amber-700 border-amber-300'
                               }`}>
-                                {isBig ? 'Big Adv' : 'Daily'}
+                                {isBig ? 'Big Adv' : 'Allowance / Adv'}
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold tabular-nums">
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-semibold tabular-nums">
                                 {a.date}
                               </span>
-                              <span className="text-[11px] font-medium text-slate-500">{a.paymentMode}</span>
+                              <span className="text-[11px] font-medium text-slate-700">{a.paymentMode}</span>
                             </div>
-                            <p className="text-xs text-slate-600 truncate" title={a.notes || ''}>
+                            <p className="text-xs text-slate-800 truncate" title={a.notes || ''}>
                               {a.notes || 'No remark'}
                             </p>
                           </div>
@@ -1964,8 +1964,8 @@ const WeldersAttendancePage = () => {
                               title="Click to toggle Paid / Pending"
                               className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
                                 a.isDeducted
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                  : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                                  : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'
                               }`}
                             >
                               {a.isDeducted ? 'Paid ✓' : 'Pending'}
@@ -1975,7 +1975,7 @@ const WeldersAttendancePage = () => {
                               <button
                                 type="button"
                                 onClick={() => openEditAdvanceModal(a)}
-                                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-700 cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-700 cursor-pointer"
                                 title="Edit advance"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -1983,7 +1983,7 @@ const WeldersAttendancePage = () => {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteAdvance(a._id)}
-                                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-600 cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:border-rose-300 text-rose-600 cursor-pointer"
                                 title="Delete advance"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1995,7 +1995,7 @@ const WeldersAttendancePage = () => {
                     })}
 
                     {/* Totals Summary Card */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800">
+                    <div className="bg-slate-50 border border-slate-300 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800">
                       <span>Total: {filteredAdvances.length} Entries</span>
                       <div className="flex flex-wrap items-center gap-3 tabular-nums">
                         <span>All: <span className="text-slate-900">{formatINR(shownTotal)}</span></span>
@@ -2018,23 +2018,23 @@ const WeldersAttendancePage = () => {
           {/* Welders Summary Strip */}
           {weldersList.length > 0 && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Welders</p>
+              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Total Welders</p>
                 <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{weldersList.length}</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Active</p>
                 <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">
                   {weldersList.filter((w) => w.isActive).length}
                 </p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Inactive</p>
-                <p className="text-2xl font-bold text-slate-600 tabular-nums mt-0.5">
+              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Inactive</p>
+                <p className="text-2xl font-bold text-slate-800 tabular-nums mt-0.5">
                   {weldersList.filter((w) => !w.isActive).length}
                 </p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+              <div className="bg-white border border-slate-300 rounded-2xl p-3.5 shadow-sm">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Portal Ready</p>
                 <p className="text-2xl font-bold text-blue-700 tabular-nums mt-0.5">
                   {weldersList.filter((w) => w.hasPassword).length}
@@ -2044,11 +2044,11 @@ const WeldersAttendancePage = () => {
           )}
 
           {loadingWelders ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
+            <div className="bg-white border border-slate-300 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
               <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
             </div>
           ) : weldersList.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm font-semibold text-slate-600 shadow-sm">
+            <div className="bg-white border border-slate-300 rounded-2xl p-10 text-center text-sm font-semibold text-slate-800 shadow-sm">
               No welders added yet.
             </div>
           ) : (
@@ -2057,54 +2057,54 @@ const WeldersAttendancePage = () => {
                 <div
                   key={w._id}
                   className={`bg-white border rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3 transition-colors hover:border-slate-300 ${
-                    w.isActive ? 'border-slate-200' : 'border-slate-200 bg-slate-50/50'
+                    w.isActive ? 'border-slate-300' : 'border-slate-300 bg-slate-50/50'
                   }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="text-base font-bold text-slate-900 truncate">{w.name}</h3>
-                        <p className="text-xs font-medium text-slate-500 mt-0.5 tabular-nums">
+                        <p className="text-xs font-medium text-slate-700 mt-0.5 tabular-nums">
                           Login ID / Phone: <span className="text-slate-700 font-semibold">{w.loginId || w.phone || 'Not set'}</span>
                         </p>
                       </div>
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 ${
                         w.isActive
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                          : 'bg-slate-100 text-slate-800 border-slate-300'
                       }`}>
                         {w.isActive ? 'Active' : 'Inactive'}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 tabular-nums">
-                        {formatINR(w.defaultDailyWage)}<span className="text-slate-500 font-medium">/day</span>
+                      <span className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-300 text-xs font-bold text-slate-900 tabular-nums">
+                        {formatINR(w.defaultDailyWage)}<span className="text-slate-700 font-medium">/day</span>
                       </span>
                       <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-xl border ${
                         w.hasPassword
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                          ? 'bg-blue-50 text-blue-700 border-blue-300'
+                          : 'bg-amber-50 text-amber-700 border-amber-300'
                       }`}>
                         {w.hasPassword ? 'Login Ready' : 'No Password'}
                       </span>
                     </div>
 
                     {w.notes && (
-                      <p className="text-xs text-slate-600 line-clamp-2">{w.notes}</p>
+                      <p className="text-xs text-slate-800 line-clamp-2">{w.notes}</p>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100">
+                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-300">
                     <button
                       onClick={() => openLoginModal(w)}
-                      className="py-1.5 px-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                      className="py-1.5 px-2 rounded-xl border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                     >
                       <KeyRound className="w-3 h-3 shrink-0" /> {w.hasPassword ? 'Reset' : 'Set Login'}
                     </button>
                     <button
                       onClick={() => openEditWelder(w)}
-                      className="py-1.5 px-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                      className="py-1.5 px-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                     >
                       <Edit2 className="w-3 h-3 shrink-0" /> Edit
                     </button>
@@ -2112,8 +2112,8 @@ const WeldersAttendancePage = () => {
                       onClick={() => handleToggleWelderActive(w)}
                       className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border cursor-pointer transition-colors ${
                         w.isActive
-                          ? 'border-rose-200 text-rose-700 bg-white hover:bg-rose-50'
-                          : 'border-emerald-200 text-emerald-700 bg-white hover:bg-emerald-50'
+                          ? 'border-rose-300 text-rose-700 bg-white hover:bg-rose-50'
+                          : 'border-emerald-300 text-emerald-700 bg-white hover:bg-emerald-50'
                       }`}
                     >
                       {w.isActive ? 'Deactivate' : 'Activate'}
@@ -2199,12 +2199,12 @@ const WeldersAttendancePage = () => {
       {advanceModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <form onSubmit={handleSaveAdvance} className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
-            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
+            <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-300">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
                   {editingAdvanceId ? 'Edit Welder Advance' : 'Record Welder Advance'}
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-700 mt-0.5">
                   {editingAdvanceId
                     ? 'Update amount, date, payment mode, status or note.'
                     : 'Save money given to a welder. Mark it Paid or Not Paid anytime.'}
@@ -2265,7 +2265,7 @@ const WeldersAttendancePage = () => {
                     className={`px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
                       String(advanceForm.amount) === String(amt)
                         ? 'bg-amber-600 text-white border-amber-600'
-                        : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                        : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
                     }`}
                   >
                     ₹{amt.toLocaleString('en-IN')}
@@ -2305,7 +2305,7 @@ const WeldersAttendancePage = () => {
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    Daily / Weekly (Deduct Sat)
+                    Allowance / Extra Adv (Deduct Weekly)
                   </button>
                   <button
                     type="button"
@@ -2330,7 +2330,7 @@ const WeldersAttendancePage = () => {
                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       !advanceForm.isDeducted
                         ? 'bg-amber-100 text-amber-900 border-amber-400'
-                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                        : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     Not Paid Yet
@@ -2341,7 +2341,7 @@ const WeldersAttendancePage = () => {
                     className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
                       advanceForm.isDeducted
                         ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
-                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                        : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
                     Already Paid ✓
@@ -2378,7 +2378,7 @@ const WeldersAttendancePage = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
             <h3 className="text-lg font-bold text-slate-900">Confirm Saturday Payout</h3>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-800">
               Mark <strong>{payModal.label}</strong> as Paid for week ending <strong>{weekEnd}</strong>?<br />
               Net Payable: <strong className="text-emerald-700">{formatINR(payModal.amount)}</strong>
             </p>
@@ -2402,13 +2402,13 @@ const WeldersAttendancePage = () => {
             </div>
 
             {(payMode === 'UPI' || payMode === 'Bank') && (
-              <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+              <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/50 p-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">
                     Payment Proof Screenshot / Receipt <span className="text-rose-600">* (Mandatory)</span>
                   </label>
                   <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border-2 border-dashed border-slate-300 hover:border-slate-500 bg-white cursor-pointer text-xs font-semibold text-slate-700">
-                    <Upload className="w-4 h-4 text-slate-500" />
+                    <Upload className="w-4 h-4 text-slate-700" />
                     <span className="truncate">
                       {payProofFile ? payProofFile.name : `Upload ${payMode} Proof (Image / PDF)`}
                     </span>
@@ -2461,12 +2461,12 @@ const WeldersAttendancePage = () => {
       {reportModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setReportModal(false)}>
           <div className="bg-white rounded-xl border border-slate-300 w-full max-w-md overflow-hidden shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-300 bg-slate-50">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Download Payout Report (PDF)</h3>
-                <p className="text-[11px] text-slate-600">Professional letterhead PDF with SM Groups &amp; Sri Tech logos</p>
+                <p className="text-[11px] text-slate-800">Professional letterhead PDF with SM Groups &amp; Sri Tech logos</p>
               </div>
-              <button type="button" onClick={() => setReportModal(false)} className="p-1 rounded hover:bg-slate-200 text-slate-600">
+              <button type="button" onClick={() => setReportModal(false)} className="p-1 rounded hover:bg-slate-200 text-slate-800">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -2476,7 +2476,7 @@ const WeldersAttendancePage = () => {
               <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-300 bg-white">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900">Current Selected Week</p>
-                  <p className="text-[11px] text-slate-600 truncate">
+                  <p className="text-[11px] text-slate-800 truncate">
                     {weeklyData ? `${formatShortDate(weeklyData.weekStart)} – ${formatShortDate(weeklyData.weekEnd)}` : weekEnd}
                   </p>
                 </div>
@@ -2523,7 +2523,7 @@ const WeldersAttendancePage = () => {
                 <p className="text-xs font-bold text-slate-900">Custom Date Range</p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">From Date</label>
+                    <label className="block text-[10px] font-semibold text-slate-800 uppercase mb-1">From Date</label>
                     <input
                       type="date"
                       value={reportFrom}
@@ -2532,7 +2532,7 @@ const WeldersAttendancePage = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 uppercase mb-1">To Date</label>
+                    <label className="block text-[10px] font-semibold text-slate-800 uppercase mb-1">To Date</label>
                     <input
                       type="date"
                       value={reportTo}
@@ -2556,7 +2556,7 @@ const WeldersAttendancePage = () => {
               <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-300 bg-slate-50">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900">Full Report (All Time)</p>
-                  <p className="text-[11px] text-slate-600">First recorded date to today</p>
+                  <p className="text-[11px] text-slate-800">First recorded date to today</p>
                 </div>
                 <button
                   type="button"
@@ -2583,7 +2583,7 @@ const WeldersAttendancePage = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-800">
               Set phone login for <strong>{loginModal.name}</strong>. Portal URL: <strong className="text-blue-700">/welder</strong>
             </p>
             <div>
@@ -2626,7 +2626,7 @@ const WeldersAttendancePage = () => {
       {previewPhoto && (
         <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4" onClick={() => setPreviewPhoto(null)}>
           <div className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-300">
               <h4 className="font-bold text-slate-900 text-sm">{previewPhoto.title}</h4>
               <button onClick={() => setPreviewPhoto(null)} className="p-1 rounded-lg hover:bg-slate-100">
                 <X className="w-5 h-5" />
