@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { STOVE_PRODUCTS } from '../constants/stoveProducts';
 import {
   Camera,
   CheckCircle2,
@@ -86,6 +87,7 @@ const WelderSelfPortalPage = () => {
   const fileRef = useRef(null);
 
   // Daily Stove Work Photo state
+  const [stoveModel, setStoveModel] = useState('');
   const [stovePhotoFile, setStovePhotoFile] = useState(null);
   const [stovePhotoPreview, setStovePhotoPreview] = useState('');
   const [stoveNote, setStoveNote] = useState('');
@@ -239,6 +241,10 @@ const WelderSelfPortalPage = () => {
   };
 
   const handleUploadStovePhoto = async () => {
+    if (!stoveModel) {
+      toast.error('Please select which stove model you worked on');
+      return;
+    }
     if (!stovePhotoFile) {
       toast.error('Select or capture today\'s stove work photo first');
       return;
@@ -247,11 +253,13 @@ const WelderSelfPortalPage = () => {
     try {
       const fd = new FormData();
       fd.append('photo', stovePhotoFile);
-      if (stoveNote.trim()) fd.append('note', stoveNote.trim());
+      const combinedNote = stoveNote.trim() ? `[${stoveModel}] ${stoveNote.trim()}` : `[${stoveModel}]`;
+      fd.append('note', combinedNote);
       await axios.post(`${getApiBaseUrl()}/welders/self/stove-photo`, fd, {
         headers: { ...authHeaders(), 'Content-Type': 'multipart/form-data' }
       });
       toast.success('Stove photo uploaded!');
+      setStoveModel('');
       setStovePhotoFile(null);
       setStovePhotoPreview('');
       setStoveNote('');
@@ -601,19 +609,33 @@ const WelderSelfPortalPage = () => {
             className="hidden"
           />
 
+          <select
+            value={stoveModel}
+            onChange={(e) => setStoveModel(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border border-slate-400 bg-white text-xs font-bold text-slate-900 focus:outline-none focus:border-slate-700"
+          >
+            <option value="">-- Choose Stove Model * --</option>
+            {STOVE_PRODUCTS.map((sp) => (
+              <option key={sp.id} value={sp.modelCode ? `${sp.modelCode} — ${sp.shortName}` : sp.shortName}>
+                {sp.modelCode ? `${sp.modelCode} · ${sp.shortName}` : sp.shortName}
+              </option>
+            ))}
+            <option value="Other Stove">Other Stove</option>
+          </select>
+
           <input
             type="text"
             value={stoveNote}
             onChange={(e) => setStoveNote(e.target.value)}
-            placeholder="Which stove? (e.g. M7 Turbo - 2 pcs)"
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-slate-500"
+            placeholder="Optional qty / remark (e.g. 2 pcs welding done)"
+            className="w-full px-3 py-2 rounded-lg border border-slate-400 text-xs font-medium text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-slate-700"
           />
 
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => stoveFileRef.current?.click()}
-              className="py-2.5 px-3 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="py-2.5 px-3 rounded-lg border border-slate-400 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               {stovePhotoPreview || attendance?.photoUrl2 ? 'Retake Photo' : 'Take Stove Photo'}
@@ -621,7 +643,7 @@ const WelderSelfPortalPage = () => {
 
             <button
               type="button"
-              disabled={uploadingStove || !stovePhotoFile}
+              disabled={uploadingStove || !stovePhotoFile || !stoveModel}
               onClick={handleUploadStovePhoto}
               className="py-2.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
