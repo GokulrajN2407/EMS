@@ -1392,7 +1392,7 @@ const EmployeeManagement = () => {
             </div>
 
             {/* Premium Action Footer Bar */}
-            <div className="p-4 sm:p-5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-3 flex-wrap shrink-0">
+            <div className="p-4 sm:p-5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-3 flex-wrap">
               <div className="flex items-center gap-2.5">
                 <button
                   onClick={() => {

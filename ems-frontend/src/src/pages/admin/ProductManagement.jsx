@@ -483,12 +483,12 @@ const ProductManagement = () => {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3">
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold text-slate-800">Product Inventory</h1>
           <p className="text-xs text-slate-500 mt-0.5">Manage products, warehouse stock, stoves, and office assets</p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+        <div className="flex items-center gap-2 self-start lg:self-auto flex-wrap">
           {canManage && (
             <button
               type="button"

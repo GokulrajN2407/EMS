@@ -328,15 +328,15 @@ const AdminInvoices = ({ defaultType = 'invoice' }) => {
   return (
     <div className="space-y-6 animate-fade-in pb-12">
       {/* Top Banner & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-red-50 text-[#DC2C2B] border border-red-200">
               Commercial Sales & Billing
             </span>
             <span className="text-xs text-slate-400 font-medium">Single Unified Engine</span>
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-1">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1">
             {activeTab === 'quotation' ? 'Quotations Management' : 'Invoices & Billing'}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -345,7 +345,7 @@ const AdminInvoices = ({ defaultType = 'invoice' }) => {
         </div>
 
         {/* Tab Selector & Create Action */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
               onClick={() => setActiveTab('invoice')}

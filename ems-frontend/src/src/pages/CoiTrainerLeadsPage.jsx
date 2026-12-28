@@ -358,8 +358,8 @@ const CoiTrainerLeadsPage = () => {
   return (
     <div className="space-y-4 pb-10">
       {/* 1. Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-slate-900 tracking-tight">
             COI Trainer Leads
           </h1>
