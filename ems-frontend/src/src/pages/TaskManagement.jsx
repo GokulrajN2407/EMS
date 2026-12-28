@@ -841,20 +841,24 @@ const TaskManagement = () => {
                             </button>
                           </>
                         )}
-                        <button
-                          onClick={() => openEditModal(task)}
-                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
-                          title="Edit Task"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTaskObj(task)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                          title="Delete Task"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {isMainAdmin && (
+                          <>
+                            <button
+                              onClick={() => openEditModal(task)}
+                              className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+                              title="Edit Task"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteTaskObj(task)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                              title="Delete Task"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -923,22 +927,24 @@ const TaskManagement = () => {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    onClick={() => openEditModal(task)}
-                    className="p-1.5 text-slate-500 hover:text-slate-900 bg-white/90 hover:bg-white border border-slate-200 rounded-lg transition cursor-pointer"
-                    title="Edit Task"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => setDeleteTaskObj(task)}
-                    className="p-1.5 text-slate-500 hover:text-rose-700 bg-white/90 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-lg transition cursor-pointer"
-                    title="Delete Task"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                {isMainAdmin && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => openEditModal(task)}
+                      className="p-1.5 text-slate-500 hover:text-slate-900 bg-white/90 hover:bg-white border border-slate-200 rounded-lg transition cursor-pointer"
+                      title="Edit Task"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => setDeleteTaskObj(task)}
+                      className="p-1.5 text-slate-500 hover:text-rose-700 bg-white/90 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-lg transition cursor-pointer"
+                      title="Delete Task"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Card Body */}
