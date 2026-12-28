@@ -691,66 +691,64 @@ const WeldersAttendancePage = () => {
 
   return (
     <div className="p-3 sm:p-5 lg:p-6 max-w-7xl mx-auto space-y-4">
-      {/* Unified EMS Page Header & Underline Tabs */}
-      <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-[#DC2C2B] text-white flex items-center justify-center shrink-0">
-              <Wrench className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">
-                Welders Attendance &amp; Payroll
-              </h1>
-              <p className="text-xs font-medium text-slate-600 mt-0.5 truncate">
-                Daily wages, advances, weekly settlement &amp; reports
-              </p>
-            </div>
+      {/* Header (Matching EMS Light Style) */}
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-red-50 text-[#DC2C2B] flex items-center justify-center shrink-0">
+            <Wrench className="w-5 h-5" />
           </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
-            <button
-              onClick={() => openAdvanceModal('')}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 text-xs sm:text-sm font-bold transition cursor-pointer"
-            >
-              <Wallet className="w-4 h-4 text-amber-700" /> Add Advance
-            </button>
-            <button
-              onClick={openAddWelder}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-bold transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" /> Add Welder
-            </button>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight truncate">
+              Welders Attendance &amp; Payroll
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 truncate">
+              Daily wages, advances, weekly settlement &amp; PDF reports
+            </p>
           </div>
         </div>
 
-        {/* Clean Underline Tab Bar (Mobile Scroll-Safe) */}
-        <div className="border-t border-slate-200 bg-slate-50 px-2 sm:px-4 overflow-x-auto">
-          <div className="flex items-center gap-1 min-w-max">
-            {[
-              { id: 'daily', label: 'Daily Attendance', icon: Camera },
-              { id: 'weekly', label: 'Weekly Payout', icon: IndianRupee },
-              { id: 'advances', label: 'Advances Log', icon: Wallet },
-              { id: 'welders', label: 'Welders List', icon: Users }
-            ].map((t) => {
-              const Icon = t.icon;
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-3 text-xs sm:text-sm whitespace-nowrap border-b-2 transition cursor-pointer ${
-                    active
-                      ? 'border-[#DC2C2B] text-[#DC2C2B] font-extrabold bg-white'
-                      : 'border-transparent text-slate-700 font-semibold hover:text-slate-900 hover:bg-slate-100/80'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
+          <button
+            onClick={() => openAdvanceModal('')}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            <Wallet className="w-4 h-4" /> + Add Advance
+          </button>
+          <button
+            onClick={openAddWelder}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Add Welder
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs (Mobile Scroll-Safe) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm overflow-x-auto">
+        <div className="flex items-center gap-1.5 min-w-max">
+          {[
+            { id: 'daily', label: 'Daily Attendance', icon: Camera },
+            { id: 'weekly', label: 'Weekly Payout', icon: IndianRupee },
+            { id: 'advances', label: 'Advances Log', icon: Wallet },
+            { id: 'welders', label: 'Welders List', icon: Users }
+          ].map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setActiveTab(t.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                {t.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -795,40 +793,40 @@ const WeldersAttendancePage = () => {
 
             return (
               <>
-                {/* Top KPI Summary Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Welders</p>
-                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{total}</p>
+                {/* Top KPI Summary Cards (Matching EMS Light Style) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Welders</p>
+                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{total}</p>
                   </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Present</p>
-                    <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">{presentCount}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Present</p>
+                    <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">{presentCount}</p>
                   </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Half Day</p>
-                    <p className="text-xl font-extrabold text-amber-700 tabular-nums mt-0.5">{halfCount}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Half Day</p>
+                    <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">{halfCount}</p>
                   </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Absent</p>
-                    <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">{absentCount}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Absent</p>
+                    <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">{absentCount}</p>
                   </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Wage + OT</p>
-                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Wage + OT</p>
+                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                       {formatINR(totalWages + totalOt)}
                     </p>
                   </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Daily Adv Given</p>
-                    <p className="text-xl font-extrabold text-amber-800 tabular-nums mt-0.5">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Daily Adv</p>
+                    <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">
                       {formatINR(totalDayAdv)}
                     </p>
                   </div>
-                  <div className="px-3.5 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Saved</p>
-                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                      {savedCount}<span className="text-sm font-semibold text-slate-500"> / {total}</span>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm col-span-2 sm:col-span-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Saved</p>
+                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
+                      {savedCount}<span className="text-sm font-medium text-slate-400"> / {total}</span>
                     </p>
                   </div>
                 </div>
@@ -841,7 +839,7 @@ const WeldersAttendancePage = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedDate(shiftDateStr(selectedDate, -1))}
-                        className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-300 cursor-pointer"
+                        className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-200 cursor-pointer"
                         title="Previous Day"
                       >
                         <ChevronLeft className="w-4 h-4" />
@@ -939,24 +937,24 @@ const WeldersAttendancePage = () => {
                   </div>
                 ) : (
                   <>
-                    {/* DESKTOP ENTERPRISE REGISTER TABLE */}
-                    <div className="hidden lg:block bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
+                    {/* DESKTOP CLEAN LIGHT TABLE (Matching EMS Style) */}
+                    <div className="hidden lg:block bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                           <thead>
-                            <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
-                              <th className="py-3 px-3 text-center w-10 border-r border-slate-700">#</th>
-                              <th className="py-3 px-3.5 min-w-[205px] border-r border-slate-700">Welder &amp; Punch Info</th>
-                              <th className="py-3 px-2.5 text-center w-[150px] border-r border-slate-700">Status</th>
-                              <th className="py-3 px-2.5 w-[105px] border-r border-slate-700">Wage Earned (₹)</th>
-                              <th className="py-3 px-2.5 w-[112px] border-r border-slate-700">Daily Adv (₹)</th>
-                              <th className="py-3 px-2.5 min-w-[215px] border-r border-slate-700">Overtime (Admin Entry)</th>
-                              <th className="py-3 px-2.5 min-w-[125px] border-r border-slate-700">General Note</th>
-                              <th className="py-3 px-2.5 w-[155px] border-r border-slate-700">Proof Photos</th>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider">
+                              <th className="py-3 px-3 text-center w-10">#</th>
+                              <th className="py-3 px-3.5 min-w-[205px]">Welder &amp; Punch Info</th>
+                              <th className="py-3 px-2.5 text-center w-[150px]">Status</th>
+                              <th className="py-3 px-2.5 w-[105px]">Wage Earned (₹)</th>
+                              <th className="py-3 px-2.5 w-[112px]">Daily Adv (₹)</th>
+                              <th className="py-3 px-2.5 min-w-[215px]">Overtime (Admin Entry)</th>
+                              <th className="py-3 px-2.5 min-w-[125px]">General Note</th>
+                              <th className="py-3 px-2.5 w-[155px]">Proof Photos</th>
                               <th className="py-3 px-3 text-center w-[125px]">Action</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200 text-xs">
+                          <tbody className="divide-y divide-slate-100 text-xs">
                             {filteredRows.map(({ welder, dayAdvance }, idx) => {
                               const d = drafts[welder._id] || {
                                 status: 'Present',
@@ -984,12 +982,12 @@ const WeldersAttendancePage = () => {
                                     d.isSaved ? 'bg-white hover:bg-slate-50' : 'bg-white hover:bg-slate-50'
                                   }`}
                                 >
-                                  <td className="py-3 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                                  <td className="py-3 px-2 text-center font-bold text-slate-600 border-r border-slate-100 tabular-nums">
                                     {idx + 1}
                                   </td>
 
                                   {/* Welder & Self Check-in/out Info */}
-                                  <td className="py-3 px-3.5 border-r border-slate-200">
+                                  <td className="py-3 px-3.5 border-r border-slate-100">
                                     <div className="flex items-start gap-2.5">
                                       <div className="w-8 h-8 rounded-md bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                                         {initials}
@@ -1079,7 +1077,7 @@ const WeldersAttendancePage = () => {
                                   </td>
 
                                   {/* Segmented Status */}
-                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                  <td className="py-3 px-2.5 border-r border-slate-100">
                                     <div className="grid grid-cols-3 rounded-md border border-slate-300 overflow-hidden divide-x divide-slate-300">
                                       {[
                                         { value: 'Present', short: 'P', cls: 'bg-emerald-600 text-white' },
@@ -1105,7 +1103,7 @@ const WeldersAttendancePage = () => {
                                   </td>
 
                                   {/* Daily Wage Earned */}
-                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                  <td className="py-3 px-2.5 border-r border-slate-100">
                                     <input
                                       type="number"
                                       min="0"
@@ -1121,7 +1119,7 @@ const WeldersAttendancePage = () => {
                                   </td>
 
                                   {/* Daily Advance Given Today (e.g. ₹200 pocket cash) */}
-                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                  <td className="py-3 px-2.5 border-r border-slate-100">
                                     <input
                                       type="number"
                                       min="0"
@@ -1153,7 +1151,7 @@ const WeldersAttendancePage = () => {
                                   </td>
 
                                   {/* Overtime (Admin Entry) */}
-                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                  <td className="py-3 px-2.5 border-r border-slate-100">
                                     <div className="grid grid-cols-12 gap-1.5">
                                       <input
                                         type="number"
@@ -1186,7 +1184,7 @@ const WeldersAttendancePage = () => {
                                   </td>
 
                                   {/* General Note */}
-                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                  <td className="py-3 px-2.5 border-r border-slate-100">
                                     <input
                                       type="text"
                                       value={d.notes}
@@ -1197,7 +1195,7 @@ const WeldersAttendancePage = () => {
                                   </td>
 
                                   {/* Proof Photos (Compact P1 & P2) */}
-                                  <td className="py-3 px-2.5 border-r border-slate-200">
+                                  <td className="py-3 px-2.5 border-r border-slate-100">
                                     <div className="flex items-center gap-1.5">
                                       {/* Photo 1 */}
                                       <div
@@ -1552,42 +1550,42 @@ const WeldersAttendancePage = () => {
 
             return (
               <>
-                {/* Sharp Single Bordered KPI Summary Strip */}
+                {/* Weekly KPI Cards (Matching EMS Light Style) */}
                 {weeklyData?.totals && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
-                    <div className="px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Welders</p>
-                      <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Welders</p>
+                      <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                         {weeklyData.totals.activeWelders}
                       </p>
                     </div>
-                    <div className="px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Days Worked</p>
-                      <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Days Worked</p>
+                      <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                         {weeklyData.totals.totalDaysWorked}
                       </p>
                     </div>
-                    <div className="px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Gross Earned</p>
-                      <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Gross Earned</p>
+                      <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">
                         {formatINR(weeklyData.totals.grossEarned)}
                       </p>
                     </div>
-                    <div className="px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Total Advances</p>
-                      <p className="text-xl font-extrabold text-amber-800 tabular-nums mt-0.5">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Total Advances</p>
+                      <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">
                         {formatINR(weeklyData.totals.totalAdvances)}
                       </p>
                     </div>
-                    <div className="px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Net Payable</p>
-                      <p className="text-xl font-extrabold text-emerald-700 tabular-nums mt-0.5">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Net Payable</p>
+                      <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">
                         {formatINR(weeklyData.totals.netPayable)}
                       </p>
                     </div>
-                    <div className="px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Extra Adv (Carry)</p>
-                      <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Extra Adv (Carry)</p>
+                      <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">
                         {formatINR(carryTotal)}
                       </p>
                     </div>
@@ -1602,7 +1600,7 @@ const WeldersAttendancePage = () => {
                       <div className="inline-flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
                         <button
                           onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
-                          className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-300 cursor-pointer"
+                          className="p-2 hover:bg-slate-100 text-slate-700 border-r border-slate-200 cursor-pointer"
                           title="Previous Week"
                         >
                           <ChevronLeft className="w-4 h-4" />
@@ -1708,7 +1706,7 @@ const WeldersAttendancePage = () => {
                 </div>
 
                 {/* Enterprise Payout Register Table */}
-                <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
+                <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                   {loadingWeekly ? (
                     <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
                       <Loader2 className="w-5 h-5 animate-spin" /> Calculating weekly payout...
@@ -1814,35 +1812,35 @@ const WeldersAttendancePage = () => {
                       <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-xs text-left border-collapse min-w-[920px]">
                         <thead>
-                          <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
-                            <th className="py-3 px-2.5 text-center w-10 border-r border-slate-700">#</th>
-                            <th className="py-3 px-3.5 min-w-[165px] border-r border-slate-700">Welder</th>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider">
+                            <th className="py-3 px-2.5 text-center w-10">#</th>
+                            <th className="py-3 px-3.5 min-w-[165px]">Welder</th>
                             {weeklyData.days.map((d) => (
                               <th
                                 key={d.date}
-                                className={`py-2.5 px-2 text-center border-r border-slate-700 ${
-                                  d.isHoliday ? 'bg-slate-800 text-amber-300' : ''
+                                className={`py-2.5 px-2 text-center ${
+                                  d.isHoliday ? 'bg-amber-50/70 text-amber-800' : ''
                                 }`}
                               >
                                 <div>{d.label}</div>
-                                <div className="text-[10px] font-semibold text-slate-300 mt-0.5">
+                                <div className="text-[10px] font-medium text-slate-400 mt-0.5">
                                   {d.isHoliday ? 'Holiday' : formatShortDate(d.date)}
                                 </div>
                               </th>
                             ))}
-                            <th className="py-3 px-3 text-right border-r border-slate-700">Earned</th>
-                            <th className="py-3 px-3 text-right border-r border-slate-700">Advance</th>
-                            <th className="py-3 px-3 text-right border-r border-slate-700">Net Payable</th>
+                            <th className="py-3 px-3 text-right">Earned</th>
+                            <th className="py-3 px-3 text-right">Advance</th>
+                            <th className="py-3 px-3 text-right">Net Payable</th>
                             <th className="py-3 px-3.5 text-center w-[135px]">Status</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
                           {filteredSummary.map((item, idx) => (
                             <tr key={item.welder._id} className="hover:bg-slate-50 transition-colors">
-                              <td className="py-3 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                              <td className="py-3 px-2 text-center font-bold text-slate-600 border-r border-slate-100 tabular-nums">
                                 {idx + 1}
                               </td>
-                              <td className="py-3 px-3.5 border-r border-slate-200">
+                              <td className="py-3 px-3.5 border-r border-slate-100">
                                 <div className="text-[13px] font-bold text-slate-900">{item.welder.name}</div>
                                 <div className="text-[11px] font-semibold text-slate-700 tabular-nums mt-0.5">
                                   P:{item.presentCount} · H:{item.halfDayCount} · A:{item.absentCount}
@@ -1856,7 +1854,7 @@ const WeldersAttendancePage = () => {
                               {item.days.map((d) => (
                                 <td
                                   key={d.date}
-                                  className={`py-2.5 px-2 text-center border-r border-slate-200 ${
+                                  className={`py-2.5 px-2 text-center border-r border-slate-100 ${
                                     d.isHoliday ? 'bg-slate-50' : ''
                                   }`}
                                 >
@@ -1931,13 +1929,13 @@ const WeldersAttendancePage = () => {
                                   )}
                                 </td>
                               ))}
-                              <td className="py-3 px-3 text-right font-bold text-slate-900 border-r border-slate-200 tabular-nums">
+                              <td className="py-3 px-3 text-right font-bold text-slate-900 border-r border-slate-100 tabular-nums">
                                 {formatINR(item.grossEarned)}
                               </td>
-                              <td className="py-3 px-3 text-right font-bold text-amber-800 border-r border-slate-200 tabular-nums">
+                              <td className="py-3 px-3 text-right font-bold text-amber-800 border-r border-slate-100 tabular-nums">
                                 {formatINR(item.totalAdvances)}
                               </td>
-                              <td className="py-3 px-3 text-right border-r border-slate-200 tabular-nums">
+                              <td className="py-3 px-3 text-right border-r border-slate-100 tabular-nums">
                                 <div className="font-extrabold text-emerald-700">{formatINR(item.netPayable)}</div>
                                 {item.carryForward > 0 && (
                                   <div className="text-[10px] font-bold text-rose-700 mt-0.5">
@@ -1996,20 +1994,20 @@ const WeldersAttendancePage = () => {
                           ))}
                         </tbody>
                         <tfoot>
-                          <tr className="bg-slate-100 border-t-2 border-slate-400 font-extrabold text-slate-900">
-                            <td colSpan={2} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
+                          <tr className="bg-slate-50 border-t border-slate-200 font-bold text-slate-900">
+                            <td colSpan={2} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-200">
                               Total ({filteredSummary.length} Welders)
                             </td>
-                            <td colSpan={weeklyData.days.length} className="py-3 px-3 text-center text-[11px] font-bold text-slate-700 border-r border-slate-300">
+                            <td colSpan={weeklyData.days.length} className="py-3 px-3 text-center text-[11px] font-bold text-slate-700 border-r border-slate-200">
                               Days Worked: {filteredSummary.reduce((s, r) => s + Number(r.presentCount || 0) + Number(r.halfDayCount || 0) * 0.5, 0)}
                             </td>
-                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
+                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-200">
                               {formatINR(filteredSummary.reduce((s, r) => s + Number(r.grossEarned || 0), 0))}
                             </td>
-                            <td className="py-3 px-3 text-right text-amber-800 tabular-nums border-r border-slate-300">
+                            <td className="py-3 px-3 text-right text-amber-800 tabular-nums border-r border-slate-200">
                               {formatINR(filteredSummary.reduce((s, r) => s + Number(r.totalAdvances || 0), 0))}
                             </td>
-                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
+                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-200">
                               <div className="text-emerald-700">
                                 {formatINR(filteredSummary.reduce((s, r) => s + Number(r.netPayable || 0), 0))}
                               </div>
@@ -2059,23 +2057,23 @@ const WeldersAttendancePage = () => {
 
             return (
               <>
-                {/* Sharp Single Bordered KPI Summary Strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 bg-white border border-slate-300 rounded-xl overflow-hidden divide-y sm:divide-y-0 sm:divide-x divide-slate-200 shadow-xs">
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Total Entries</p>
-                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{filteredAdvances.length}</p>
+                {/* Advances KPI Cards (Matching EMS Light Style) */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Entries</p>
+                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{filteredAdvances.length}</p>
                   </div>
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Daily / Weekly Advances</p>
-                    <p className="text-xl font-extrabold text-amber-800 tabular-nums mt-0.5">{formatINR(shownDaily)}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Daily / Weekly Advances</p>
+                    <p className="text-2xl font-bold text-amber-700 tabular-nums mt-1">{formatINR(shownDaily)}</p>
                   </div>
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Big Advance Ledger</p>
-                    <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">{formatINR(shownBig)}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">Big Advance Ledger</p>
+                    <p className="text-2xl font-bold text-slate-900 tabular-nums mt-1">{formatINR(shownBig)}</p>
                   </div>
-                  <div className="px-4 py-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Pending / Outstanding</p>
-                    <p className="text-xl font-extrabold text-rose-700 tabular-nums mt-0.5">{formatINR(shownPending)}</p>
+                  <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Pending / Outstanding</p>
+                    <p className="text-2xl font-bold text-rose-700 tabular-nums mt-1">{formatINR(shownPending)}</p>
                   </div>
                 </div>
 
@@ -2120,7 +2118,7 @@ const WeldersAttendancePage = () => {
                           <button
                             type="button"
                             onClick={() => setWeekEnd(shiftDateStr(weekEnd, -7))}
-                            className="p-1.5 hover:bg-slate-100 border-r border-slate-300 cursor-pointer"
+                            className="p-1.5 hover:bg-slate-100 border-r border-slate-200 cursor-pointer"
                           >
                             <ChevronLeft className="w-4 h-4" />
                           </button>
@@ -2267,10 +2265,10 @@ const WeldersAttendancePage = () => {
 
                 {/* Welder-Wise Total Advance Summary (Click any welder to filter!) */}
                 {advancesSummary.byWelder?.length > 0 && !advWelderFilter && (
-                  <div className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs">
-                    <div className="px-4 py-2 bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
+                  <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-slate-700 text-[11px] font-bold uppercase tracking-wider flex items-center justify-between">
                       <span>Welder-Wise Total Advances (Click a welder to view their full history)</span>
-                      <span className="tabular-nums">{advancesSummary.byWelder.length} Welders</span>
+                      <span className="tabular-nums text-slate-500">{advancesSummary.byWelder.length} Welders</span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 divide-x divide-y divide-slate-200">
                       {advancesSummary.byWelder.map((bw) => (
@@ -2297,7 +2295,7 @@ const WeldersAttendancePage = () => {
                 )}
 
                 {/* Enterprise Advances Register Table */}
-                <div className="bg-white border border-slate-300 rounded-xl shadow-xs overflow-hidden">
+                <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                   {loadingAdvances ? (
                     <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
                       <Loader2 className="w-5 h-5 animate-spin" /> Loading advances...
@@ -2310,31 +2308,31 @@ const WeldersAttendancePage = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-xs text-left border-collapse min-w-[820px]">
                         <thead>
-                          <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
-                            <th className="py-3 px-2.5 text-center w-10 border-r border-slate-700">#</th>
-                            <th className="py-3 px-3 w-[110px] border-r border-slate-700">Date</th>
-                            <th className="py-3 px-3.5 min-w-[140px] border-r border-slate-700">Welder</th>
-                            <th className="py-3 px-2.5 text-center w-[95px] border-r border-slate-700">Type</th>
-                            <th className="py-3 px-3 text-right w-[110px] border-r border-slate-700">Amount</th>
-                            <th className="py-3 px-2.5 text-center w-[75px] border-r border-slate-700">Mode</th>
-                            <th className="py-3 px-3.5 border-r border-slate-700">Notes / Remark</th>
-                            <th className="py-3 px-3 text-center w-[115px] border-r border-slate-700">Status</th>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider">
+                            <th className="py-3 px-2.5 text-center w-10">#</th>
+                            <th className="py-3 px-3 w-[110px]">Date</th>
+                            <th className="py-3 px-3.5 min-w-[140px]">Welder</th>
+                            <th className="py-3 px-2.5 text-center w-[95px]">Type</th>
+                            <th className="py-3 px-3 text-right w-[110px]">Amount</th>
+                            <th className="py-3 px-2.5 text-center w-[75px]">Mode</th>
+                            <th className="py-3 px-3.5">Notes / Remark</th>
+                            <th className="py-3 px-3 text-center w-[115px]">Status</th>
                             <th className="py-3 px-3 text-center w-[95px]">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200">
                           {filteredAdvances.map((a, idx) => (
                             <tr key={a._id} className="hover:bg-slate-50 transition-colors">
-                              <td className="py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">
+                              <td className="py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-100 tabular-nums">
                                 {idx + 1}
                               </td>
-                              <td className="py-2.5 px-3 font-semibold text-slate-900 border-r border-slate-200 tabular-nums whitespace-nowrap">
+                              <td className="py-2.5 px-3 font-semibold text-slate-900 border-r border-slate-100 tabular-nums whitespace-nowrap">
                                 {a.date}
                               </td>
-                              <td className="py-2.5 px-3.5 font-bold text-slate-900 border-r border-slate-200">
+                              <td className="py-2.5 px-3.5 font-bold text-slate-900 border-r border-slate-100">
                                 {a.welderId?.name || 'Welder'}
                               </td>
-                              <td className="py-2.5 px-2 text-center border-r border-slate-200">
+                              <td className="py-2.5 px-2 text-center border-r border-slate-100">
                                 {a.entryType === 'big_advance' || a.entryType === 'opening_balance' ? (
                                   <span className="inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-300 text-[10px] font-bold text-rose-800">
                                     Big Adv
@@ -2345,16 +2343,16 @@ const WeldersAttendancePage = () => {
                                   </span>
                                 )}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-200 tabular-nums">
+                              <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-100 tabular-nums">
                                 {formatINR(a.amount)}
                               </td>
-                              <td className="py-2.5 px-2.5 text-center font-semibold text-slate-800 border-r border-slate-200">
+                              <td className="py-2.5 px-2.5 text-center font-semibold text-slate-800 border-r border-slate-100">
                                 {a.paymentMode}
                               </td>
-                              <td className="py-2.5 px-3.5 text-slate-800 border-r border-slate-200">
+                              <td className="py-2.5 px-3.5 text-slate-800 border-r border-slate-100">
                                 {a.notes || '—'}
                               </td>
-                              <td className="py-2.5 px-2.5 text-center border-r border-slate-200">
+                              <td className="py-2.5 px-2.5 text-center border-r border-slate-100">
                                 <button
                                   type="button"
                                   onClick={() => handleToggleAdvancePaid(a)}
@@ -2392,11 +2390,11 @@ const WeldersAttendancePage = () => {
                           ))}
                         </tbody>
                         <tfoot>
-                          <tr className="bg-slate-100 border-t-2 border-slate-400 font-extrabold text-slate-900">
-                            <td colSpan={4} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
+                          <tr className="bg-slate-50 border-t border-slate-200 font-bold text-slate-900">
+                            <td colSpan={4} className="py-3 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-200">
                               Total ({filteredAdvances.length} Entries)
                             </td>
-                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-300">
+                            <td className="py-3 px-3 text-right tabular-nums border-r border-slate-200">
                               {formatINR(shownTotal)}
                             </td>
                             <td colSpan={4} className="py-3 px-3.5 text-[11px] font-bold text-slate-800 tabular-nums">
@@ -2420,7 +2418,7 @@ const WeldersAttendancePage = () => {
 
       {/* TAB 4: WELDERS LIST */}
       {activeTab === 'welders' && (
-        <div className="bg-white border border-slate-300 rounded-lg overflow-hidden">
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
           {loadingWelders ? (
             <div className="p-12 flex items-center justify-center gap-2 text-slate-800 font-semibold">
               <Loader2 className="w-5 h-5 animate-spin" /> Loading welders...
@@ -2484,24 +2482,24 @@ const WeldersAttendancePage = () => {
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-xs text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-900 text-white text-[11px] font-bold uppercase tracking-wider">
-                      <th className="py-3 px-3 text-center w-10 border-r border-slate-700">#</th>
-                      <th className="py-3 px-3.5 border-r border-slate-700">Welder Name</th>
-                      <th className="py-3 px-3.5 border-r border-slate-700">Phone / Login ID</th>
-                      <th className="py-3 px-3 text-center border-r border-slate-700">Portal Access</th>
-                      <th className="py-3 px-3 text-right border-r border-slate-700">Daily Wage</th>
-                      <th className="py-3 px-3.5 border-r border-slate-700">Notes</th>
-                      <th className="py-3 px-3 text-center border-r border-slate-700">Status</th>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider">
+                      <th className="py-3 px-3 text-center w-10">#</th>
+                      <th className="py-3 px-3.5">Welder Name</th>
+                      <th className="py-3 px-3.5">Phone / Login ID</th>
+                      <th className="py-3 px-3 text-center">Portal Access</th>
+                      <th className="py-3 px-3 text-right">Daily Wage</th>
+                      <th className="py-3 px-3.5">Notes</th>
+                      <th className="py-3 px-3 text-center">Status</th>
                       <th className="py-3 px-3.5 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {weldersList.map((w, idx) => (
                       <tr key={w._id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-200 tabular-nums">{idx + 1}</td>
-                        <td className="py-2.5 px-3.5 text-[13px] font-bold text-slate-900 border-r border-slate-200">{w.name}</td>
-                        <td className="py-2.5 px-3.5 font-semibold text-slate-800 border-r border-slate-200 tabular-nums">{w.loginId || w.phone || '—'}</td>
-                        <td className="py-2.5 px-3 text-center border-r border-slate-200">
+                        <td className="py-2.5 px-2 text-center font-bold text-slate-600 border-r border-slate-100 tabular-nums">{idx + 1}</td>
+                        <td className="py-2.5 px-3.5 text-[13px] font-bold text-slate-900 border-r border-slate-100">{w.name}</td>
+                        <td className="py-2.5 px-3.5 font-semibold text-slate-800 border-r border-slate-100 tabular-nums">{w.loginId || w.phone || '—'}</td>
+                        <td className="py-2.5 px-3 text-center border-r border-slate-100">
                           <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border ${
                             w.hasPassword
                               ? 'bg-blue-50 text-blue-800 border-blue-300'
@@ -2510,11 +2508,11 @@ const WeldersAttendancePage = () => {
                             {w.hasPassword ? 'Login Ready' : 'No Password'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-200 tabular-nums">
+                        <td className="py-2.5 px-3 text-right font-extrabold text-slate-900 border-r border-slate-100 tabular-nums">
                           {formatINR(w.defaultDailyWage)}
                         </td>
-                        <td className="py-2.5 px-3.5 text-slate-700 border-r border-slate-200">{w.notes || '—'}</td>
-                        <td className="py-2.5 px-3 text-center border-r border-slate-200">
+                        <td className="py-2.5 px-3.5 text-slate-700 border-r border-slate-100">{w.notes || '—'}</td>
+                        <td className="py-2.5 px-3 text-center border-r border-slate-100">
                           <span className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded border ${
                             w.isActive ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'
                           }`}>
