@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import API, { clearApiCache } from '../services/api';
 import { downloadFile } from '../utils/downloadFile';
 import { 
@@ -16,10 +18,17 @@ import {
   FileText,
   Eye,
   X,
-  Paperclip
+  Paperclip,
+  Plus
 } from 'lucide-react';
 
 const EmployeeMyTasks = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const canAssignTeamTask =
+    user?.role === 'admin' ||
+    String(user?.employeeId || user?.staffId || '').trim().toUpperCase() === 'TSMG018' ||
+    String(user?.name || '').toLowerCase().includes('deepak');
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
@@ -121,6 +130,16 @@ const EmployeeMyTasks = () => {
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">My Assigned Objectives</h1>
           <p className="text-sm text-slate-600 mt-1 font-medium">Track deliverables, submit completed tasks for Admin approval, and earn performance points.</p>
         </div>
+        {canAssignTeamTask && (
+          <button
+            type="button"
+            onClick={() => navigate('/employee/assign-tasks?add=true')}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4 text-[#DC2C2B]" />
+            <span>Assign Team Task</span>
+          </button>
+        )}
       </div>
 
       {successBanner && (
