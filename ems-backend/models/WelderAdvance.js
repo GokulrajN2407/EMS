@@ -30,7 +30,7 @@ const welderAdvanceSchema = new mongoose.Schema({
   },
   entryType: {
     type: String,
-    enum: ['daily_advance', 'big_advance', 'opening_balance'],
+    enum: ['daily_advance', 'big_advance', 'opening_balance', 'big_advance_repayment'],
     default: 'daily_advance',
     index: true
   },

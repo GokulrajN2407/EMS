@@ -304,7 +304,14 @@ const getSundayForDate = (dateStr) => {
 };
 
 // Helper: is an advance entry a separate Big Advance / Opening Balance (NOT a weekly cash deduction)?
-const isBigAdvanceDoc = (a) => a?.entryType === 'big_advance' || a?.entryType === 'opening_balance';
+const isBigAdvanceDoc = (a) =>
+  a?.entryType === 'big_advance' ||
+  a?.entryType === 'opening_balance' ||
+  a?.entryType === 'big_advance_repayment';
+const getSignedAdvanceAmount = (a) =>
+  a?.entryType === 'big_advance_repayment'
+    ? -Math.abs(Number(a?.amount || 0))
+    : Number(a?.amount || 0);
 
 // Given a weekEnd YYYY-MM-DD and cycle ('sat-fri' | 'mon-sun' | 'mon-sat' | 'sun-sat'), return array of dates
 const getWeekDates = (weekEndStr, cycle = 'sat-fri') => {
@@ -692,9 +699,9 @@ export const getAdvances = async (req, res) => {
 
     const entryTypeFilter = String(req.query.entryType || 'all').toLowerCase();
     if (entryTypeFilter === 'daily_advance') {
-      filter.entryType = { $nin: ['big_advance', 'opening_balance'] };
+      filter.entryType = { $nin: ['big_advance', 'opening_balance', 'big_advance_repayment'] };
     } else if (entryTypeFilter === 'big_advance') {
-      filter.entryType = { $in: ['big_advance', 'opening_balance'] };
+      filter.entryType = { $in: ['big_advance', 'opening_balance', 'big_advance_repayment'] };
     }
 
     const advances = await WelderAdvance.find(filter)
@@ -711,12 +718,16 @@ export const getAdvances = async (req, res) => {
 
     for (const a of advances) {
       const amt = Number(a.amount || 0);
+      const signedAmt = getSignedAdvanceAmount(a);
       const isBig = isBigAdvanceDoc(a);
-      totalAmount += amt;
-      if (isBig) bigAdvancesTotal += amt;
+      const isRepay = a.entryType === 'big_advance_repayment';
+      totalAmount += signedAmt;
+      if (isBig) bigAdvancesTotal += signedAmt;
       else dailyAdvancesTotal += amt;
-      if (a.isDeducted) paidAmount += amt;
-      else pendingAmount += amt;
+      if (!isRepay) {
+        if (a.isDeducted) paidAmount += amt;
+        else pendingAmount += amt;
+      }
 
       const wid = String(a.welderId?._id || a.welderId || 'unknown');
       const wName = a.welderId?.name || 'Unknown';
@@ -734,11 +745,13 @@ export const getAdvances = async (req, res) => {
       }
       const b = byWelderMap.get(wid);
       b.count += 1;
-      b.totalAmount += amt;
-      if (isBig) b.bigTotal += amt;
+      b.totalAmount += signedAmt;
+      if (isBig) b.bigTotal += signedAmt;
       else b.dailyTotal += amt;
-      if (a.isDeducted) b.paidAmount += amt;
-      else b.pendingAmount += amt;
+      if (!isRepay) {
+        if (a.isDeducted) b.paidAmount += amt;
+        else b.pendingAmount += amt;
+      }
     }
 
     const byWelder = Array.from(byWelderMap.values()).sort((a, b) => b.totalAmount - a.totalAmount);
@@ -778,7 +791,7 @@ export const updateAdvance = async (req, res) => {
       adv.amount = amt;
     }
     if (paymentMode && ['Cash', 'UPI', 'Bank'].includes(paymentMode)) adv.paymentMode = paymentMode;
-    if (entryType && ['daily_advance', 'big_advance', 'opening_balance'].includes(entryType)) {
+    if (entryType && ['daily_advance', 'big_advance', 'opening_balance', 'big_advance_repayment'].includes(entryType)) {
       adv.entryType = entryType;
     }
     if (notes !== undefined) adv.notes = String(notes).trim();
@@ -807,7 +820,7 @@ export const createAdvance = async (req, res) => {
       return res.status(400).json({ message: 'Advance amount must be greater than 0.' });
     }
     const mode = ['Cash', 'UPI', 'Bank'].includes(paymentMode) ? paymentMode : 'Cash';
-    const cleanType = ['daily_advance', 'big_advance', 'opening_balance'].includes(entryType)
+    const cleanType = ['daily_advance', 'big_advance', 'opening_balance', 'big_advance_repayment'].includes(entryType)
       ? entryType
       : 'daily_advance';
     const cleanDate = String(date || getTodayIST()).trim();
@@ -820,7 +833,7 @@ export const createAdvance = async (req, res) => {
       notes: String(notes || '').trim(),
       entryType: cleanType,
       source: cleanType === 'daily_advance' ? 'manual' : 'big_advance_sheet',
-      isDeducted: Boolean(req.body.isDeducted),
+      isDeducted: cleanType === 'big_advance_repayment' ? true : Boolean(req.body.isDeducted),
       givenBy: req.user?._id || null,
       givenByName: req.user?.name || req.user?.employeeId || 'Admin'
     });
@@ -880,10 +893,10 @@ export const getWeeklySummary = async (req, res) => {
       WelderAttendance.find({ date: { $gte: weekStart, $lte: weekEnd } }).lean(),
       WelderAdvance.find({
         date: { $gte: weekStart, $lte: weekEnd },
-        entryType: { $nin: ['big_advance', 'opening_balance'] }
+        entryType: { $nin: ['big_advance', 'opening_balance', 'big_advance_repayment'] }
       }).sort({ date: -1 }).lean(),
       WelderAdvance.find({
-        entryType: { $in: ['big_advance', 'opening_balance'] }
+        entryType: { $in: ['big_advance', 'opening_balance', 'big_advance_repayment'] }
       }).lean()
     ]);
 
@@ -907,7 +920,7 @@ export const getWeeklySummary = async (req, res) => {
     const bigAdvByWelder = {};
     for (const b of bigAdvAll) {
       const k = String(b.welderId);
-      bigAdvByWelder[k] = (bigAdvByWelder[k] || 0) + Number(b.amount || 0);
+      bigAdvByWelder[k] = (bigAdvByWelder[k] || 0) + getSignedAdvanceAmount(b);
     }
 
     const summary = [];
@@ -982,7 +995,7 @@ export const getWeeklySummary = async (req, res) => {
       });
 
       const totalAdvances = wAdv.reduce((s, a) => s + Number(a.amount || 0), 0);
-      const bigAdvanceBalance = Number(bigAdvByWelder[wKey] || 0);
+      const bigAdvanceBalance = Math.max(0, Number(bigAdvByWelder[wKey] || 0));
       const undeductedAdvCount = wAdv.filter((a) => !a.isDeducted).length;
       const netPayable = Math.max(0, grossEarned - totalAdvances);
       const carryForward = Math.max(0, totalAdvances - grossEarned);
@@ -1040,12 +1053,13 @@ export const getWeeklySummary = async (req, res) => {
 // POST /api/welders/weekly-summary/mark-paid
 export const markWeekPaid = async (req, res) => {
   try {
-    const { weekEnd, welderId, cycle, paymentMode = 'Cash', paymentRef = '' } = req.body || {};
+    const { weekEnd, welderId, cycle, paymentMode = 'Cash', paymentRef = '', bigAdvanceDeduct = 0 } = req.body || {};
     const useCycle = VALID_CYCLES.includes(cycle) ? cycle : await readStoredCycle();
     const { weekStart, weekEnd: resolvedEnd } = getWeekDates(weekEnd || getTodayIST(), useCycle);
     const mode = ['Cash', 'UPI', 'Bank'].includes(paymentMode) ? paymentMode : 'Cash';
     const proofFile = req.file || req.files?.proof?.[0] || null;
     const proofUrl = proofFile ? `/uploads/welders/${proofFile.filename}` : '';
+    const deductAmt = Math.max(0, Number(bigAdvanceDeduct || 0));
 
     // MANDATORY payment proof for UPI & Bank Transfer
     if ((mode === 'UPI' || mode === 'Bank') && !proofUrl) {
@@ -1058,7 +1072,7 @@ export const markWeekPaid = async (req, res) => {
     const attFilter = { date: { $gte: weekStart, $lte: resolvedEnd } };
     const advFilter = {
       date: { $gte: weekStart, $lte: resolvedEnd },
-      entryType: { $nin: ['big_advance', 'opening_balance'] }
+      entryType: { $nin: ['big_advance', 'opening_balance', 'big_advance_repayment'] }
     };
     if (welderId && mongoose.Types.ObjectId.isValid(welderId)) {
       attFilter.welderId = welderId;
@@ -1074,7 +1088,7 @@ export const markWeekPaid = async (req, res) => {
     };
     if (proofUrl) setObj.paymentProofUrl = proofUrl;
 
-    await Promise.all([
+    const ops = [
       WelderAttendance.updateMany(attFilter, { $set: setObj }),
       WelderAdvance.updateMany(advFilter, {
         $set: {
@@ -1082,12 +1096,36 @@ export const markWeekPaid = async (req, res) => {
           settledWeekEnd: resolvedEnd
         }
       })
-    ]);
+    ];
+
+    // If admin chose to deduct from Big Advance while paying weekly salary, record a repayment entry
+    if (welderId && mongoose.Types.ObjectId.isValid(welderId) && deductAmt > 0) {
+      ops.push(
+        WelderAdvance.create({
+          welderId,
+          date: resolvedEnd,
+          amount: deductAmt,
+          paymentMode: mode,
+          entryType: 'big_advance_repayment',
+          source: 'manual',
+          isDeducted: true,
+          settledWeekEnd: resolvedEnd,
+          notes: `Deducted from Weekly Payout (${weekStart} to ${resolvedEnd})`,
+          givenBy: req.user?._id || null,
+          givenByName: req.user?.name || req.user?.employeeId || 'Admin'
+        })
+      );
+    }
+
+    await Promise.all(ops);
 
     res.json({
       success: true,
       paymentProofUrl: proofUrl,
-      message: `Marked as Paid (${mode}) for week ending ${resolvedEnd}.`
+      bigAdvanceDeducted: deductAmt,
+      message: deductAmt > 0
+        ? `Marked as Paid (${mode}) and deducted ₹${deductAmt.toLocaleString('en-IN')} from Big Advance.`
+        : `Marked as Paid (${mode}) for week ending ${resolvedEnd}.`
     });
   } catch (err) {
     res.status(500).json({ message: 'Failed to mark week as paid', error: err.message });

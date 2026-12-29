@@ -152,8 +152,9 @@ const WeldersAttendancePage = () => {
   });
   const [savingAdvance, setSavingAdvance] = useState(false);
 
-  const [payModal, setPayModal] = useState(null); // null | { welderId?, label, amount }
+  const [payModal, setPayModal] = useState(null); // null | { welderId?, label, amount, bigAdvanceBalance? }
   const [payMode, setPayMode] = useState('Cash');
+  const [payBigAdvDeduct, setPayBigAdvDeduct] = useState('');
   const [payProofFile, setPayProofFile] = useState(null);
   const [payRef, setPayRef] = useState('');
   const [markingPaid, setMarkingPaid] = useState(false);
@@ -567,14 +568,17 @@ const WeldersAttendancePage = () => {
       fd.append('cycle', weekCycle);
       if (payModal.welderId) fd.append('welderId', payModal.welderId);
       fd.append('paymentMode', payMode);
+      const deductVal = Math.max(0, Number(payBigAdvDeduct || 0));
+      if (payModal.welderId && deductVal > 0) fd.append('bigAdvanceDeduct', String(deductVal));
       if (payRef.trim()) fd.append('paymentRef', payRef.trim());
       if (payProofFile) fd.append('proof', payProofFile);
 
-      await API.post('/welders/weekly-summary/mark-paid', fd, {
+      const res = await API.post('/welders/weekly-summary/mark-paid', fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast.success('Weekly payout marked as Paid!');
+      toast.success(res?.data?.message || 'Weekly payout marked as Paid!');
       setPayModal(null);
+      setPayBigAdvDeduct('');
       setPayProofFile(null);
       setPayRef('');
       fetchWeekly(weekEnd, weekCycle);
@@ -1561,12 +1565,14 @@ const WeldersAttendancePage = () => {
                               <button
                                 onClick={() => {
                                   setPayMode('Cash');
+                                  setPayBigAdvDeduct('');
                                   setPayProofFile(null);
                                   setPayRef('');
                                   setPayModal({
                                     welderId: item.welder._id,
                                     label: item.welder.name,
-                                    amount: item.netPayable
+                                    amount: item.netPayable,
+                                    bigAdvanceBalance: Number(item.bigAdvanceBalance || 0)
                                   });
                                 }}
                                 className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors"
@@ -1730,13 +1736,23 @@ const WeldersAttendancePage = () => {
                 )
               : advances;
 
-            const shownTotal = filteredAdvances.reduce((s, a) => s + Number(a.amount || 0), 0);
+            const shownTotal = filteredAdvances.reduce(
+              (s, a) => s + (a.entryType === 'big_advance_repayment' ? -Math.abs(Number(a.amount || 0)) : Number(a.amount || 0)),
+              0
+            );
             const shownDaily = filteredAdvances.reduce(
-              (s, a) => s + (a.entryType === 'big_advance' || a.entryType === 'opening_balance' ? 0 : Number(a.amount || 0)),
+              (s, a) =>
+                s +
+                (a.entryType === 'big_advance' || a.entryType === 'opening_balance' || a.entryType === 'big_advance_repayment'
+                  ? 0
+                  : Number(a.amount || 0)),
               0
             );
             const shownBig = shownTotal - shownDaily;
-            const shownPending = filteredAdvances.reduce((s, a) => s + (a.isDeducted ? 0 : Number(a.amount || 0)), 0);
+            const shownPending = filteredAdvances.reduce(
+              (s, a) => s + (a.isDeducted || a.entryType === 'big_advance_repayment' ? 0 : Number(a.amount || 0)),
+              0
+            );
 
             return (
               <>
@@ -2001,7 +2017,8 @@ const WeldersAttendancePage = () => {
                 ) : (
                   <div className="space-y-2.5">
                     {filteredAdvances.map((a) => {
-                      const isBig = a.entryType === 'big_advance' || a.entryType === 'opening_balance';
+                      const isRepay = a.entryType === 'big_advance_repayment';
+                      const isBig = a.entryType === 'big_advance' || a.entryType === 'opening_balance' || isRepay;
                       return (
                         <div
                           key={a._id}
@@ -2011,11 +2028,13 @@ const WeldersAttendancePage = () => {
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-sm font-bold text-slate-900">{a.welderId?.name || 'Welder'}</span>
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                isBig
+                                isRepay
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-400'
+                                  : isBig
                                   ? 'bg-rose-50 text-rose-700 border-rose-400'
                                   : 'bg-amber-50 text-amber-700 border-amber-400'
                               }`}>
-                                {isBig ? 'Big Adv' : 'Allowance / Adv'}
+                                {isRepay ? 'Big Adv (− Deduct)' : isBig ? 'Big Adv (+)' : 'Allowance / Adv'}
                               </span>
                               <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-semibold tabular-nums">
                                 {a.date}
@@ -2028,8 +2047,8 @@ const WeldersAttendancePage = () => {
                           </div>
 
                           <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                            <span className="text-base font-extrabold text-slate-900 tabular-nums">
-                              {formatINR(a.amount)}
+                            <span className={`text-base font-extrabold tabular-nums ${isRepay ? 'text-emerald-700' : 'text-slate-900'}`}>
+                              {isRepay ? `−${formatINR(a.amount)}` : formatINR(a.amount)}
                             </span>
 
                             <button
@@ -2385,28 +2404,41 @@ const WeldersAttendancePage = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Advance Type</label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setAdvanceForm((p) => ({ ...p, entryType: 'daily_advance' }))}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      advanceForm.entryType !== 'big_advance' && advanceForm.entryType !== 'opening_balance'
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                      advanceForm.entryType !== 'big_advance' &&
+                      advanceForm.entryType !== 'opening_balance' &&
+                      advanceForm.entryType !== 'big_advance_repayment'
                         ? 'bg-amber-100 text-amber-900 border-amber-500'
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    Allowance / Extra Adv (Deduct Weekly)
+                    Allowance / Extra Adv
                   </button>
                   <button
                     type="button"
                     onClick={() => setAdvanceForm((p) => ({ ...p, entryType: 'big_advance' }))}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                       advanceForm.entryType === 'big_advance' || advanceForm.entryType === 'opening_balance'
                         ? 'bg-rose-100 text-rose-900 border-rose-500'
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
                   >
-                    Big Advance Ledger
+                    Big Adv (+ Add)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdvanceForm((p) => ({ ...p, entryType: 'big_advance_repayment', isDeducted: true }))}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                      advanceForm.entryType === 'big_advance_repayment'
+                        ? 'bg-emerald-100 text-emerald-900 border-emerald-500'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Big Adv (− Deduct)
                   </button>
                 </div>
               </div>
@@ -2467,11 +2499,48 @@ const WeldersAttendancePage = () => {
       {payModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-4 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900">Confirm Saturday Payout</h3>
+            <h3 className="text-lg font-bold text-slate-900">Confirm Weekly Payout</h3>
             <p className="text-sm text-slate-800">
               Mark <strong>{payModal.label}</strong> as Paid for week ending <strong>{weekEnd}</strong>?<br />
               Net Payable: <strong className="text-emerald-700">{formatINR(payModal.amount)}</strong>
             </p>
+            {payModal.welderId && Number(payModal.bigAdvanceBalance || 0) > 0 && (() => {
+              const bal = Number(payModal.bigAdvanceBalance || 0);
+              const maxDeduct = Math.min(Number(payModal.amount || 0), bal);
+              const ded = Math.min(maxDeduct, Math.max(0, Number(payBigAdvDeduct || 0)));
+              const finalToPay = Math.max(0, Number(payModal.amount || 0) - ded);
+              const remBal = Math.max(0, bal - ded);
+              return (
+                <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="text-rose-900">Current Big Advance Balance</span>
+                    <span className="text-rose-700 tabular-nums">{formatINR(bal)}</span>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-800 mb-1">
+                      Deduct from Big Advance this week (Optional ₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={maxDeduct}
+                      value={payBigAdvDeduct}
+                      onChange={(e) => setPayBigAdvDeduct(e.target.value)}
+                      placeholder="0"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-900 tabular-nums"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs pt-1 border-t border-rose-200/70">
+                    <span className="text-slate-700 font-semibold">
+                      Remaining Big Adv: <strong className="text-rose-700 tabular-nums">{formatINR(remBal)}</strong>
+                    </span>
+                    <span className="text-emerald-800 font-bold tabular-nums">
+                      Final Pay: {formatINR(finalToPay)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Payment Mode</label>
               <select
@@ -2527,6 +2596,7 @@ const WeldersAttendancePage = () => {
               <button
                 onClick={() => {
                   setPayModal(null);
+                  setPayBigAdvDeduct('');
                   setPayProofFile(null);
                   setPayRef('');
                 }}
