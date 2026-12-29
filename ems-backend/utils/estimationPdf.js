@@ -97,11 +97,11 @@ export function generateEstimationPdf(estimation, company, stream) {
   const INNER_TOP = FM + PAD;
   const INNER_BOT = F_BOT - PAD;
 
-  // High-contrast crisp print colors
+  // High-contrast crisp pure-black print colors
   const ink = '#000000';
-  const bodyInk = '#111827';
-  const borderCol = '#1f2937';
-  const rowDivider = '#9ca3af';
+  const bodyInk = '#000000';
+  const borderCol = '#000000';
+  const rowDivider = '#4b5563';
   const subtleFill = '#eef2f6';
   const grandFill = '#f3f4f6';
 
@@ -154,61 +154,67 @@ export function generateEstimationPdf(estimation, company, stream) {
 
   // BOX 1: HEADER BOX
   let y = INNER_TOP;
-  const headerH = isWideWordmarkLogo ? 104 : 94;
+  const headerH = isWideWordmarkLogo ? 114 : 106;
   drawBox(BX, y, BW, headerH, 1.05);
 
   // Inset ESTIMATION / GSTIN Box on the right
-  const estBoxW = 152;
+  const estBoxW = 142;
   const estBoxH = 52;
-  const estBoxX = BX + BW - estBoxW - 14;
+  const estBoxX = BX + BW - estBoxW - 10;
   const estBoxY = y + (headerH - estBoxH) / 2;
   doc.rect(estBoxX, estBoxY, estBoxW, estBoxH).lineWidth(1.05).strokeColor(borderCol).stroke();
-  doc.font('Helvetica-Bold').fontSize(17.5).fillColor(ink)
+  doc.font('Helvetica-Bold').fontSize(17).fillColor(ink)
     .text('ESTIMATION', estBoxX + 4, estBoxY + 11, { width: estBoxW - 8, align: 'center' });
-  doc.font('Helvetica-Bold').fontSize(8.3).fillColor(bodyInk)
+  doc.font('Helvetica-Bold').fontSize(8.1).fillColor(bodyInk)
     .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', estBoxX + 4, estBoxY + 34, {
       width: estBoxW - 8,
       align: 'center'
     });
 
   // Left: Company Logo + Bold Details
-  const leftAreaW = estBoxX - BX - 20;
+  const leftAreaW = estBoxX - BX - 18;
   if (logoSource && isWideWordmarkLogo) {
-    const maxW = nLower.includes('optime') ? 135 : 210;
+    const maxW = nLower.includes('optime') ? 135 : 215;
     try {
       doc.image(logoSource, BX + 14, y + 10, { fit: [maxW, 42] });
     } catch (_) {}
-    doc.font('Helvetica').fontSize(8.8).fillColor(bodyInk);
-    let cy = y + 58;
+    doc.font('Helvetica').fontSize(9.6).fillColor(ink);
+    let cy = y + 57;
     if (company?.address) {
-      doc.text(company.address, BX + 14, cy, { width: leftAreaW, lineGap: 1.8 });
+      doc.text(company.address, BX + 14, cy, { width: leftAreaW, lineGap: 1.6 });
       cy = doc.y + 2;
     }
-    const parts = [];
-    if (company?.phone) parts.push(`Ph: ${company.phone}`);
-    if (company?.email) parts.push(`Email: ${company.email}`);
-    if (parts.length) doc.text(parts.join(' | '), BX + 14, cy, { width: leftAreaW });
+    if (company?.phone) {
+      doc.text(`Ph: ${company.phone}`, BX + 14, cy, { width: leftAreaW });
+      cy = doc.y + 1.5;
+    }
+    if (company?.email) {
+      doc.text(`Email: ${company.email}`, BX + 14, cy, { width: leftAreaW });
+    }
   } else {
     let infoX = BX + 14;
     if (logoSource) {
       try {
-        doc.image(logoSource, BX + 12, y + 10, { fit: [78, headerH - 20], valign: 'center' });
-        infoX = BX + 102;
+        doc.image(logoSource, BX + 10, y + 10, { fit: [76, headerH - 20], valign: 'center' });
+        infoX = BX + 95;
       } catch (_) {}
     }
-    const infoW = estBoxX - infoX - 10;
-    doc.font('Helvetica-Bold').fontSize(14).fillColor(ink)
-      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 19, { width: infoW });
-    doc.font('Helvetica').fontSize(8.6).fillColor(bodyInk);
+    const infoW = estBoxX - infoX - 8;
+    doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
+      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 14, { width: infoW });
+    doc.font('Helvetica').fontSize(9.6).fillColor(ink);
     let iy = doc.y + 4;
     if (company?.address) {
       doc.text(company.address, infoX, iy, { width: infoW, lineGap: 1.6 });
       iy = doc.y + 2;
     }
-    const parts = [];
-    if (company?.phone) parts.push(`Ph: ${company.phone}`);
-    if (company?.email) parts.push(`Email: ${company.email}`);
-    if (parts.length) doc.text(parts.join(' | '), infoX, iy, { width: infoW });
+    if (company?.phone) {
+      doc.text(`Ph: ${company.phone}`, infoX, iy, { width: infoW });
+      iy = doc.y + 1.5;
+    }
+    if (company?.email) {
+      doc.text(`Email: ${company.email}`, infoX, iy, { width: infoW });
+    }
   }
 
   y += headerH + GAP;
@@ -294,7 +300,6 @@ export function generateEstimationPdf(estimation, company, stream) {
 
     doc.moveTo(BX, y).lineTo(BX, y + rowH).lineWidth(1.05).strokeColor(borderCol).stroke();
     doc.moveTo(BX + BW, y).lineTo(BX + BW, y + rowH).lineWidth(1.05).strokeColor(borderCol).stroke();
-    doc.moveTo(BX, y + rowH).lineTo(BX + BW, y + rowH).lineWidth(0.55).strokeColor(rowDivider).stroke();
     y += rowH;
   });
 
@@ -320,9 +325,9 @@ export function generateEstimationPdf(estimation, company, stream) {
   doc.moveTo(sumMidX, sumY).lineTo(sumMidX, sumY + sumBoxH).lineWidth(0.95).strokeColor(borderCol).stroke();
 
   // Left: Bank Details
-  doc.font('Helvetica-Bold').fontSize(9.8).fillColor(ink).text('BANK / PAYMENT DETAILS:', BX + 13, sumY + 14);
-  doc.font('Helvetica').fontSize(9.1).fillColor(bodyInk);
-  let by = sumY + 32;
+  doc.font('Helvetica-Bold').fontSize(10.2).fillColor(ink).text('BANK / PAYMENT DETAILS:', BX + 13, sumY + 13);
+  doc.font('Helvetica').fontSize(9.5).fillColor(ink);
+  let by = sumY + 31;
   if (company?.bankDetails?.bankName || company?.bankDetails?.accountNumber) {
     const b = company.bankDetails;
     const bankLines = [
@@ -334,7 +339,7 @@ export function generateEstimationPdf(estimation, company, stream) {
     ];
     bankLines.forEach((line) => {
       doc.text(line, BX + 13, by, { width: sumMidX - BX - 24 });
-      by += 15;
+      by += 15.5;
     });
   } else {
     doc.text('Bank details not configured.', BX + 13, by);
@@ -355,13 +360,13 @@ export function generateEstimationPdf(estimation, company, stream) {
       doc.rect(sumMidX + 0.6, ry + 0.5, BW / 2 - 1.2, tRowH - 1.1).fill(grandFill);
     }
     if (ri > 0) {
-      doc.moveTo(sumMidX, ry).lineTo(BX + BW, ry).lineWidth(tr.bold ? 0.95 : 0.65).strokeColor(tr.bold ? borderCol : rowDivider).stroke();
+      doc.moveTo(sumMidX, ry).lineTo(BX + BW, ry).lineWidth(tr.bold ? 1.0 : 0.7).strokeColor(tr.bold ? borderCol : rowDivider).stroke();
     }
     doc.font(tr.bold ? 'Helvetica-Bold' : 'Helvetica')
-      .fontSize(tr.bold ? 10.6 : 9.5)
+      .fontSize(tr.bold ? 11 : 9.8)
       .fillColor(ink)
-      .text(tr.label, sumMidX + 13, ry + 9.5, { width: 100, align: 'left' })
-      .text(tr.val, sumMidX + 114, ry + 9.5, { width: BW / 2 - 127, align: 'right' });
+      .text(tr.label, sumMidX + 13, ry + 9, { width: 105, align: 'left' })
+      .text(tr.val, sumMidX + 114, ry + 9, { width: BW / 2 - 127, align: 'right' });
   });
 
   // BOX 5: STANDALONE 2-COLUMN SIGNATURE BOX
@@ -370,7 +375,7 @@ export function generateEstimationPdf(estimation, company, stream) {
   drawBox(BX, sigY, BW, sigBoxH, 1.05);
   doc.moveTo(sigMidX, sigY).lineTo(sigMidX, sigY + sigBoxH).lineWidth(0.95).strokeColor(borderCol).stroke();
 
-  doc.font('Helvetica').fontSize(9.2).fillColor(bodyInk)
+  doc.font('Helvetica').fontSize(9.5).fillColor(ink)
     .text('Team Head Signature / Authorized Signatory', BX + 10, sigY + sigBoxH - 22, {
       width: BW / 2 - 20,
       align: 'center'
