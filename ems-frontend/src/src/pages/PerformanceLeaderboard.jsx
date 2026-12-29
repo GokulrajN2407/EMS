@@ -12,10 +12,15 @@ import {
 const DEFAULT_HEAD_MAP = {
   'sales and marketing': 'P.GANGA',
   'market and account': 'P.GANGA',
-  'coi (center of information)': 'S Raja',
-  coi: 'S Raja',
+  'coi (center of information)': 'S Raja & Gokulnath R D',
+  coi: 'S Raja & Gokulnath R D',
   'software development': 'Sankarganesh Rathinavel',
   it: 'Sankarganesh Rathinavel'
+};
+
+const DEFAULT_TEAM_LEADER_MAP = {
+  'coi (center of information)': 'Srimathi',
+  coi: 'Srimathi'
 };
 
 const norm = (s = '') => String(s).trim().toLowerCase();
@@ -71,7 +76,7 @@ const PerformanceLeaderboard = () => {
       map.set(key, {
         name: d.name,
         headName: d.head || DEFAULT_HEAD_MAP[key] || '',
-        teamLeaderName: d.teamLeader || '',
+        teamLeaderName: d.teamLeader || DEFAULT_TEAM_LEADER_MAP[key] || '',
         members: []
       });
     });
@@ -83,7 +88,7 @@ const PerformanceLeaderboard = () => {
         map.set(key, {
           name: deptName,
           headName: DEFAULT_HEAD_MAP[key] || '',
-          teamLeaderName: '',
+          teamLeaderName: DEFAULT_TEAM_LEADER_MAP[key] || '',
           members: []
         });
       }

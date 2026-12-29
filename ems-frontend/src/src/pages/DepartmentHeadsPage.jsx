@@ -6,10 +6,15 @@ import api from '../services/api';
 const DEFAULT_HEAD_MAP = {
   'sales and marketing': 'P.GANGA',
   'market and account': 'P.GANGA',
-  'coi (center of information)': 'S Raja',
-  coi: 'S Raja',
+  'coi (center of information)': 'S Raja & Gokulnath R D',
+  coi: 'S Raja & Gokulnath R D',
   'software development': 'Sankarganesh Rathinavel',
   it: 'Sankarganesh Rathinavel'
+};
+
+const DEFAULT_TEAM_LEADER_MAP = {
+  'coi (center of information)': 'Srimathi',
+  coi: 'Srimathi'
 };
 
 const norm = (s = '') => String(s).trim().toLowerCase();
@@ -135,6 +140,7 @@ export default function DepartmentHeadsPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {assignedDepartments.map((dept) => {
             const headName = dept.head || DEFAULT_HEAD_MAP[norm(dept.name)];
+            const teamLeaderName = dept.teamLeader || DEFAULT_TEAM_LEADER_MAP[norm(dept.name)] || '';
             const headEmp = employees.find((e) => norm(e.name) === norm(headName));
             const teamMembers = employees.filter((e) => norm(e.department) === norm(dept.name));
             const deptTasks = tasks.filter(
@@ -151,8 +157,8 @@ export default function DepartmentHeadsPage() {
               <div
                 key={dept._id}
                 onClick={() => {
-                  setTeamLeaderInput(dept.teamLeader || '');
-                  setViewDeptMembers({ dept, headName, teamMembers, deptTasks });
+                  setTeamLeaderInput(teamLeaderName);
+                  setViewDeptMembers({ dept, headName, teamLeaderName, teamMembers, deptTasks });
                 }}
                 className="bg-white p-5 rounded-2xl border-2 border-slate-200 hover:border-red-400 shadow-sm space-y-4 cursor-pointer transition"
               >
@@ -191,9 +197,9 @@ export default function DepartmentHeadsPage() {
                   <div className="min-w-0">
                     <div className="text-[11px] font-semibold uppercase text-gray-400">Team Head</div>
                     <div className="text-sm font-bold text-gray-900 truncate">{headName}</div>
-                    {dept.teamLeader && (
+                    {teamLeaderName && (
                       <div className="text-xs text-emerald-700 font-semibold truncate">
-                        Team Leader: {dept.teamLeader}
+                        Team Leader: {teamLeaderName}
                       </div>
                     )}
                   </div>

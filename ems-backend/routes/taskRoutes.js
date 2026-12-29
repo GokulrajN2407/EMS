@@ -19,7 +19,8 @@ import Department from '../models/Department.js';
 const DEFAULT_HEAD_NAMES = new Set([
   'sankarganesh rathinavel',
   'p.ganga',
-  's raja'
+  's raja',
+  'gokulnath r d'
 ]);
 
 const adminOrTeamHead = async (req, res, next) => {
@@ -30,8 +31,9 @@ const adminOrTeamHead = async (req, res, next) => {
     if (empId === 'TSMG018' || userName.includes('deepak')) return next();
     if (userName && DEFAULT_HEAD_NAMES.has(userName)) return next();
     if (userName) {
+      const escaped = req.user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const dept = await Department.findOne({
-        head: new RegExp(`^${req.user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+        head: new RegExp(`(^|[,&/]|\\band\\b)\\s*${escaped}\\s*($|[,&/]|\\band\\b)`, 'i')
       }).lean();
       if (dept) return next();
     }
