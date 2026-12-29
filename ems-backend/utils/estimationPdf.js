@@ -144,49 +144,79 @@ export function generateEstimationPdf(estimation, company, stream) {
   // --- PAGE 1 ---
   drawFrame();
 
-  // 1. HEADER BOX (Logo + Company Info left | ESTIMATION + GSTIN right)
-  const headerH = 92;
+  // 1. HEADER BOX (Smart Aspect-Aware HD Logo + Company Info left | ESTIMATION + GSTIN right)
+  const headerH = 108;
   const rightBoxX = X + W - 165;
+  const nLower = String(company?.name || '').toLowerCase();
+  const isWideWordmarkLogo =
+    (nLower.includes('sm group') && !nLower.includes('tsmg')) ||
+    (nLower.includes('sri tech') && !nLower.includes('engineering')) ||
+    nLower.includes('optime');
 
-  // Vertical divider between left company info and right title box
-  doc.moveTo(rightBoxX, TOP).lineTo(rightBoxX, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
-  // Bottom divider of header box
-  doc.moveTo(X, TOP + headerH).lineTo(X + W, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
-
-  let infoX = X + 14;
-  if (logoSource) {
-    try {
-      doc.image(logoSource, X + 12, TOP + 14, { fit: [78, 64], valign: 'center' });
-      infoX = X + 98;
-    } catch (_) {}
-  }
-
-  const companyInfoW = rightBoxX - infoX - 10;
-  doc.font('Helvetica-Bold').fontSize(12.5).fillColor(ink)
-    .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, TOP + 18, { width: companyInfoW });
-
-  doc.font('Helvetica').fontSize(7.8).fillColor(muted);
-  let infoY = doc.y + 3;
-  if (company?.address) {
-    doc.text(company.address, infoX, infoY, { width: companyInfoW, lineGap: 1.5 });
-    infoY = doc.y + 2;
-  }
-  const contactParts = [];
-  if (company?.phone) contactParts.push(`Ph: ${company.phone}`);
-  if (company?.email) contactParts.push(`Email: ${company.email}`);
-  if (contactParts.length > 0) {
-    doc.text(contactParts.join('  |  '), infoX, infoY, { width: companyInfoW, lineGap: 1.5 });
-  }
-
-  // Right Box: ESTIMATION + GSTIN
+  // Right Box: ESTIMATION + GSTIN (subtle fill, outer frame re-stroked after)
   doc.rect(rightBoxX, TOP, 165, headerH).fill('#f8fafc');
   doc.moveTo(rightBoxX, TOP).lineTo(rightBoxX, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
-  doc.moveTo(rightBoxX, TOP + headerH).lineTo(X + W, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  doc.moveTo(X, TOP + headerH).lineTo(X + W, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  // Re-stroke top & right edges cleanly so fill never clips the outer frame
+  doc.moveTo(rightBoxX, TOP).lineTo(X + W, TOP).lineWidth(1).strokeColor(frameStroke).stroke();
+  doc.moveTo(X + W, TOP).lineTo(X + W, TOP + headerH).lineWidth(1).strokeColor(frameStroke).stroke();
+
+  if (logoSource && isWideWordmarkLogo) {
+    // Wide horizontal wordmark logos (THE SM GROUPS, THE SRI TECH, OPTIME):
+    // Render large & sharp at full width ABOVE compact contact details
+    const maxLogoW = nLower.includes('optime') ? 130 : 210;
+    const maxLogoH = 44;
+    try {
+      doc.image(logoSource, X + 14, TOP + 12, { fit: [maxLogoW, maxLogoH] });
+    } catch (_) {}
+
+    const textW = rightBoxX - (X + 14) - 12;
+    let cy = TOP + 61;
+    doc.font('Helvetica').fontSize(7.9).fillColor(muted);
+    if (company?.address) {
+      doc.text(company.address, X + 14, cy, { width: textW, lineGap: 1.4 });
+      cy = doc.y + 2;
+    }
+    const contactParts = [];
+    if (company?.phone) contactParts.push(`Ph: ${company.phone}`);
+    if (company?.email) contactParts.push(`Email: ${company.email}`);
+    if (contactParts.length > 0) {
+      doc.text(contactParts.join('  |  '), X + 14, cy, { width: textW });
+    }
+  } else {
+    // Square / Emblem logos (SRI TECH ENGINEERING, TSMG SERVICES, VENTHULIR):
+    // Render large & balanced on the left with company name + details beside it
+    let infoX = X + 14;
+    if (logoSource) {
+      try {
+        doc.image(logoSource, X + 12, TOP + 12, { fit: [90, 82], valign: 'center' });
+        infoX = X + 112;
+      } catch (_) {}
+    }
+
+    const companyInfoW = rightBoxX - infoX - 10;
+    doc.font('Helvetica-Bold').fontSize(12.5).fillColor(ink)
+      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, TOP + 24, { width: companyInfoW });
+
+    doc.font('Helvetica').fontSize(7.9).fillColor(muted);
+    let infoY = doc.y + 4;
+    if (company?.address) {
+      doc.text(company.address, infoX, infoY, { width: companyInfoW, lineGap: 1.5 });
+      infoY = doc.y + 2;
+    }
+    const contactParts = [];
+    if (company?.phone) contactParts.push(`Ph: ${company.phone}`);
+    if (company?.email) contactParts.push(`Email: ${company.email}`);
+    if (contactParts.length > 0) {
+      doc.text(contactParts.join('  |  '), infoX, infoY, { width: companyInfoW, lineGap: 1.5 });
+    }
+  }
+
   doc.font('Helvetica-Bold').fontSize(17.5).fillColor(ink)
-    .text('ESTIMATION', rightBoxX + 8, TOP + 24, { width: 149, align: 'center' });
-  doc.moveTo(rightBoxX + 26, TOP + 48).lineTo(rightBoxX + 139, TOP + 48).lineWidth(0.8).strokeColor('#94a3b8').stroke();
-  doc.font('Helvetica-Bold').fontSize(7.8).fillColor(muted)
-    .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', rightBoxX + 8, TOP + 56, {
+    .text('ESTIMATION', rightBoxX + 8, TOP + 30, { width: 149, align: 'center' });
+  doc.moveTo(rightBoxX + 26, TOP + 55).lineTo(rightBoxX + 139, TOP + 55).lineWidth(0.8).strokeColor('#94a3b8').stroke();
+  doc.font('Helvetica-Bold').fontSize(7.9).fillColor(muted)
+    .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', rightBoxX + 8, TOP + 63, {
       width: 149,
       align: 'center'
     });
