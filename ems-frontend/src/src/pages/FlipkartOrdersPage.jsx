@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import sriTechLogo from '../assets/sri-tech-flipkart-logo.png';
 import smGroupsLogo from '../assets/sm-groups-flipkart-icon.png';
 import tsmgServicesLogo from '../assets/tsmg-services-flipkart-logo.jpg';
+import flipkartHdLogo from '../assets/flipkart-hd-logo.jpg';
 import {
   RefreshCw,
   Search,
@@ -155,26 +156,20 @@ const FlipkartOrdersPage = () => {
     <div className="space-y-4 pb-10">
       {/* Page Header */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50/80 border border-blue-100 flex items-center justify-center shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-[#FFE500] shadow-xs flex items-center justify-center">
-              <svg
-                role="img"
-                aria-label="Flipkart"
-                viewBox="0 0 24 24"
-                className="w-5 h-5 text-[#2874F0] fill-current"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <title>Flipkart</title>
-                <path d="M3.833 1.333a.993.993 0 0 0-.333.061V1c0-.551.449-1 1-1h14.667c.551 0 1 .449 1 1v.333H3.833zm17.334 2.334H2.833c-.551 0-1 .449-1 1V23c0 .551.449 1 1 1h7.3l1.098-5.645h-2.24c-.051 0-5.158-.241-5.158-.241l4.639-.327-.078-.366-1.978-.285 1.882-.158-.124-.449-3.075-.467s3.341-.373 3.392-.373h3.232l.247-1.331c.289-1.616.945-2.807 1.973-3.693 1.033-.892 2.344-1.332 3.937-1.332.643 0 1.053.151 1.231.463.118.186.201.516.279.859.074.352.14.671.095.903-.057.345-.461.465-1.197.465h-.253c-1.327 0-2.134.763-2.405 2.31l-.243 1.355h1.54c.574 0 .781.402.622 1.306-.17.941-.539 1.36-1.111 1.36H14.9L13.804 24h7.362c.551 0 1-.449 1-1V4.667a1 1 0 0 0-.999-1zM20.5 2.333A.334.334 0 0 0 20.167 2H3.833a.334.334 0 0 0-.333.333V3h17v-.667z" />
-              </svg>
-            </div>
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="h-12 flex items-center shrink-0 overflow-hidden">
+            <img
+              src={flipkartHdLogo}
+              alt="Flipkart"
+              className="h-12 max-h-12 w-auto object-contain"
+            />
           </div>
+          <div className="h-9 w-px bg-slate-200 shrink-0 hidden sm:block" />
           <div className="min-w-0">
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
-              Flipkart Orders
+              Orders
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5 truncate">
               Live order sync across THESRITECH, TSMGSERVICES &amp; THESMGROUPS
             </p>
           </div>
