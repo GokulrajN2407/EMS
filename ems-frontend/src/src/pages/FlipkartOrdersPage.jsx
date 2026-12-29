@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
 import sriTechLogo from '../assets/sri-tech-flipkart-logo.png';
-import smGroupsLogo from '../assets/sm-groups-flipkart-logo.jpg';
+import smGroupsLogo from '../assets/sm-groups-flipkart-icon.png';
 import tsmgServicesLogo from '../assets/tsmg-services-flipkart-logo.jpg';
 import {
   RefreshCw,
@@ -224,7 +224,7 @@ const FlipkartOrdersPage = () => {
                     <img
                       src={smGroupsLogo}
                       alt="The SM Groups"
-                      className="h-11 max-h-11 w-auto max-w-[180px] object-contain"
+                      className="h-12 max-h-12 w-auto max-w-[160px] object-contain"
                     />
                   ) : (
                     <img
