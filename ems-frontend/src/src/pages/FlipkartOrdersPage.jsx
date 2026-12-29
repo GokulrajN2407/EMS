@@ -11,7 +11,14 @@ import {
   AlertCircle,
   Loader2,
   MapPin,
-  Package
+  Package,
+  ShoppingBag,
+  IndianRupee,
+  RotateCcw,
+  Store,
+  Building2,
+  Users,
+  Play
 } from 'lucide-react';
 
 const formatINR = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
@@ -150,22 +157,24 @@ const FlipkartOrdersPage = () => {
   return (
     <div className="space-y-4 pb-10">
       {/* Page Header */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-[#FFE500] border border-amber-300 shadow-xs flex items-center justify-center shrink-0">
-            <svg
-              role="img"
-              aria-label="Flipkart"
-              viewBox="0 0 24 24"
-              className="w-6 h-6 text-[#2874F0] fill-current"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <title>Flipkart</title>
-              <path d="M3.833 1.333a.993.993 0 0 0-.333.061V1c0-.551.449-1 1-1h14.667c.551 0 1 .449 1 1v.333H3.833zm17.334 2.334H2.833c-.551 0-1 .449-1 1V23c0 .551.449 1 1 1h7.3l1.098-5.645h-2.24c-.051 0-5.158-.241-5.158-.241l4.639-.327-.078-.366-1.978-.285 1.882-.158-.124-.449-3.075-.467s3.341-.373 3.392-.373h3.232l.247-1.331c.289-1.616.945-2.807 1.973-3.693 1.033-.892 2.344-1.332 3.937-1.332.643 0 1.053.151 1.231.463.118.186.201.516.279.859.074.352.14.671.095.903-.057.345-.461.465-1.197.465h-.253c-1.327 0-2.134.763-2.405 2.31l-.243 1.355h1.54c.574 0 .781.402.622 1.306-.17.941-.539 1.36-1.111 1.36H14.9L13.804 24h7.362c.551 0 1-.449 1-1V4.667a1 1 0 0 0-.999-1zM20.5 2.333A.334.334 0 0 0 20.167 2H3.833a.334.334 0 0 0-.333.333V3h17v-.667z" />
-            </svg>
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 h-12 rounded-2xl bg-blue-50/80 border border-blue-100 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FFE500] shadow-xs flex items-center justify-center">
+              <svg
+                role="img"
+                aria-label="Flipkart"
+                viewBox="0 0 24 24"
+                className="w-5 h-5 text-[#2874F0] fill-current"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <title>Flipkart</title>
+                <path d="M3.833 1.333a.993.993 0 0 0-.333.061V1c0-.551.449-1 1-1h14.667c.551 0 1 .449 1 1v.333H3.833zm17.334 2.334H2.833c-.551 0-1 .449-1 1V23c0 .551.449 1 1 1h7.3l1.098-5.645h-2.24c-.051 0-5.158-.241-5.158-.241l4.639-.327-.078-.366-1.978-.285 1.882-.158-.124-.449-3.075-.467s3.341-.373 3.392-.373h3.232l.247-1.331c.289-1.616.945-2.807 1.973-3.693 1.033-.892 2.344-1.332 3.937-1.332.643 0 1.053.151 1.231.463.118.186.201.516.279.859.074.352.14.671.095.903-.057.345-.461.465-1.197.465h-.253c-1.327 0-2.134.763-2.405 2.31l-.243 1.355h1.54c.574 0 .781.402.622 1.306-.17.941-.539 1.36-1.111 1.36H14.9L13.804 24h7.362c.551 0 1-.449 1-1V4.667a1 1 0 0 0-.999-1zM20.5 2.333A.334.334 0 0 0 20.167 2H3.833a.334.334 0 0 0-.333.333V3h17v-.667z" />
+              </svg>
+            </div>
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
+            <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
               Flipkart Orders
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
@@ -179,7 +188,7 @@ const FlipkartOrdersPage = () => {
             type="button"
             disabled={syncing}
             onClick={() => handleSyncAll(accountFilter !== 'all' ? accountFilter : '')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-semibold transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2874F0] hover:bg-[#1E60D5] text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
             {syncing ? 'Syncing...' : 'Sync Orders Now'}
@@ -193,26 +202,39 @@ const FlipkartOrdersPage = () => {
           const st = accountStates[acc.key];
           const isConnected = st?.state === 'connected' || acc.orderCount > 0;
           const isPending = st?.state === 'pending_approval';
+          const AccIcon = acc.key === 'sritech' ? Building2 : acc.key === 'tsmg' ? Store : Users;
+          const iconBg =
+            acc.key === 'sritech'
+              ? 'bg-blue-50 text-[#2874F0] border-blue-100'
+              : acc.key === 'tsmg'
+              ? 'bg-sky-50 text-sky-600 border-sky-100'
+              : 'bg-indigo-50 text-indigo-600 border-indigo-100';
+
           return (
             <div
               key={acc.key}
-              className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-2.5"
+              className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-4 shadow-xs hover:shadow-sm transition flex flex-col justify-between gap-3"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 truncate">{acc.label}</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {acc.appName} {acc.maskedAppId ? `· ${acc.maskedAppId}` : ''}
-                  </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconBg}`}>
+                    <AccIcon className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">{acc.label}</h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                      {acc.appName} {acc.maskedAppId ? `· ${acc.maskedAppId}` : ''}
+                    </p>
+                  </div>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
                     isConnected
                       ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                       : isPending
                       ? 'bg-amber-50 text-amber-800 border-amber-200'
                       : acc.configured
-                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                      ? 'bg-blue-50 text-[#2874F0] border-blue-200'
                       : 'bg-slate-100 text-slate-600 border-slate-200'
                   }`}
                 >
@@ -235,17 +257,22 @@ const FlipkartOrdersPage = () => {
               </div>
 
               {st?.message && (
-                <p className={`text-[11px] font-medium ${st.success ? 'text-emerald-700' : 'text-amber-800'}`}>
+                <p className={`text-[11px] font-medium px-2.5 py-1.5 rounded-lg border ${
+                  st.success
+                    ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50/70 text-amber-900 border-amber-200'
+                }`}>
                   {st.message}
                 </p>
               )}
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-                <span className="font-semibold text-slate-700 tabular-nums">
-                  {acc.orderCount} Orders
+              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 tabular-nums">
+                  <ShoppingBag className="w-3.5 h-3.5 text-[#2874F0]" />
+                  <span>{acc.orderCount} Orders</span>
                   {acc.lastSyncedAt && (
-                    <span className="text-slate-400 font-normal ml-1.5">
-                      • {formatDate(acc.lastSyncedAt)}
+                    <span className="text-slate-400 font-normal">
+                      · {formatDate(acc.lastSyncedAt)}
                     </span>
                   )}
                 </span>
@@ -253,8 +280,9 @@ const FlipkartOrdersPage = () => {
                   type="button"
                   disabled={testingKey === acc.key || !acc.configured}
                   onClick={() => handleTestAccount(acc.key)}
-                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-800 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[11px] font-bold text-[#2874F0] cursor-pointer disabled:opacity-50 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-white whitespace-nowrap transition"
                 >
+                  <Play className="w-3 h-3" />
                   {testingKey === acc.key ? 'Testing...' : 'Test API'}
                 </button>
               </div>
@@ -265,34 +293,36 @@ const FlipkartOrdersPage = () => {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Orders</p>
-          <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{summary.total}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Pending / Pack</p>
-          <p className="text-xl font-bold text-amber-700 tabular-nums mt-1">{summary.pending}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Dispatched</p>
-          <p className="text-xl font-bold text-blue-700 tabular-nums mt-1">{summary.dispatched}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Delivered</p>
-          <p className="text-xl font-bold text-emerald-700 tabular-nums mt-1">{summary.delivered}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">Cancel / Return</p>
-          <p className="text-xl font-bold text-rose-700 tabular-nums mt-1">{summary.cancelled}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Order Value</p>
-          <p className="text-xl font-bold text-slate-900 tabular-nums mt-1">{formatINR(summary.totalValue)}</p>
-        </div>
+        {[
+          { label: 'Total Orders', value: summary.total, icon: ShoppingBag, card: 'bg-blue-50/40 border-blue-200', iconCls: 'bg-[#2874F0] text-white', valCls: 'text-slate-900' },
+          { label: 'Pending / Pack', value: summary.pending, icon: Clock, card: 'bg-amber-50/45 border-amber-200', iconCls: 'bg-amber-500 text-white', valCls: 'text-amber-800' },
+          { label: 'Dispatched', value: summary.dispatched, icon: Truck, card: 'bg-sky-50/45 border-sky-200', iconCls: 'bg-sky-600 text-white', valCls: 'text-blue-700' },
+          { label: 'Delivered', value: summary.delivered, icon: CheckCircle2, card: 'bg-emerald-50/45 border-emerald-200', iconCls: 'bg-emerald-600 text-white', valCls: 'text-emerald-700' },
+          { label: 'Cancel / Return', value: summary.cancelled, icon: RotateCcw, card: 'bg-rose-50/40 border-rose-200', iconCls: 'bg-rose-500 text-white', valCls: 'text-rose-700' },
+          { label: 'Order Value', value: formatINR(summary.totalValue), icon: IndianRupee, card: 'bg-teal-50/40 border-teal-200', iconCls: 'bg-teal-600 text-white', valCls: 'text-slate-900' }
+        ].map((kpi) => {
+          const KpiIcon = kpi.icon;
+          return (
+            <div
+              key={kpi.label}
+              className={`border rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition flex items-center gap-3 ${kpi.card}`}
+            >
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 shadow-xs ${kpi.iconCls}`}>
+                <KpiIcon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-600 truncate">{kpi.label}</p>
+                <p className={`text-xl font-extrabold tabular-nums leading-tight mt-0.5 truncate ${kpi.valCls}`}>
+                  {kpi.value}
+                </p>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Filters Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Account Tabs */}
           <div className="inline-flex bg-slate-100 p-1 rounded-xl gap-0.5 text-xs font-semibold flex-wrap self-start">
@@ -306,10 +336,10 @@ const FlipkartOrdersPage = () => {
                 key={t.id}
                 type="button"
                 onClick={() => setAccountFilter(t.id)}
-                className={`px-3 py-1 rounded-lg cursor-pointer transition whitespace-nowrap ${
+                className={`px-3.5 py-1.5 rounded-lg cursor-pointer transition whitespace-nowrap ${
                   accountFilter === t.id
-                    ? 'bg-white text-slate-900 shadow-xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#2874F0] text-white shadow-xs font-bold'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 {t.label}
@@ -326,21 +356,21 @@ const FlipkartOrdersPage = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Order ID, SKU, buyer, city..."
-                className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
+                className="pl-8 pr-3 py-1.5 w-52 sm:w-64 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2874F0]"
               />
             </div>
             <input
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#2874F0]"
             />
             <span className="text-xs font-semibold text-slate-500">to</span>
             <input
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#2874F0]"
             />
           </div>
         </div>
@@ -373,16 +403,22 @@ const FlipkartOrdersPage = () => {
 
       {/* Orders List */}
       {loading ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-sm">
-          <Loader2 className="w-5 h-5 animate-spin" /> Loading Flipkart orders...
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 flex items-center justify-center gap-2 text-slate-700 font-semibold shadow-xs">
+          <Loader2 className="w-5 h-5 animate-spin text-[#2874F0]" /> Loading Flipkart orders...
         </div>
       ) : orders.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-2 shadow-sm">
-          <Package className="w-8 h-8 text-slate-400 mx-auto" />
-          <p className="text-sm font-bold text-slate-900">No Flipkart orders synced yet</p>
-          <p className="text-xs text-slate-600 max-w-md mx-auto">
-            Your 3 Self-Access API keys (<strong>THESRITECH</strong>, <strong>TSMGSERVICES</strong>, <strong>THESMGROUPS</strong>) are saved. Once Flipkart approves them, click <strong>Test API</strong> or <strong>Sync Orders Now</strong> to pull live orders automatically.
-          </p>
+        <div className="bg-white border border-slate-200 rounded-2xl px-6 py-12 text-center space-y-3 shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center mx-auto">
+            <Package className="w-7 h-7 text-[#2874F0]" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-base font-bold text-slate-900">No Flipkart orders synced yet</p>
+            <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+              Your 3 Self-Access API keys (<strong>THESRITECH</strong>, <strong>TSMGSERVICES</strong>, <strong>THESMGROUPS</strong>) are saved. Once Flipkart approves them, click{' '}
+              <strong className="text-[#2874F0]">Test API</strong> or{' '}
+              <strong className="text-[#2874F0]">Sync Orders Now</strong> to pull live orders automatically.
+            </p>
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">
