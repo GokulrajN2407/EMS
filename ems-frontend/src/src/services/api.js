@@ -65,7 +65,8 @@ API.interceptors.request.use((config) => {
   const method = (config.method || 'get').toLowerCase();
   const reqUrl = String(config.url || '');
   const isRealtimeEndpoint = reqUrl.includes('/commerce/') || reqUrl.includes('/products');
-  const skipCache = isRealtimeEndpoint || config.headers?.['x-skip-cache'] === 'true' || config.params?.skipCache;
+  const isBinaryResponse = config.responseType === 'blob' || config.responseType === 'arraybuffer';
+  const skipCache = isBinaryResponse || isRealtimeEndpoint || config.headers?.['x-skip-cache'] === 'true' || config.params?.skipCache;
 
   if (method === 'get' && !skipCache) {
     const key = getCacheKey(config);
@@ -94,8 +95,13 @@ API.interceptors.response.use(
     const config = response.config;
     const method = (config?.method || 'get').toLowerCase();
 
-    // Cache successful GET responses received over the network
-    if (method === 'get' && config && !config.__fromCache && response.status === 200) {
+    // Cache successful JSON GET responses received over the network (never cache binary/blob downloads!)
+    const isBinary =
+      config?.responseType === 'blob' ||
+      config?.responseType === 'arraybuffer' ||
+      (typeof Blob !== 'undefined' && response.data instanceof Blob) ||
+      (typeof ArrayBuffer !== 'undefined' && response.data instanceof ArrayBuffer);
+    if (method === 'get' && config && !config.__fromCache && response.status === 200 && !isBinary) {
       const key = getCacheKey(config);
       apiCache.set(key, {
         data: response.data,
