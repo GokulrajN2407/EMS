@@ -237,7 +237,7 @@ const TaskManagement = () => {
       if (!silent && tasks.length === 0) setLoading(true);
       const [tasksRes, empRes] = await Promise.all([
         API.get('/tasks'),
-        API.get('/employees')
+        API.get(isMainAdmin ? '/employees' : '/employees/all')
       ]);
       setTasks(tasksRes.data);
       const activeEmps = empRes.data.filter(e => e.status === 'Active');

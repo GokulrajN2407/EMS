@@ -25,7 +25,9 @@ const DEFAULT_HEAD_NAMES = new Set([
 const adminOrTeamHead = async (req, res, next) => {
   try {
     if (req.user?.role === 'admin' || req.user?.role === 'superadmin') return next();
+    const empId = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
     const userName = String(req.user?.name || '').trim().toLowerCase();
+    if (empId === 'TSMG018' || userName.includes('deepak')) return next();
     if (userName && DEFAULT_HEAD_NAMES.has(userName)) return next();
     if (userName) {
       const dept = await Department.findOne({
