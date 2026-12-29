@@ -1,6 +1,49 @@
 import Estimation, { calculateEstimationTotals } from '../models/Estimation.js';
 import Company from '../models/Company.js';
+import Department from '../models/Department.js';
 import { generateEstimationPdf } from '../utils/estimationPdf.js';
+
+const DEFAULT_HEAD_NAMES = new Set([
+  'sankarganesh rathinavel',
+  'p.ganga',
+  's raja',
+  'gokulnath r d'
+]);
+
+const isMainAdminUser = (user) => user?.role === 'admin' || user?.role === 'superadmin';
+
+const isAccountantUser = (user) => {
+  if (!user) return false;
+  if (isMainAdminUser(user)) return true;
+  const empId = String(user.employeeId || user.staffId || '').trim().toUpperCase();
+  const name = String(user.name || '').trim().toLowerCase();
+  const dept = String(user.department || '').trim().toLowerCase();
+  const desig = String(user.designation || '').trim().toLowerCase();
+  return (
+    empId === 'TSMG025' ||
+    name.includes('samaraj') ||
+    /\bsam\b/i.test(name) ||
+    dept.includes('account') ||
+    dept.includes('audit') ||
+    desig.includes('account') ||
+    desig.includes('audit')
+  );
+};
+
+const isTeamHeadUser = async (user) => {
+  if (!user) return false;
+  if (isMainAdminUser(user)) return true;
+  const empId = String(user.employeeId || user.staffId || '').trim().toUpperCase();
+  const nameLower = String(user.name || '').trim().toLowerCase();
+  if (empId === 'TSMG018' || nameLower.includes('deepak')) return true;
+  if (nameLower && DEFAULT_HEAD_NAMES.has(nameLower)) return true;
+  if (nameLower) {
+    const escaped = user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const dept = await Department.findOne({ head: new RegExp(`^${escaped}$`, 'i') }).lean();
+    if (dept) return true;
+  }
+  return false;
+};
 
 const buildEstimationNumber = async () => {
   const now = new Date();
@@ -30,7 +73,7 @@ export const getNextEstimationNumber = async (req, res) => {
 
 export const createEstimation = async (req, res) => {
   try {
-    const { company, client, items, validUntil, notes, terms, status } = req.body;
+    const { company, client, items, validUntil, notes, terms } = req.body;
 
     if (!company || !client?.name || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
@@ -47,6 +90,9 @@ export const createEstimation = async (req, res) => {
     const totals = calculateEstimationTotals(items);
     const estimationNumber = req.body.estimationNumber || (await buildEstimationNumber());
 
+    // Every new estimation starts at Team Head Approval stage
+    const initialStatus = 'pending_team_head';
+
     const estimation = await Estimation.create({
       estimationNumber,
       company,
@@ -59,9 +105,10 @@ export const createEstimation = async (req, res) => {
       validUntil,
       notes,
       terms,
-      status: status || 'draft',
+      status: initialStatus,
       createdBy: req.user._id,
-      createdByName: req.user.name || req.user.email || ''
+      createdByName: req.user.name || req.user.email || '',
+      createdByDepartment: req.user.department || ''
     });
 
     const populated = await Estimation.findById(estimation._id).populate('company');
@@ -73,8 +120,11 @@ export const createEstimation = async (req, res) => {
 
 export const getEstimations = async (req, res) => {
   try {
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const filter = isAdmin ? {} : { createdBy: req.user._id };
+    const isAdmin = isMainAdminUser(req.user);
+    const isAcc = isAccountantUser(req.user);
+    const isHead = await isTeamHeadUser(req.user);
+
+    const filter = isAdmin || isAcc || isHead ? {} : { createdBy: req.user._id };
 
     if (req.query.status) filter.status = req.query.status;
     if (req.query.company) filter.company = req.query.company;
@@ -84,7 +134,16 @@ export const getEstimations = async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
-    res.json({ success: true, count: estimations.length, data: estimations });
+    res.json({
+      success: true,
+      count: estimations.length,
+      permissions: {
+        isAdmin,
+        isTeamHead: isHead,
+        isAccountant: isAcc
+      },
+      data: estimations
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -97,8 +156,8 @@ export const getEstimationById = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Estimation not found' });
     }
 
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    if (!isAdmin && String(estimation.createdBy) !== String(req.user._id)) {
+    const canViewAll = isMainAdminUser(req.user) || isAccountantUser(req.user) || (await isTeamHeadUser(req.user));
+    if (!canViewAll && String(estimation.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ success: false, message: 'Not authorized to view this estimation' });
     }
 
@@ -115,7 +174,7 @@ export const updateEstimation = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Estimation not found' });
     }
 
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isAdmin = isMainAdminUser(req.user);
     if (!isAdmin && String(estimation.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ success: false, message: 'Not authorized to update this estimation' });
     }
@@ -126,7 +185,7 @@ export const updateEstimation = async (req, res) => {
     if (validUntil !== undefined) estimation.validUntil = validUntil;
     if (notes !== undefined) estimation.notes = notes;
     if (terms !== undefined) estimation.terms = terms;
-    if (status) estimation.status = status;
+    if (status && isAdmin) estimation.status = status;
 
     if (Array.isArray(items) && items.length > 0) {
       const totals = calculateEstimationTotals(items);
@@ -145,6 +204,121 @@ export const updateEstimation = async (req, res) => {
   }
 };
 
+// PATCH /api/estimations/:id/team-head-action
+export const teamHeadAction = async (req, res) => {
+  try {
+    const allowed = await isTeamHeadUser(req.user);
+    if (!allowed) {
+      return res.status(403).json({ success: false, message: 'Only Team Head or Admin can perform this approval.' });
+    }
+
+    const estimation = await Estimation.findById(req.params.id);
+    if (!estimation) {
+      return res.status(404).json({ success: false, message: 'Estimation not found' });
+    }
+
+    const { action, remark = '' } = req.body || {};
+    if (!['approve', 'reject'].includes(action)) {
+      return res.status(400).json({ success: false, message: 'Action must be approve or reject.' });
+    }
+
+    const actorName = req.user.name || req.user.email || 'Team Head';
+    estimation.teamHeadApproval = {
+      byName: actorName,
+      byId: req.user._id,
+      remark: String(remark || '').trim(),
+      action: action === 'approve' ? 'approved' : 'rejected',
+      at: new Date()
+    };
+
+    if (action === 'approve') {
+      estimation.status = 'pending_accounts';
+      estimation.rejectionReason = '';
+    } else {
+      estimation.status = 'rejected';
+      estimation.rejectionReason = String(remark || '').trim() || 'Rejected by Team Head';
+    }
+
+    await estimation.save();
+    const populated = await Estimation.findById(estimation._id).populate('company');
+    res.json({
+      success: true,
+      message: action === 'approve'
+        ? 'Approved by Team Head and forwarded to Auditing / Accounts Team (Sam).'
+        : 'Estimation rejected by Team Head.',
+      data: populated
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PATCH /api/estimations/:id/accounts-action
+export const accountsAction = async (req, res) => {
+  try {
+    if (!isAccountantUser(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only Auditing / Accounts Team (Sam) or Admin can perform this action.'
+      });
+    }
+
+    const estimation = await Estimation.findById(req.params.id);
+    if (!estimation) {
+      return res.status(404).json({ success: false, message: 'Estimation not found' });
+    }
+
+    if (estimation.status === 'pending_team_head' && !isMainAdminUser(req.user)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Team Head must approve this estimation before Accounts can process it.'
+      });
+    }
+
+    const { action = 'approve', processWithinDate = '', remark = '' } = req.body || {};
+    if (!['approve', 'reject'].includes(action)) {
+      return res.status(400).json({ success: false, message: 'Action must be approve or reject.' });
+    }
+
+    if (action === 'approve' && !processWithinDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a Process Within Date before approving.'
+      });
+    }
+
+    const actorName = req.user.name || req.user.email || 'Accounts Team';
+    estimation.accountsApproval = {
+      byName: actorName,
+      byId: req.user._id,
+      processWithinDate: processWithinDate ? new Date(processWithinDate) : null,
+      remark: String(remark || '').trim(),
+      action: action === 'approve' ? 'approved' : 'rejected',
+      at: new Date()
+    };
+
+    if (action === 'approve') {
+      estimation.status = 'approved';
+      estimation.rejectionReason = '';
+    } else {
+      estimation.status = 'rejected';
+      estimation.rejectionReason = String(remark || '').trim() || 'Rejected by Accounts Team';
+    }
+
+    await estimation.save();
+    const populated = await Estimation.findById(estimation._id).populate('company');
+    res.json({
+      success: true,
+      message: action === 'approve'
+        ? 'Estimation audited & approved by Accounts Team!'
+        : 'Estimation rejected by Accounts Team.',
+      data: populated
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const deleteEstimation = async (req, res) => {
   try {
     const estimation = await Estimation.findById(req.params.id);
@@ -152,7 +326,7 @@ export const deleteEstimation = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Estimation not found' });
     }
 
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isAdmin = isMainAdminUser(req.user);
     if (!isAdmin && String(estimation.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ success: false, message: 'Not authorized to delete this estimation' });
     }
@@ -171,8 +345,8 @@ export const downloadEstimationPdf = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Estimation not found' });
     }
 
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    if (!isAdmin && String(estimation.createdBy) !== String(req.user._id)) {
+    const canViewAll = isMainAdminUser(req.user) || isAccountantUser(req.user) || (await isTeamHeadUser(req.user));
+    if (!canViewAll && String(estimation.createdBy) !== String(req.user._id)) {
       return res.status(403).json({ success: false, message: 'Not authorized to download this estimation' });
     }
 

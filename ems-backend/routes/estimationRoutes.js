@@ -6,7 +6,9 @@ import {
   getEstimationById,
   updateEstimation,
   deleteEstimation,
-  downloadEstimationPdf
+  downloadEstimationPdf,
+  teamHeadAction,
+  accountsAction
 } from '../controllers/estimationController.js';
 import { protect } from '../middleware/auth.js';
 
@@ -20,6 +22,8 @@ router.route('/')
   .get(getEstimations)
   .post(createEstimation);
 
+router.patch('/:id/team-head-action', teamHeadAction);
+router.patch('/:id/accounts-action', accountsAction);
 router.get('/:id/pdf', downloadEstimationPdf);
 
 router.route('/:id')

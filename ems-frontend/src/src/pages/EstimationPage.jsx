@@ -1,7 +1,23 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { FileText, Plus, Trash2, Download, Building2, User, Calculator, Eye, Pencil, X } from 'lucide-react';
+import { FileText, Plus, Trash2, Download, Building2, User, Calculator, Eye, Pencil, X, CheckCircle2, XCircle, Clock, Calendar } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
+
+const EST_STATUS_META = {
+  pending_team_head: { label: 'Pending Team Head', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  pending_accounts: { label: 'Pending Accounts (Sam)', cls: 'bg-blue-50 text-blue-800 border-blue-200' },
+  approved: { label: 'Approved', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  rejected: { label: 'Rejected', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  sent: { label: 'Sent', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+};
+
+const formatShortDate = (d) => {
+  if (!d) return '';
+  const dt = new Date(d);
+  if (Number.isNaN(dt.getTime())) return '';
+  return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
 
 const ESTIMATION_CATEGORIES = [
   'Stationery',
@@ -30,6 +46,19 @@ export default function EstimationPage() {
   const [viewEst, setViewEst] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editingNumber, setEditingNumber] = useState('');
+  const [perms, setPerms] = useState({ isAdmin: false, isTeamHead: false, isAccountant: false });
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  // Accounts Audit / Remark Modal
+  const [auditModalEst, setAuditModalEst] = useState(null);
+  const [processWithinDate, setProcessWithinDate] = useState('');
+  const [auditRemark, setAuditRemark] = useState('');
+  const [savingAudit, setSavingAudit] = useState(false);
+
+  // Team Head Action Modal
+  const [headModalEst, setHeadModalEst] = useState(null);
+  const [headRemark, setHeadRemark] = useState('');
+  const [savingHead, setSavingHead] = useState(false);
 
   const [companyId, setCompanyId] = useState('');
   const [validUntil, setValidUntil] = useState('');
@@ -53,6 +82,7 @@ export default function EstimationPage() {
         api.get('/companies')
       ]);
       setEstimations(estRes.data?.data || []);
+      if (estRes.data?.permissions) setPerms(estRes.data.permissions);
       const compList = compRes.data?.data || compRes.data || [];
       setCompanies(Array.isArray(compList) ? compList : []);
       if (Array.isArray(compList) && compList.length > 0 && !companyId) {
@@ -68,6 +98,62 @@ export default function EstimationPage() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleTeamHeadSubmit = async (action) => {
+    if (!headModalEst) return;
+    try {
+      setSavingHead(true);
+      const res = await api.patch(`/estimations/${headModalEst._id}/team-head-action`, {
+        action,
+        remark: headRemark.trim()
+      });
+      toast.success(res.data?.message || (action === 'approve' ? 'Forwarded to Accounts Team (Sam)!' : 'Rejected.'));
+      setHeadModalEst(null);
+      setHeadRemark('');
+      fetchData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Team Head action failed');
+    } finally {
+      setSavingHead(false);
+    }
+  };
+
+  const handleAccountsSubmit = async (action) => {
+    if (!auditModalEst) return;
+    if (action === 'approve' && !processWithinDate) {
+      toast.error('Please select Process Within Date');
+      return;
+    }
+    try {
+      setSavingAudit(true);
+      const res = await api.patch(`/estimations/${auditModalEst._id}/accounts-action`, {
+        action,
+        processWithinDate,
+        remark: auditRemark.trim()
+      });
+      toast.success(res.data?.message || (action === 'approve' ? 'Approved by Accounts!' : 'Rejected.'));
+      setAuditModalEst(null);
+      setProcessWithinDate('');
+      setAuditRemark('');
+      fetchData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Accounts action failed');
+    } finally {
+      setSavingAudit(false);
+    }
+  };
+
+  const filteredEstimations = useMemo(() => {
+    if (statusFilter === 'all') return estimations;
+    return estimations.filter((e) => (e.status || 'pending_team_head') === statusFilter);
+  }, [estimations, statusFilter]);
+
+  const kpiCounts = useMemo(() => ({
+    total: estimations.length,
+    head: estimations.filter((e) => e.status === 'pending_team_head').length,
+    accounts: estimations.filter((e) => e.status === 'pending_accounts').length,
+    approved: estimations.filter((e) => e.status === 'approved').length
+  }), [estimations]);
 
   const totals = useMemo(() => {
     let subtotal = 0;
@@ -477,69 +563,249 @@ export default function EstimationPage() {
         </form>
       )}
 
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      {/* 2-Stage Approval KPI Filter Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { id: 'all', label: 'Total Estimations', value: kpiCounts.total, card: 'bg-white border-slate-200', dot: 'bg-slate-400', valCls: 'text-slate-900', lblCls: 'text-slate-600', ring: 'border-slate-400 ring-2 ring-slate-100' },
+          { id: 'pending_team_head', label: 'Pending Team Head', value: kpiCounts.head, card: 'bg-amber-50/45 border-amber-200', dot: 'bg-amber-500', valCls: 'text-amber-800', lblCls: 'text-amber-800', ring: 'border-amber-400 ring-2 ring-amber-100' },
+          { id: 'pending_accounts', label: 'Pending Accounts (Sam)', value: kpiCounts.accounts, card: 'bg-blue-50/40 border-blue-200', dot: 'bg-blue-500', valCls: 'text-blue-700', lblCls: 'text-blue-800', ring: 'border-blue-400 ring-2 ring-blue-100' },
+          { id: 'approved', label: 'Approved & Ready', value: kpiCounts.approved, card: 'bg-emerald-50/45 border-emerald-200', dot: 'bg-emerald-500', valCls: 'text-emerald-700', lblCls: 'text-emerald-800', ring: 'border-emerald-400 ring-2 ring-emerald-100' }
+        ].map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            onClick={() => setStatusFilter(k.id)}
+            className={`text-left border rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition cursor-pointer ${k.card} ${
+              statusFilter === k.id ? k.ring : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-[11px] font-bold uppercase tracking-wide truncate ${k.lblCls}`}>{k.label}</span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${k.dot}`} />
+            </div>
+            <p className={`text-2xl font-extrabold tabular-nums mt-1 leading-none ${k.valCls}`}>{k.value}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-gray-500 text-sm">Loading estimations...</div>
-        ) : estimations.length === 0 ? (
+        ) : filteredEstimations.length === 0 ? (
           <div className="p-10 text-center text-gray-500 text-sm">
-            No estimations yet. Click <strong>New Estimation</strong> to create one.
+            No estimations found for this filter.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
                 <tr>
                   <th className="px-4 py-3">Est. No</th>
                   <th className="px-4 py-3">Company</th>
                   <th className="px-4 py-3">Client</th>
                   <th className="px-4 py-3">Grand Total</th>
+                  <th className="px-4 py-3">Status &amp; Accounts Remark</th>
                   <th className="px-4 py-3">Created By</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                {estimations.map((est) => (
-                  <tr key={est._id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 font-semibold text-gray-900 flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-red-600" />
-                      {est.estimationNumber}
+              <tbody className="divide-y divide-slate-100">
+                {filteredEstimations.map((est) => {
+                  const meta = EST_STATUS_META[est.status] || EST_STATUS_META.pending_team_head;
+                  const canHeadAct = (perms.isTeamHead || perms.isAdmin) && est.status === 'pending_team_head';
+                  const canAccAct = (perms.isAccountant || perms.isAdmin) && est.status === 'pending_accounts';
+                  return (
+                  <tr key={est._id} className="hover:bg-slate-50/70 align-top">
+                    <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-red-600 shrink-0" />
+                        {est.estimationNumber}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-gray-700">{est.company?.name || '-'}</td>
-                    <td className="px-4 py-3 text-gray-700">{est.client?.name || '-'}</td>
-                    <td className="px-4 py-3 font-semibold text-gray-900">
-                      ₹{(Number(est.grandTotal) || 0).toFixed(2)}
+                    <td className="px-4 py-3 text-slate-700">{est.company?.name || '-'}</td>
+                    <td className="px-4 py-3 text-slate-700">{est.client?.name || '-'}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                      ₹{(Number(est.grandTotal) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">{est.createdByName || '-'}</td>
-                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        onClick={() => handleEdit(est)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleViewPdf(est)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        View
-                      </button>
-                      <button
-                        onClick={() => handleDownloadPdf(est)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-900 hover:bg-black text-white text-xs font-semibold rounded-lg"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        PDF
-                      </button>
+                    <td className="px-4 py-3 min-w-[200px]">
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${meta.cls}`}>
+                        {meta.label}
+                      </span>
+                      {est.accountsApproval?.processWithinDate && (
+                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md ml-0 block w-fit">
+                          <Calendar className="w-3 h-3" />
+                          Process within: {formatShortDate(est.accountsApproval.processWithinDate)}
+                        </div>
+                      )}
+                      {est.accountsApproval?.remark && (
+                        <p className="text-[11px] text-slate-700 mt-1">
+                          <strong>Accounts:</strong> {est.accountsApproval.remark}
+                        </p>
+                      )}
+                      {est.teamHeadApproval?.remark && (
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          <strong>Head:</strong> {est.teamHeadApproval.remark}
+                        </p>
+                      )}
+                      {est.status === 'rejected' && est.rejectionReason && (
+                        <p className="text-[11px] text-rose-600 font-semibold mt-0.5">
+                          Reason: {est.rejectionReason}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{est.createdByName || '-'}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {canHeadAct && (
+                          <button
+                            type="button"
+                            onClick={() => { setHeadRemark(''); setHeadModalEst(est); }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Head Approve
+                          </button>
+                        )}
+                        {canAccAct && (
+                          <button
+                            type="button"
+                            onClick={() => { setProcessWithinDate(''); setAuditRemark(''); setAuditModalEst(est); }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
+                          >
+                            <Clock className="w-3.5 h-3.5" /> Audit / Remark
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleEdit(est)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleViewPdf(est)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> View
+                        </button>
+                        <button
+                          onClick={() => handleDownloadPdf(est)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" /> PDF
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      {/* Team Head Approval Modal */}
+      {headModalEst && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setHeadModalEst(null)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Team Head Approval</h3>
+                <p className="text-xs text-slate-600">{headModalEst.estimationNumber} · {headModalEst.client?.name}</p>
+              </div>
+              <button onClick={() => setHeadModalEst(null)} className="p-1 rounded hover:bg-slate-100">
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+              Approving will forward this estimation to <strong>Auditing / Accounts Team (Sam)</strong> for final processing &amp; remark.
+            </p>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Team Head Remark (Optional)</label>
+              <textarea
+                rows={3}
+                value={headRemark}
+                onChange={(e) => setHeadRemark(e.target.value)}
+                placeholder="e.g. Checked rates & quantities, forward to Accounts..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-slate-500"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={savingHead}
+                onClick={() => handleTeamHeadSubmit('reject')}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <XCircle className="w-4 h-4" /> Reject
+              </button>
+              <button
+                type="button"
+                disabled={savingHead}
+                onClick={() => handleTeamHeadSubmit('approve')}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <CheckCircle2 className="w-4 h-4" /> Approve &amp; Forward
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Auditing / Accounts Team (Sam) Remark & Process Within Date Modal */}
+      {auditModalEst && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setAuditModalEst(null)}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Auditing / Accounts Review</h3>
+                <p className="text-xs text-slate-600">{auditModalEst.estimationNumber} · ₹{(Number(auditModalEst.grandTotal) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+              </div>
+              <button onClick={() => setAuditModalEst(null)} className="p-1 rounded hover:bg-slate-100">
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Process Within Date <span className="text-rose-600">* (Required for Approve)</span>
+              </label>
+              <input
+                type="date"
+                value={processWithinDate}
+                onChange={(e) => setProcessWithinDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Accounts / Auditing Remark</label>
+              <textarea
+                rows={3}
+                value={auditRemark}
+                onChange={(e) => setAuditRemark(e.target.value)}
+                placeholder="e.g. Budget verified. Process within date mentioned."
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={savingAudit}
+                onClick={() => handleAccountsSubmit('reject')}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <XCircle className="w-4 h-4" /> Reject
+              </button>
+              <button
+                type="button"
+                disabled={savingAudit}
+                onClick={() => handleAccountsSubmit('approve')}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <CheckCircle2 className="w-4 h-4" /> Approve &amp; Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {viewEst && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">

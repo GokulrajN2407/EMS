@@ -77,8 +77,33 @@ const estimationSchema = new mongoose.Schema({
   terms: { type: String, default: '', trim: true },
   status: {
     type: String,
-    enum: ['draft', 'sent', 'approved', 'rejected'],
-    default: 'draft'
+    enum: ['draft', 'pending_team_head', 'pending_accounts', 'sent', 'approved', 'rejected'],
+    default: 'pending_team_head'
+  },
+  createdByDepartment: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  teamHeadApproval: {
+    byName: { type: String, default: '', trim: true },
+    byId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', default: null },
+    remark: { type: String, default: '', trim: true },
+    action: { type: String, enum: ['', 'approved', 'rejected'], default: '' },
+    at: { type: Date, default: null }
+  },
+  accountsApproval: {
+    byName: { type: String, default: '', trim: true },
+    byId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', default: null },
+    processWithinDate: { type: Date, default: null },
+    remark: { type: String, default: '', trim: true },
+    action: { type: String, enum: ['', 'approved', 'rejected'], default: '' },
+    at: { type: Date, default: null }
+  },
+  rejectionReason: {
+    type: String,
+    default: '',
+    trim: true
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,

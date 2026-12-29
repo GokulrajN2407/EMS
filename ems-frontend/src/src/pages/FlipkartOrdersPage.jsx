@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import sriTechLogo from '../assets/sri-tech-flipkart-logo.png';
 import smGroupsLogo from '../assets/sm-groups-flipkart-icon.png';
 import tsmgServicesLogo from '../assets/tsmg-services-flipkart-logo.jpg';
-import flipkartHdLogo from '../assets/flipkart-hd-logo.jpg';
+import flipkartHdLogo from '../assets/flipkart-hd-logo-cropped.png';
 import {
   RefreshCw,
   Search,
@@ -157,11 +157,11 @@ const FlipkartOrdersPage = () => {
       {/* Page Header */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="h-12 flex items-center shrink-0 overflow-hidden">
+          <div className="h-10 flex items-center shrink-0 overflow-hidden">
             <img
               src={flipkartHdLogo}
               alt="Flipkart"
-              className="h-12 max-h-12 w-auto object-contain"
+              className="h-9 max-h-9 w-auto object-contain"
             />
           </div>
           <div className="h-9 w-px bg-slate-200 shrink-0 hidden sm:block" />
