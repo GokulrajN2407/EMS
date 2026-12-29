@@ -154,7 +154,7 @@ export function generateEstimationPdf(estimation, company, stream) {
 
   // BOX 1: HEADER BOX
   let y = INNER_TOP;
-  const headerH = isWideWordmarkLogo ? 128 : 112;
+  const headerH = isWideWordmarkLogo ? 128 : 104;
   drawBox(BX, y, BW, headerH, 1.05);
 
   // Inset ESTIMATION / GSTIN Box on the right
@@ -196,26 +196,25 @@ export function generateEstimationPdf(estimation, company, stream) {
     let infoX = BX + 14;
     if (logoSource) {
       try {
-        doc.image(logoSource, BX + 10, y + 10, {
-          fit: [82, headerH - 20],
-          align: 'center',
-          valign: 'center'
-        });
-        infoX = BX + 100;
+        const logoBoxW = 82;
+        const logoBoxH = 68;
+        const logoY = Math.round(y + (headerH - logoBoxH) / 2);
+        doc.image(logoSource, BX + 12, logoY, { fit: [logoBoxW, logoBoxH] });
+        infoX = BX + 102;
       } catch (_) {}
     }
     const infoW = estBoxX - infoX - 8;
     doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
-      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 15, { width: infoW });
+      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 18, { width: infoW });
     doc.font('Helvetica').fontSize(10.6).fillColor(ink);
-    let iy = doc.y + 5;
+    let iy = doc.y + 4;
     if (company?.address) {
       doc.text(company.address, infoX, iy, { width: infoW, lineGap: 1.8 });
-      iy = doc.y + 2.5;
+      iy = doc.y + 2;
     }
     if (company?.phone) {
       doc.text(`Ph: ${company.phone}`, infoX, iy, { width: infoW });
-      iy = doc.y + 2;
+      iy = doc.y + 1.5;
     }
     if (company?.email) {
       doc.text(`Email: ${company.email}`, infoX, iy, { width: infoW });
