@@ -315,6 +315,19 @@ export default function EstimationPage() {
     }
   };
 
+  const handleDelete = async (est) => {
+    if (!window.confirm(`Delete estimation ${est.estimationNumber} (${est.client?.name || ''}) permanently?`)) {
+      return;
+    }
+    try {
+      await api.delete(`/estimations/${est._id}`);
+      toast.success(`Deleted ${est.estimationNumber}`);
+      fetchData();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to delete estimation');
+    }
+  };
+
   const handleDownloadPdf = async (est) => {
     try {
       const res = await api.get(`/estimations/${est._id}/pdf`, { responseType: 'blob' });
@@ -739,6 +752,15 @@ export default function EstimationPage() {
                         >
                           <Download className="w-3.5 h-3.5" /> PDF
                         </button>
+                        {perms.isAdmin && (
+                          <button
+                            onClick={() => handleDelete(est)}
+                            title="Delete estimation (Admin only)"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
