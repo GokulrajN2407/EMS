@@ -283,10 +283,16 @@ export default function EstimationPage() {
   const handleViewPdf = async (est) => {
     try {
       setLoadingPdfId(est._id);
-      const res = await api.get(`/estimations/${est._id}/pdf`, { responseType: 'blob' });
+      const res = await api.get(`/estimations/${est._id}/pdf?inline=1`, { responseType: 'blob' });
       const blob = new Blob([res.data], { type: 'application/pdf' });
-      if (!blob || blob.size === 0) {
-        toast.error('PDF is empty');
+      if (!blob || blob.size < 100) {
+        toast.error('PDF failed to load (empty file). Please try again.');
+        return;
+      }
+      // Verify valid PDF signature before rendering inside iframe
+      const header = await blob.slice(0, 5).text();
+      if (!header.startsWith('%PDF')) {
+        toast.error('Server did not return a valid PDF.');
         return;
       }
       if (pdfPreview?.url) {

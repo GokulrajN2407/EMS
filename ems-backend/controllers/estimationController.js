@@ -1,3 +1,4 @@
+import { Writable } from 'stream';
 import Estimation, { calculateEstimationTotals } from '../models/Estimation.js';
 import Company from '../models/Company.js';
 import Department from '../models/Department.js';
@@ -378,10 +379,31 @@ export const downloadEstimationPdf = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized to download this estimation' });
     }
 
+    const pdfBuffer = await new Promise((resolve, reject) => {
+      const chunks = [];
+      const collector = new Writable({
+        write(chunk, _enc, cb) {
+          chunks.push(chunk);
+          cb();
+        }
+      });
+      collector.on('finish', () => resolve(Buffer.concat(chunks)));
+      collector.on('error', reject);
+      try {
+        generateEstimationPdf(estimation, estimation.company, collector);
+      } catch (err) {
+        reject(err);
+      }
+    });
+
+    const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
+    const safeName = String(estimation.estimationNumber || 'estimation').replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="${estimation.estimationNumber}.pdf"`);
-    generateEstimationPdf(estimation, estimation.company, res);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}.pdf"`);
+    res.send(pdfBuffer);
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    console.error('Estimation PDF generation failed:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to generate PDF' });
   }
 };
