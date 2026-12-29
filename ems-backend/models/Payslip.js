@@ -48,6 +48,10 @@ const payslipSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  bonus: {
+    type: Number,
+    default: 0
+  },
   incentive: {
     type: Number,
     default: 0
@@ -85,10 +89,32 @@ const payslipSchema = new mongoose.Schema({
     type: String,
     default: 'Bank Transfer'
   },
+  bankAccount: {
+    type: String,
+    default: ''
+  },
+  ifscCode: {
+    type: String,
+    default: ''
+  },
+  payDate: {
+    type: String,
+    default: ''
+  },
   status: {
     type: String,
-    enum: ['draft', 'pending', 'paid'],
+    enum: ['draft', 'pending', 'published', 'paid'],
     default: 'paid'
+  },
+  emailSent: {
+    type: Boolean,
+    default: false
+  },
+  emailSentAt: {
+    type: Date
+  },
+  publishedAt: {
+    type: Date
   },
   paymentDate: {
     type: Date,

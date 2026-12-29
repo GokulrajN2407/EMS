@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Plus, Edit2, Trash2, X, Save, Building, Image, Upload, UploadCloud, FileText, Percent, Tag, QrCode } from 'lucide-react';
 import api from '../../services/api';
 import { useCompany } from '../../store/CompanyContext';
@@ -8,7 +8,7 @@ const getImageUrl = (path) => {
   if (!path) return '';
   if (path.startsWith('blob:') || path.startsWith('data:')) return path;
   if (path.startsWith('http://') || path.startsWith('https://')) return encodeURI(path);
-  const backendUrl = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5004';
+  const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com');
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   if (cleanPath.startsWith('/uploads')) return `${backendUrl}${encodeURI(cleanPath)}`;
   return encodeURI(import.meta.env.BASE_URL + cleanPath.replace(/^\//, ''));
@@ -263,115 +263,94 @@ const CompanyManagement = () => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-12">
-      {/* Page Header Container — 100% Ultra-Sharp High-Contrast Panel */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
-        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#DC2C2B]" />
-        <div className="space-y-2 z-10 pl-2">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[#DC2C2B] text-white shadow-2xs">
-              <Building className="w-3.5 h-3.5 text-white" />
-              CORPORATE MASTER
-            </span>
-            <span className="text-slate-300 font-bold">•</span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-slate-100 text-slate-800 border border-slate-200 shadow-2xs">
-              {companies.length} Registered Entities
-            </span>
-          </div>
-
-          <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight leading-none">
-            Company Management
-          </h1>
-          <p className="text-xs font-medium text-slate-600 leading-relaxed max-w-2xl">
-            Configure registered company profiles, GSTIN details, default tax rules, bank account routing, and invoice branding.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 flex-wrap justify-start md:justify-end shrink-0 z-10">
-          <button
-            onClick={() => openModal()}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#DC2C2B] hover:bg-[#C52221] text-white text-xs font-black rounded-xl shadow-md shadow-[#DC2C2B]/30 border border-[#B91C1C] transition-all hover:scale-[1.02] active:scale-95"
-          >
-            <Plus className="w-4 h-4 text-white" />
-            <span>Add Entity</span>
-          </button>
-        </div>
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+          <Building className="w-6 h-6 text-blue-600" />
+          Company Master
+        </h1>
+        <button
+          onClick={() => openModal()}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 font-medium shadow-sm transition-all"
+        >
+          <Plus size={18} /> Add Company
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {companies.map((company) => (
-          <div key={company._id || company.name} className="bg-white rounded-2xl border-2 border-slate-300 hover:border-[#DC2C2B] hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="h-1.5 w-full" style={{ backgroundColor: company.themeColor || '#DC2C2B' }}></div>
-              <div className="p-5">
-                <div className="flex items-start gap-3.5 mb-4">
+          <div key={company._id || company.name} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+            <div className="h-2 w-full" style={{ backgroundColor: company.themeColor }}></div>
+            <div className="p-5">
+              <div className="flex justify-between items-start mb-4">
+                <div className="flex items-center gap-3">
                   {company.logo ? (
-                    <img src={getImageUrl(company.logo)} alt={company.name} className="h-11 w-11 object-contain rounded-lg p-1 bg-slate-50 border border-slate-200" />
+                    <img src={getImageUrl(company.logo)} alt={company.name} className="h-10 w-10 object-contain" />
                   ) : (
-                    <div className="h-11 w-11 rounded-xl bg-red-50 text-[#DC2C2B] border border-red-200 flex items-center justify-center font-black text-xs shrink-0">
-                      {company.name.substring(0, 2).toUpperCase()}
+                    <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center font-bold text-gray-500">
+                      {company.name.substring(0, 2)}
                     </div>
                   )}
-                  <div>
-                    <h3 className="font-black text-sm text-slate-950 leading-snug">{company.name}</h3>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">GSTIN: {company.gst || 'UNREGISTERED'}</p>
-                  </div>
-                </div>
-                
-                <div className="text-xs text-slate-600 space-y-1.5 mb-4">
-                  <p className="line-clamp-2 text-[11px] text-slate-500 font-medium">{company.address || 'No registered address.'}</p>
-                  <p className="text-[11px] font-medium"><span className="font-bold text-slate-700">Email:</span> {company.email || '--'}</p>
-                  <p className="text-[11px] font-medium"><span className="font-bold text-slate-700">Phone:</span> {company.phone || '--'}</p>
-                  
-                  {/* Tax & Defaults Badges */}
-                  <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5 text-[10px]">
-                    <span className="bg-slate-100 text-slate-800 font-extrabold px-2 py-0.5 rounded-md border border-slate-200 flex items-center gap-1">
-                      <Tag size={10} /> HSN: {company.defaultHsn || '7321'}
-                    </span>
-                    <span className="bg-emerald-50 text-emerald-800 font-extrabold px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
-                      <Percent size={10} /> GST: {company.defaultGstRate !== undefined ? company.defaultGstRate : 0}%
-                    </span>
-                    <span className="bg-purple-50 text-purple-800 font-extrabold px-2 py-0.5 rounded-md border border-purple-200 flex items-center gap-1">
-                      Disc: {company.defaultDiscount !== undefined ? company.defaultDiscount : 0}%
-                    </span>
-                    {company.upiQr ? (
-                      <span className="bg-emerald-50 text-emerald-800 font-extrabold px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1" title="UPI QR Code is active">
-                        <QrCode size={10} /> UPI QR
-                      </span>
-                    ) : (
-                      <span className="bg-slate-50 text-slate-400 font-bold px-2 py-0.5 rounded-md border border-slate-200 flex items-center gap-1" title="No UPI QR Code">
-                        <QrCode size={10} /> No QR
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Bank Details section */}
-                  <div className="mt-3 pt-3 border-t border-slate-100 bg-slate-50/80 p-3 rounded-xl text-xs space-y-0.5 border border-slate-200/60">
-                    <p className="font-black text-slate-900 text-[10px] uppercase tracking-wider mb-1">Settlement Bank</p>
-                    <p className="text-[11px]"><span className="font-bold text-slate-700">Bank:</span> {company.bankDetails?.bankName || '--'}</p>
-                    <p className="text-[11px]"><span className="font-bold text-slate-700">A/C:</span> {company.bankDetails?.accountNumber || '--'}</p>
-                    <p className="text-[11px]"><span className="font-bold text-slate-700">IFSC:</span> {company.bankDetails?.ifscCode || '--'}</p>
-                  </div>
+                  <h3 className="font-semibold text-lg text-slate-800">{company.name}</h3>
                 </div>
               </div>
-            </div>
-            
-            <div className="flex gap-2 justify-end px-5 py-3 border-t border-slate-100 bg-slate-50/50">
-              <button
-                onClick={() => openModal(company)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold rounded-lg border border-slate-300 shadow-2xs transition-all"
-              >
-                <Edit2 size={13} /> Edit Entity
-              </button>
-              {company._id && (
+              
+              <div className="text-sm text-gray-600 space-y-1 mb-4">
+                <p><span className="font-medium text-slate-700">GST:</span> {company.gst || 'N/A'}</p>
+                <p><span className="font-medium text-slate-700">Email:</span> {company.email || 'N/A'}</p>
+                <p><span className="font-medium text-slate-700">Phone:</span> {company.phone || 'N/A'}</p>
+                
+                {/* Tax & Defaults Badges */}
+                <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-1.5 text-xs">
+                  <span className="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded-md border border-blue-100 flex items-center gap-1">
+                    <Tag size={11} /> HSN: <strong className="font-bold">{company.defaultHsn || '7321'}</strong>
+                  </span>
+                  <span className="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-md border border-emerald-100 flex items-center gap-1">
+                    <Percent size={11} /> GST: <strong className="font-bold">{company.defaultGstRate !== undefined ? company.defaultGstRate : 0}%</strong>
+                  </span>
+                  <span className="bg-purple-50 text-purple-700 font-semibold px-2 py-0.5 rounded-md border border-purple-100 flex items-center gap-1">
+                    Disc: <strong className="font-bold">{company.defaultDiscount !== undefined ? company.defaultDiscount : 0}%</strong>
+                  </span>
+                  {company.upiQr ? (
+                    <span className="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-md border border-emerald-100 flex items-center gap-1" title="UPI QR Code is active">
+                      <QrCode size={11} /> UPI QR
+                    </span>
+                  ) : (
+                    <span className="bg-slate-50 text-slate-400 font-medium px-2 py-0.5 rounded-md border border-slate-200 flex items-center gap-1" title="No UPI QR Code">
+                      <QrCode size={11} /> No QR
+                    </span>
+                  )}
+                </div>
+
+                {/* Bank Details section */}
+                <div className="mt-3 pt-3 border-t border-slate-100 bg-slate-50 p-2.5 rounded-lg text-xs space-y-0.5">
+                  <p className="font-bold text-slate-700 text-[11px] uppercase tracking-wide">Bank Details</p>
+                  <p><span className="font-semibold">Bank:</span> {company.bankDetails?.bankName || 'N/A'}</p>
+                  <p><span className="font-semibold">A/C:</span> {company.bankDetails?.accountNumber || 'N/A'}</p>
+                  <p><span className="font-semibold">IFSC:</span> {company.bankDetails?.ifscCode || 'N/A'}</p>
+                  {company.bankDetails?.branchName && (
+                    <p><span className="font-semibold">Branch:</span> {company.bankDetails?.branchName}</p>
+                  )}
+                </div>
+              </div>
+              
+              <div className="flex gap-2 justify-end mt-4 pt-3 border-t border-slate-100">
                 <button
-                  onClick={() => handleDelete(company._id)}
-                  className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 transition-colors"
-                  title="Delete Company"
+                  onClick={() => openModal(company)}
+                  className="px-3 py-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-bold border border-blue-100"
                 >
-                  <Trash2 size={15} />
+                  <Edit2 size={14} /> Edit
                 </button>
-              )}
+                {company._id && (
+                  <button
+                    onClick={() => handleDelete(company._id)}
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    title="Delete Company"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -714,3 +693,4 @@ const CompanyManagement = () => {
 };
 
 export default CompanyManagement;
+

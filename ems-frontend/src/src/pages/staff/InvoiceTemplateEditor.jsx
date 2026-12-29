@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, forwardRef } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+﻿import { useState, useEffect, useRef, forwardRef } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { 
   Plus, Trash2, FileText, Loader2, ArrowLeft, Download, Save, Eye, 
   Edit2, Search, CheckCircle, Clock, XCircle, X, Calendar, LayoutDashboard, UploadCloud
@@ -13,421 +13,14 @@ import CompanyDropdown from '../../components/CompanyDropdown';
 import { companies as staticCompanies, defaultBankDetails } from '../../data/companyConfig';
 import { useCompany } from '../../store/CompanyContext';
 import useAuthStore from '../../store/authStore';
-import DynamicInvoiceHeader from '../../components/DynamicInvoiceHeader';
+import InvoiceA4Template, { numberToWords, formatDate, buildInvoiceTemplateProps } from '../../components/InvoiceA4Template';
 import './InvoiceTemplateEditor.css';
-
-// ── Number to Words (Indian Rupees) ─────────────────────────────
-const numberToWords = (num) => {
-  if (!num || isNaN(num)) return '';
-  const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
-    'Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
-  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
-
-  const convert = (n) => {
-    if (n < 20) return ones[n];
-    if (n < 100) return tens[Math.floor(n/10)] + (n%10 ? ' ' + ones[n%10] : '');
-    if (n < 1000) return ones[Math.floor(n/100)] + ' Hundred' + (n%100 ? ' and ' + convert(n%100) : '');
-    if (n < 100000) return convert(Math.floor(n/1000)) + ' Thousand' + (n%1000 ? ' ' + convert(n%1000) : '');
-    if (n < 10000000) return convert(Math.floor(n/100000)) + ' Lakh' + (n%100000 ? ' ' + convert(n%100000) : '');
-    return convert(Math.floor(n/10000000)) + ' Crore' + (n%10000000 ? ' ' + convert(n%10000000) : '');
-  };
-
-  const rupees = Math.floor(num);
-  const paise = Math.round((num - rupees) * 100);
-  let result = convert(rupees) + ' Rupees';
-  if (paise > 0) result += ' and ' + convert(paise) + ' Paise';
-  return result + ' Only';
-};
-
-// ── Format Date ─────────────────────────────────────────────────
-const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-};
-
-// ── Image Source Helper ─────────────────────────────────────────
-const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5004';
-const getSignatureUrl = (sig, updatedAt) => {
-  if (!sig) return '';
-  let url = sig;
-  if (sig.startsWith('blob:') || sig.startsWith('data:')) {
-    return sig;
-  }
-  if (sig.startsWith('http://') || sig.startsWith('https://')) {
-    url = sig;
-  } else if (sig.startsWith('/uploads') || sig.startsWith('uploads/')) {
-    url = `${backendUrl}${sig.startsWith('/') ? '' : '/'}${sig}`;
-  } else {
-    url = import.meta.env.BASE_URL + sig.replace(/^\//, '');
-  }
-  if (updatedAt) {
-    const t = new Date(updatedAt).getTime();
-    if (!isNaN(t)) {
-      url += (url.includes('?') ? '&' : '?') + `t=${t}`;
-    }
-  }
-  return url;
-};
-
-// ── REUSABLE A4 INVOICE TEMPLATE VIEW ──────────────────────────
-const InvoiceA4Template = forwardRef(({
-  id,
-  company,
-  companyPhone,
-  documentType = 'invoice',
-  invoiceNumber = '',
-  invoiceDate = '',
-  createdAtTime,
-  challanNumber = '',
-  challanDate = '',
-  qtyLabel = 'Qty',
-  customerName = '',
-  customerAddress = '',
-  customerPhone = '',
-  placeOfSupply = '',
-  customerIdNumber = '',
-  items = [],
-  totalTaxableAmount = 0,
-  totalGSTAmount = 0,
-  halfGST = 0,
-  discountAmount = 0,
-  grandTotal = 0,
-  displayAmountInWords = '',
-  bankDetails,
-  scale = 1
-}, ref) => {
-  const localDocRef = useRef(null);
-  const [docHeight, setDocHeight] = useState(1123);
-
-  const handleAssignRef = (el) => {
-    localDocRef.current = el;
-    if (typeof ref === 'function') ref(el);
-    else if (ref) ref.current = el;
-  };
-
-  useEffect(() => {
-    const el = localDocRef.current;
-    if (!el) return;
-
-    const measure = () => {
-      if (el) {
-        const h = Math.max(1123, el.scrollHeight || el.offsetHeight || 1123);
-        setDocHeight(h);
-      }
-    };
-
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [items, company, bankDetails, customerName, documentType, grandTotal, totalTaxableAmount]);
-
-  const content = (
-    <div
-      id={id}
-      ref={handleAssignRef}
-      className="w-[794px] h-[1123px] max-h-[1123px] overflow-hidden bg-white border border-black p-4 text-sm flex flex-col justify-between relative"
-      style={{
-        width: '794px',
-        height: '1123px',
-        maxHeight: '1123px',
-        transform: scale !== 1 ? `scale(${scale})` : 'none',
-        transformOrigin: 'top left',
-        flexShrink: 0,
-        margin: '0',
-        boxSizing: 'border-box',
-        backgroundColor: '#ffffff',
-        color: '#000000',
-        fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-      }}
-    >
-      <DynamicInvoiceHeader company={company} companyPhone={companyPhone} />
-
-      <div 
-        className="border border-black text-center py-2 mb-4 text-white font-bold"
-        style={
-          company?.name === 'THE SRI TECH ENGINEERING'
-            ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-            : company?.name === 'MBK TECHNOLOGY'
-            ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-            : company?.name === 'OPTIME'
-            ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-            : company?.name === 'WINKBENCH'
-            ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-            : company?.name === 'PAVECH'
-            ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-            : { backgroundColor: company?.themeColor || '#d60000' }
-        }
-      >
-        <h2 className="text-2xl font-bold tracking-widest uppercase">
-          {documentType === 'quotation' ? 'QUOTATION' : 'TAX INVOICE'}
-        </h2>
-      </div>
-
-      {/* Customer Details */}
-      <div className="grid grid-cols-2 border border-black mb-4">
-        <div className="border-r border-black">
-          <div className="bg-slate-100 p-2 font-bold border-b border-black">
-            {documentType === 'quotation' ? 'Quotation For (Bill To):' : 'Invoice On (Bill To):'}
-          </div>
-          <div className="p-2 space-y-1">
-            <p><span className="font-semibold">Name:</span> {customerName || '—'}</p>
-            <p><span className="font-semibold">Address:</span> {customerAddress || '—'}</p>
-            <p><span className="font-semibold">Phone:</span> {customerPhone || '—'}</p>
-            {Boolean(customerIdNumber && customerIdNumber.trim() && customerIdNumber.trim() !== '—' && customerIdNumber.trim() !== '-') && (
-              <p><span className="font-semibold">GSTIN:</span> {customerIdNumber.trim()}</p>
-            )}
-            <p><span className="font-semibold">Place Of Supply:</span> {placeOfSupply || 'Tamil Nadu'}</p>
-          </div>
-        </div>
-
-        <div>
-          <div className="bg-slate-100 p-2 font-bold border-b border-black">
-            {documentType === 'quotation' ? 'Quotation Details:' : 'Invoice Details:'}
-          </div>
-          <div className="grid grid-cols-2 p-2 gap-y-2">
-            <p className="font-semibold">{documentType === 'quotation' ? 'Quotation' : 'Invoice'} No:</p>
-            <p className="font-bold">{invoiceNumber || 'Auto'}</p>
-
-            <p className="font-semibold">Date:</p>
-            <p>{formatDate(invoiceDate)}</p>
-
-            <p className="font-semibold">Time:</p>
-            <p>{createdAtTime ? createdAtTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : ''}</p>
-
-            <p className="font-semibold">Challan No:</p>
-            <p>{challanNumber || '—'}</p>
-
-            <p className="font-semibold">Challan Date:</p>
-            <p>{formatDate(challanDate) || '—'}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Items Table */}
-      <table className="w-full border-collapse border border-black mb-4">
-        <thead>
-          <tr 
-            className="text-white"
-            style={
-              company?.name === 'THE SRI TECH ENGINEERING'
-                ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                : company?.name === 'MBK TECHNOLOGY'
-                ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                : company?.name === 'OPTIME'
-                ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                : company?.name === 'WINKBENCH'
-                ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                : company?.name === 'PAVECH'
-                ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                : { backgroundColor: company?.themeColor || '#991b1b' }
-            }
-          >
-            <th className="border border-black p-2 text-center w-10">S.No</th>
-            <th className="border border-black p-2 text-left">Product Name</th>
-            <th className="border border-black p-2 text-center w-16">HSN/SAC</th>
-            <th className="border border-black p-2 text-center w-10">{qtyLabel || 'Qty'}</th>
-            <th className="border border-black p-2 text-center w-14">Rate</th>
-            <th className="border border-black p-2 text-center w-16">Taxable</th>
-            <th className="border border-black p-2 text-center w-12">GST %</th>
-            <th className="border border-black p-2 text-center w-16">GST Amt</th>
-            <th className="border border-black p-2 text-center w-20">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(items || []).map((item, index) => {
-            const qty = Number(item.qty) || 0;
-            const rate = Number(item.rate || item.price) || 0;
-            const gstRate = Number(item.gstPercent) || 0;
-            const totVal = rate * qty;
-            const taxVal = gstRate > 0 ? Number((totVal / (1 + gstRate / 100)).toFixed(2)) : totVal;
-            const gstVal = Number((totVal - taxVal).toFixed(2));
-            return (
-              <tr key={index} className="h-10">
-                <td className="border-l border-r border-black p-2 text-center">{index + 1}</td>
-                <td className="border-l border-r border-black p-2 font-medium">{item.productName || item.name || '—'}</td>
-                <td className="border-l border-r border-black p-2 text-center">{item.hsnCode || '—'}</td>
-                <td className="border-l border-r border-black p-2 text-center">{item.qty}</td>
-                <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {rate.toFixed(2)}</td>
-                <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {taxVal.toFixed(2)}</td>
-                <td className="border-l border-r border-black p-2 text-center">{gstRate}%</td>
-                <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {gstVal.toFixed(2)}</td>
-                <td className="border-l border-r border-black p-2 text-center font-bold whitespace-nowrap">₹ {totVal.toFixed(2)}</td>
-              </tr>
-            );
-          })}
-          {Array.from({ length: Math.max(0, Math.min(2, 3 - (items?.length || 0))) }).map((_, idx) => (
-            <tr key={`empty-${idx}`} className="h-7">
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-              <td className="border-l border-r border-black p-2"></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* Summary Grid */}
-      <div className="grid grid-cols-2 border border-black mb-4 flex-grow-0">
-        <div className="border-r border-black p-4 flex flex-col justify-between">
-          <div>
-            <h3 className="font-bold text-gray-700">Amount In Words</h3>
-            <p className="font-semibold text-xs leading-relaxed">{displayAmountInWords || (grandTotal > 0 ? numberToWords(grandTotal).toUpperCase() : 'ZERO RUPEES ONLY')}</p>
-          </div>
-          <div className="mt-6">
-            <h3 className="text-base font-bold text-gray-700 mb-2">Bank Details</h3>
-            <div className="flex items-center justify-between gap-3">
-              <table className="text-xs flex-1" style={{ borderCollapse: 'collapse' }}>
-                <tbody>
-                  <tr>
-                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Name</td>
-                    <td className="pr-2 py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top">{bankDetails?.accountName || defaultBankDetails.accountName}</td>
-                  </tr>
-                  <tr>
-                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Bank Name</td>
-                    <td className="pr-2 py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top">{bankDetails?.bankName || defaultBankDetails.bankName}</td>
-                  </tr>
-                  <tr>
-                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Number</td>
-                    <td className="pr-2 py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top">{bankDetails?.accountNumber || defaultBankDetails.accountNumber}</td>
-                  </tr>
-                  <tr>
-                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">IFSC Code</td>
-                    <td className="pr-2 py-0.5 align-top">:</td>
-                    <td className="py-0.5 align-top">{bankDetails?.ifscCode || defaultBankDetails.ifscCode}</td>
-                  </tr>
-                  {(bankDetails?.branchName || defaultBankDetails.branchName) && (
-                    <tr>
-                      <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Branch Name</td>
-                      <td className="pr-2 py-0.5 align-top">:</td>
-                      <td className="py-0.5 align-top">{bankDetails?.branchName || defaultBankDetails.branchName}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-              {company?.upiQr && (
-                <div className="flex flex-col items-center justify-center p-1.5 bg-white border border-slate-300 rounded shadow-xs flex-shrink-0 self-center">
-                  <img 
-                    key={`upi-${company._id || company.id || ''}-${company.updatedAt || ''}`}
-                    src={getSignatureUrl(company.upiQr, company.updatedAt)} 
-                    alt="UPI QR Code" 
-                    className="w-20 h-20 object-contain" 
-                    crossOrigin="anonymous"
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                  />
-                  <span className="text-[9px] font-bold text-slate-700 tracking-wider uppercase mt-1">Scan & Pay</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="p-0">
-          <div className="flex justify-between p-2 border-b border-black">
-            <span className="font-semibold">Taxable Amount</span>
-            <span>₹ {Number(totalTaxableAmount || 0).toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between p-2 border-b border-black">
-            <span className="font-semibold">CGST</span>
-            <span>₹ {Number(halfGST || 0).toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between p-2 border-b border-black">
-            <span className="font-semibold">SGST</span>
-            <span>₹ {Number(halfGST || 0).toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between p-2 border-b border-black">
-            <span className="font-semibold">Total Tax</span>
-            <span>₹ {Number(totalGSTAmount || 0).toFixed(2)}</span>
-          </div>
-          {discountAmount > 0 && (
-            <div className="flex justify-between p-2 border-b border-black text-green-700 font-semibold">
-              <span>Discount</span>
-              <span>-₹ {Number(discountAmount).toFixed(2)}</span>
-            </div>
-          )}
-          <div className="flex justify-between p-3 bg-slate-100 font-bold text-lg">
-            <span>Grand Total</span>
-            <span className="text-red-700">₹ {Number(grandTotal || 0).toFixed(2)}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-grow"></div>
-
-      {/* Signatures */}
-      <div className="flex justify-between items-end mt-2 pt-1">
-        {/* Customer Signature Block */}
-        <div className="w-48 text-center flex flex-col items-center">
-          <div className="h-12 w-full"></div>
-          <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-            <span className="text-xs uppercase tracking-wider">Customer Signature</span>
-          </div>
-        </div>
-
-        {/* Authorized Signature Block */}
-        <div className="w-48 text-center flex flex-col items-center">
-          <div className="h-12 w-full flex items-center justify-center">
-            {company?.signature ? (
-              <img 
-                key={`sig-${company._id || company.id || ''}-${company.updatedAt || ''}`}
-                src={getSignatureUrl(company.signature, company.updatedAt)} 
-                alt="Authorized Signature" 
-                className="h-12 max-h-12 object-contain" 
-                crossOrigin="anonymous"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
-            ) : null}
-          </div>
-          <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-            <span className="text-xs uppercase tracking-wider">Authorized Signature</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  if (scale !== 1) {
-    return (
-      <div
-        className="invoice-a4-scaled-wrapper"
-        style={{
-          width: `${Math.round(794 * scale)}px`,
-          height: `${Math.round(docHeight * scale) + 2}px`,
-          position: 'relative',
-          overflow: 'hidden',
-          margin: '0 auto',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
-          backgroundColor: '#ffffff',
-          borderRadius: '2px',
-          flexShrink: 0
-        }}
-      >
-        {content}
-      </div>
-    );
-  }
-
-  return content;
-});
-InvoiceA4Template.displayName = 'InvoiceA4Template';
 
 // ═══════════════════════════════════════════════════════════════
 //  MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════
 const InvoiceTemplateEditor = ({ isQuotation = false }) => {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const email = (user?.email || '').trim().toLowerCase();
@@ -459,6 +52,18 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerIdNumber, setCustomerIdNumber] = useState('');
   const [placeOfSupply, setPlaceOfSupply] = useState('');
+  const [showInvoiceDetails, setShowInvoiceDetails] = useState(false);
+  const [showBankDetails, setShowBankDetails] = useState(false);
+
+  const INDIAN_STATES = [
+    'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam',
+    'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu',
+    'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
+    'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh',
+    'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha',
+    'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+    'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+  ];
 
   // Company State
   const { companies: contextCompanies, fetchCompanies, selectedCompany: layoutCompany } = useCompany();
@@ -480,6 +85,10 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
 
   // Discount
   const [discountInput, setDiscountInput] = useState('');
+  const [advanceInput, setAdvanceInput] = useState('');
+  const [remainingLabel, setRemainingLabel] = useState('Remaining Unpaid');
+  const [courierName, setCourierName] = useState('');
+  const [trackingId, setTrackingId] = useState('');
   const [discountType, setDiscountType] = useState('percentage');
 
   // Items
@@ -611,8 +220,7 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
       setListLoading(true);
       const url = isQuotation ? '/invoices?type=quotation' : '/invoices';
       const res = await api.get(url);
-      const docArr = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.invoices) ? res.data.invoices : []);
-      setDocumentsList(docArr);
+      setDocumentsList(res.data || []);
     } catch {
       toast.error(`Failed to load ${isQuotation ? 'quotations' : 'invoices'} list`);
     } finally {
@@ -623,39 +231,15 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
   useEffect(() => {
     fetchCompanies?.();
     fetchDocumentsList();
-    // Load local inventory products for billing suggestions
-    api.get('/products?limit=1000')
-      .then(res => {
-        const list = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.products) ? res.data.products : []);
-        setAvailableProducts(list);
-      })
-      .catch(() => {});
+    // Sync live SriTech products first, then load inventory products for billing suggestions
+    api.post('/products/sync-sritech')
+      .catch(() => {})
+      .finally(() => {
+        api.get('/products')
+          .then(res => setAvailableProducts(res.data || []))
+          .catch(() => {});
+      });
   }, [isQuotation]);
-
-  // Pre-fill customer & stove details when opened from Lead Confirmation ("Generate Invoice")
-  useEffect(() => {
-    if (isEditMode) return;
-    const qName = searchParams.get('customerName');
-    const qPhone = searchParams.get('phone');
-    const qAddress = searchParams.get('address');
-    const qPos = searchParams.get('placeOfSupply');
-    const qStove = searchParams.get('stoveModel');
-    const qPrice = searchParams.get('price');
-    const qQty = searchParams.get('qty');
-    if (qName) setCustomerName(qName);
-    if (qPhone) setCustomerPhone(qPhone);
-    if (qAddress) setCustomerAddress(qAddress);
-    if (qPos) setPlaceOfSupply(qPos);
-    if (qStove || qPrice) {
-      setItems([{
-        productName: qStove || '',
-        hsnCode: '7321',
-        qty: Math.max(1, Number(qQty || 1)),
-        rate: Number(qPrice || 0),
-        gstPercent: 18
-      }]);
-    }
-  }, [isEditMode, searchParams]);
 
   // Real-time socket listeners for list and company sync
   useEffect(() => {
@@ -834,6 +418,9 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
     : discountValParsed;
 
   const grandTotal = Math.max(0, itemsTotal - discountAmount);
+  const isInterState = Boolean(placeOfSupply && placeOfSupply.trim().toLowerCase() !== 'tamil nadu');
+  const advanceAmount = Math.min(grandTotal, Math.max(0, parseFloat(advanceInput) || 0));
+  const codAmount = Math.max(0, grandTotal - advanceAmount);
   const autoAmountInWords = numberToWords(grandTotal);
   const displayAmountInWords = isCustomWords ? customAmountInWords : autoAmountInWords;
 
@@ -861,9 +448,11 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
   };
 
   const handleItemChange = (index, field, value) => {
-    const updated = [...items];
-    updated[index] = { ...updated[index], [field]: value };
-    setItems(updated);
+    setItems(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
   };
 
   // ── Photo Upload ──────────────────────────────────────────────
@@ -918,6 +507,22 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
 
   // ── Save / Update to Database ─────────────────────────────────
   const handleSave = async () => {
+    if (!customerName || !customerName.trim()) {
+      toast.error('Please enter Customer Name');
+      return;
+    }
+    if (!customerAddress || !customerAddress.trim()) {
+      toast.error('Please enter Customer Address');
+      return;
+    }
+    if (!customerPhone || !customerPhone.trim()) {
+      toast.error('Please enter Customer Phone Number');
+      return;
+    }
+    if (!placeOfSupply || !placeOfSupply.trim()) {
+      toast.error('Please select Place Of Supply (State)');
+      return;
+    }
     if (items.some(item => !item.productName || !item.rate)) {
       toast.error('Please fill all product names and rates');
       return;
@@ -947,6 +552,10 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
         tax: totalGSTAmount,
         taxableValue: totalTaxableAmount,
         discount: discountAmount,
+        advanceAmount,
+        codAmount,
+        courierName: courierName.trim(),
+        trackingId: trackingId.trim(),
         companyId: selectedCompany?._id || selectedCompany?.id,
         companyPhone,
         bankDetails,
@@ -1000,6 +609,22 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
 
   // ── Client PDF Generation for Editor Draft (Save first, then download exact preview) ──
   const handleGeneratePDF = async () => {
+    if (!customerName || !customerName.trim()) {
+      toast.error('Please enter Customer Name');
+      return;
+    }
+    if (!customerAddress || !customerAddress.trim()) {
+      toast.error('Please enter Customer Address');
+      return;
+    }
+    if (!customerPhone || !customerPhone.trim()) {
+      toast.error('Please enter Customer Phone Number');
+      return;
+    }
+    if (!placeOfSupply || !placeOfSupply.trim()) {
+      toast.error('Please select Place Of Supply (State)');
+      return;
+    }
     if (!items || items.length === 0) {
       toast.error('Please add at least one product item before downloading PDF');
       return;
@@ -1012,11 +637,11 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
     setGeneratingPDF(true);
     try {
       const payload = {
-        customerName: customerName ? customerName.trim() : 'Cash Customer',
-        customerPhone: customerPhone ? customerPhone.trim() : '',
-        customerAddress: customerAddress ? customerAddress.trim() : '',
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+        customerAddress: customerAddress.trim(),
         customerIdNumber: customerIdNumber ? customerIdNumber.trim() : '',
-        placeOfSupply: placeOfSupply ? placeOfSupply.trim() : 'Tamil Nadu',
+        placeOfSupply: placeOfSupply.trim(),
         invoiceNumber: invoiceNumber ? invoiceNumber.trim() : undefined,
         invoiceDate: invoiceDate ? new Date(invoiceDate).toISOString() : undefined,
         type: documentType,
@@ -1033,6 +658,10 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
         tax: totalGSTAmount,
         taxableValue: totalTaxableAmount,
         discount: discountAmount,
+        advanceAmount,
+        codAmount,
+        courierName: courierName.trim(),
+        trackingId: trackingId.trim(),
         companyId: selectedCompany?._id || selectedCompany?.id,
         companyPhone: companyPhone || selectedCompany?.phone || '+91 9488316728',
         bankDetails,
@@ -1539,9 +1168,20 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
               />
             </div>
 
-            {/* Header Fields */}
+            {/* Header Fields (Collapsible - Hidden by default) */}
             <div className="form-section">
-              <div className="form-section-title">{documentType === 'quotation' ? 'Quotation' : 'Invoice'} Details</div>
+              <div
+                className="form-section-title flex items-center justify-between cursor-pointer select-none"
+                onClick={() => setShowInvoiceDetails(prev => !prev)}
+                style={{ cursor: 'pointer' }}
+              >
+                <span>{documentType === 'quotation' ? 'Quotation' : 'Invoice'} Details</span>
+                <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                  {showInvoiceDetails ? 'Hide ▲' : 'Show ▼'}
+                </span>
+              </div>
+              {showInvoiceDetails && (
+              <>
               <div className="form-row">
                 <div className="form-field">
                   <label>{documentType === 'quotation' ? 'Quotation' : 'Invoice'} Number</label>
@@ -1600,80 +1240,60 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                   />
                 </div>
               </div>
+              </>
+              )}
             </div>
 
             {/* Customer Section */}
             <div className="form-section">
               <div className="form-section-title">Customer Details (Bill To)</div>
-              {!isEditMode && (() => {
-                const pDigits = String(customerPhone || '').replace(/\D/g, '').slice(-10);
-                const cName = String(customerName || '').trim().toLowerCase();
-                const existingMatch = (pDigits.length >= 8 || cName.length >= 3)
-                  ? documentsList.find((inv) => {
-                      const invP = String(inv.customerPhone || '').replace(/\D/g, '').slice(-10);
-                      const invN = String(inv.customerName || '').trim().toLowerCase();
-                      return (pDigits && invP && invP === pDigits) || (cName && invN === cName);
-                    })
-                  : null;
-                if (!existingMatch) return null;
-                return (
-                  <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 flex-wrap text-xs">
-                    <div>
-                      <p className="font-bold text-amber-950">
-                        Existing {isQuotation ? 'Quotation' : 'Invoice'} {existingMatch.invoiceNumber} found for {existingMatch.customerName} ({existingMatch.customerPhone})!
-                      </p>
-                      <p className="text-[11px] text-amber-800">You can open the existing document or continue generating a new one.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`${isAdmin ? '/admin' : '/employee'}/${isQuotation ? 'quotations' : 'invoices'}/edit/${existingMatch._id}`)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[11px] cursor-pointer shrink-0"
-                    >
-                      Open {existingMatch.invoiceNumber}
-                    </button>
-                  </div>
-                );
-              })()}
               <div className="form-row full">
                 <div className="form-field">
-                  <label>Customer Name</label>
+                  <label>Customer Name <span style={{ color: '#dc2626' }}>*</span></label>
                   <input
                     type="text"
                     value={customerName}
                     onChange={e => setCustomerName(e.target.value)}
                     placeholder="Customer Name"
+                    required
                   />
                 </div>
               </div>
               <div className="form-row full">
                 <div className="form-field">
-                  <label>Address</label>
+                  <label>Address <span style={{ color: '#dc2626' }}>*</span></label>
                   <textarea
                     value={customerAddress}
                     onChange={e => setCustomerAddress(e.target.value)}
                     placeholder="Full Address"
                     rows={2}
+                    required
                   />
                 </div>
               </div>
               <div className="form-row">
                 <div className="form-field">
-                  <label>Phone Number</label>
+                  <label>Phone Number <span style={{ color: '#dc2626' }}>*</span></label>
                   <input
                     type="text"
                     value={customerPhone}
                     onChange={e => setCustomerPhone(e.target.value)}
                     placeholder="+91..."
+                    required
                   />
                 </div>
                 <div className="form-field">
-                  <label>Place Of Supply</label>
-                  <input
-                    type="text"
+                  <label>Place Of Supply <span style={{ color: '#dc2626' }}>*</span></label>
+                  <select
                     value={placeOfSupply}
                     onChange={e => setPlaceOfSupply(e.target.value)}
-                    placeholder="Tamil Nadu"
-                  />
+                    required
+                  >
+                    <option value="">-- Select State --</option>
+                    {INDIAN_STATES.map(state => (
+                      <option key={state} value={state}>{state}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <div className="form-row full">
@@ -1701,7 +1321,7 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                     >
                       <div className="flex items-center space-x-3 overflow-hidden">
                         <img 
-                          src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5004'}${approvalPhoto}`} 
+                          src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com')}${approvalPhoto}`} 
                           alt="Proof" 
                           className="w-12 h-12 object-cover rounded-lg border border-slate-200 bg-white shrink-0" 
                         />
@@ -1790,13 +1410,18 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                         value={item.productName}
                         onChange={e => {
                           const val = e.target.value;
-                          handleItemChange(index, 'productName', val);
-                          const matched = availableProducts.find(p => p.name.toLowerCase() === val.toLowerCase());
-                          if (matched) {
-                            if (matched.price !== undefined) handleItemChange(index, 'rate', matched.price);
-                            if (matched.barcode) handleItemChange(index, 'barcode', matched.barcode);
-                            if (matched._id) handleItemChange(index, 'productId', matched._id);
-                          }
+                          const matched = availableProducts.find(p => p.name.toLowerCase() === val.trim().toLowerCase());
+                          setItems(prev => {
+                            const updated = [...prev];
+                            const current = { ...updated[index], productName: val };
+                            if (matched) {
+                              if (matched.price !== undefined) current.rate = matched.price;
+                              if (matched.barcode) current.barcode = matched.barcode;
+                              if (matched._id) current.productId = matched._id;
+                            }
+                            updated[index] = current;
+                            return updated;
+                          });
                         }}
                         placeholder="Select inventory product or type custom..."
                       />
@@ -1867,9 +1492,20 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
               </button>
             </div>
 
-            {/* Bank Details */}
+            {/* Bank Details (Collapsible - Hidden by default) */}
             <div className="form-section">
-              <div className="form-section-title">Bank Details (Auto-filled from Company Master)</div>
+              <div
+                className="form-section-title flex items-center justify-between cursor-pointer select-none"
+                onClick={() => setShowBankDetails(prev => !prev)}
+                style={{ cursor: 'pointer' }}
+              >
+                <span>Bank Details (Auto-filled from Company Master)</span>
+                <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                  {showBankDetails ? 'Hide ▲' : 'Show ▼'}
+                </span>
+              </div>
+              {showBankDetails && (
+              <>
               <div className="form-row full">
                 <div className="form-field">
                   <label>Account Name</label>
@@ -1918,6 +1554,8 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                   />
                 </div>
               </div>
+              </>
+              )}
             </div>
 
             {/* Discount Section */}
@@ -1988,6 +1626,71 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
               </div>
             </div>
 
+            {/* Advance Paid & Remaining Amount Section */}
+            <div className="form-section">
+              <div className="form-section-title">Advance &amp; Remaining Payment (Optional)</div>
+              <div className="form-row">
+                <div className="form-field">
+                  <label>Advance Paid (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={grandTotal}
+                    value={advanceInput}
+                    onChange={(e) => setAdvanceInput(e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Remaining Type</label>
+                  <select
+                    value={remainingLabel}
+                    onChange={(e) => setRemainingLabel(e.target.value)}
+                  >
+                    <option value="Remaining Unpaid">Remaining Unpaid</option>
+                    <option value="Remaining Amount">Remaining Amount</option>
+                    <option value="Remaining COD">Remaining COD</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-row full">
+                <div className="form-field">
+                  <label>{remainingLabel} (₹)</label>
+                  <input
+                    type="text"
+                    value={`₹${codAmount.toFixed(2)}`}
+                    readOnly
+                    style={{ background: '#fffbeb', color: '#92400e', fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Courier & Tracking Details (Optional) */}
+            <div className="form-section">
+              <div className="form-section-title">Courier &amp; Tracking Details (Optional)</div>
+              <div className="form-row">
+                <div className="form-field">
+                  <label>Courier Name</label>
+                  <input
+                    type="text"
+                    value={courierName}
+                    onChange={(e) => setCourierName(e.target.value)}
+                    placeholder="e.g. DTDC, Delhivery, ST Courier"
+                  />
+                </div>
+                <div className="form-field">
+                  <label>Tracking ID</label>
+                  <input
+                    type="text"
+                    value={trackingId}
+                    onChange={(e) => setTrackingId(e.target.value)}
+                    placeholder="e.g. D12345678"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Summary */}
             <div className="form-section">
               <div className="form-section-title">Summary</div>
@@ -1996,14 +1699,23 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                   <span>Taxable Amount:</span>
                   <strong>₹{totalTaxableAmount.toFixed(2)}</strong>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>CGST:</span>
-                  <span>₹{halfGST.toFixed(2)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>SGST:</span>
-                  <span>₹{halfGST.toFixed(2)}</span>
-                </div>
+                {isInterState ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>IGST ({placeOfSupply}):</span>
+                    <span>₹{totalGSTAmount.toFixed(2)}</span>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>CGST:</span>
+                      <span>₹{halfGST.toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span>SGST:</span>
+                      <span>₹{halfGST.toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Total Tax:</span>
                   <span>₹{totalGSTAmount.toFixed(2)}</span>
@@ -2018,6 +1730,18 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                   <strong style={{ color: '#1e293b' }}>Grand Total:</strong>
                   <strong style={{ color: '#b91c1c', fontSize: '18px' }}>₹{grandTotal.toFixed(2)}</strong>
                 </div>
+                {advanceAmount > 0 && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: 'bold', marginTop: '4px' }}>
+                      <span>Advance Paid:</span>
+                      <span>-₹{advanceAmount.toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#92400e', fontWeight: 'bold' }}>
+                      <span>{remainingLabel}:</span>
+                      <span>₹{codAmount.toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -2155,6 +1879,11 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                   halfGST={halfGST}
                   discountAmount={discountAmount}
                   grandTotal={grandTotal}
+                  advanceAmount={advanceAmount}
+                  codAmount={codAmount}
+                  remainingLabel={remainingLabel}
+                  courierName={courierName}
+                  trackingId={trackingId}
                   displayAmountInWords={displayAmountInWords}
                   bankDetails={bankDetails}
                   scale={onPageScale}
@@ -2447,54 +2176,53 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
           : selectedCompany;
         
         const isListPreview = !!previewDocData;
-        const pCustName = isListPreview ? previewDocData.customerName : customerName;
-        const pCustAddress = isListPreview ? previewDocData.customerAddress : customerAddress;
-        const pCustPhone = isListPreview ? previewDocData.customerPhone : customerPhone;
-        const pCompanyPhone = isListPreview 
-          ? (previewDocData.companyPhone || previewComp?.phone || '') 
-          : (companyPhone || previewComp?.phone || selectedCompany?.phone || '');
-        const pPlaceOfSupply = isListPreview ? previewDocData.placeOfSupply : placeOfSupply;
-        const pCustIdNumber = isListPreview ? previewDocData.customerIdNumber : customerIdNumber;
-        const pDocNumber = isListPreview ? previewDocData.invoiceNumber : invoiceNumber;
-        const pDocDate = isListPreview ? (previewDocData.invoiceDate || previewDocData.createdAt) : invoiceDate;
-        const pCreatedAtTime = isListPreview ? new Date(previewDocData.createdAt || invoiceDate || new Date()) : createdAtTime;
-        const pChallanNo = isListPreview ? previewDocData.challanNumber : challanNumber;
-        const pChallanDate = isListPreview ? previewDocData.challanDate : challanDate;
-        const pQtyLabel = isListPreview ? (previewDocData.qtyLabel || 'Qty') : qtyLabel;
+        const pDocType = isListPreview ? (previewDocData.type || (isQuotation ? 'quotation' : 'invoice')) : documentType;
         const fallbackBank = (previewComp?.bankDetails && previewComp.bankDetails.accountNumber)
           ? previewComp.bankDetails
           : ((selectedCompany?.bankDetails && selectedCompany.bankDetails.accountNumber)
               ? selectedCompany.bankDetails
               : defaultBankDetails);
-
-        const pBankDetails = (isListPreview && previewDocData.bankDetails?.accountNumber) 
-          ? previewDocData.bankDetails 
-          : ((bankDetails && bankDetails.accountNumber) ? bankDetails : fallbackBank);
-        
-        const pItems = isListPreview 
-          ? (previewDocData.items || []).map(i => ({
-              productName: i.name || i.productName || '',
-              hsnCode: previewDocData.hsnCode || '7321',
-              qty: i.qty || 1,
-              rate: i.price || i.rate || 0,
-              gstPercent: previewDocData.taxRate || 0
-            }))
-          : items;
-
-        const pTotalTaxable = isListPreview ? (previewDocData.taxableValue || (previewDocData.grandTotal - (previewDocData.tax || 0)) || 0) : totalTaxableAmount;
-        const pTotalTax = isListPreview ? (previewDocData.tax || 0) : totalGSTAmount;
-        const pHalfTax = Number((pTotalTax / 2).toFixed(2));
-        const pDiscount = isListPreview ? (previewDocData.discount || 0) : discountAmount;
-        const pGrandTotal = isListPreview ? (previewDocData.grandTotal || 0) : grandTotal;
-        const pWords = isListPreview ? (previewDocData.amountInWords || numberToWords(pGrandTotal)) : displayAmountInWords;
-        const pDocType = isListPreview ? (previewDocData.type || (isQuotation ? 'quotation' : 'invoice')) : documentType;
+        const modalTemplateProps = isListPreview
+          ? {
+              ...buildInvoiceTemplateProps(previewDocData, previewComp),
+              documentType: pDocType
+            }
+          : {
+              company: previewComp,
+              companyPhone: companyPhone || previewComp?.phone || selectedCompany?.phone || '',
+              documentType: pDocType,
+              invoiceNumber,
+              invoiceDate,
+              createdAtTime,
+              challanNumber,
+              challanDate,
+              courierName,
+              trackingId,
+              qtyLabel,
+              customerName,
+              customerAddress,
+              customerPhone,
+              placeOfSupply,
+              customerIdNumber,
+              items,
+              totalTaxableAmount,
+              totalGSTAmount,
+              halfGST,
+              discountAmount,
+              grandTotal,
+              advanceAmount,
+              codAmount,
+              remainingLabel,
+              displayAmountInWords,
+              bankDetails: (bankDetails && bankDetails.accountNumber) ? bankDetails : fallbackBank
+            };
 
         return (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden border border-slate-100 flex flex-col max-h-[95vh]">
               
               {/* Modal Header */}
-              <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <div className="bg-slate-50 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex justify-between items-center">
                 <div>
                   <h3 className="font-bold text-slate-800 text-lg">
                     {pDocType === 'quotation' ? 'Quotation' : 'Invoice'} Preview
@@ -2513,30 +2241,9 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
               </div>
 
               {/* Modal Body */}
-              <div className="p-4 overflow-y-auto flex-1 flex justify-center items-start bg-slate-100" ref={modalPreviewWrapperRef}>
+              <div className="p-3 sm:p-4 overflow-y-auto flex-1 flex justify-center items-start bg-slate-100" ref={modalPreviewWrapperRef}>
                 <InvoiceA4Template
-                  company={previewComp}
-                  companyPhone={pCompanyPhone}
-                  documentType={pDocType}
-                  invoiceNumber={pDocNumber}
-                  invoiceDate={pDocDate}
-                  createdAtTime={pCreatedAtTime}
-                  challanNumber={pChallanNo}
-                  challanDate={pChallanDate}
-                  qtyLabel={pQtyLabel}
-                  customerName={pCustName}
-                  customerAddress={pCustAddress}
-                  customerPhone={pCustPhone}
-                  placeOfSupply={pPlaceOfSupply}
-                  customerIdNumber={pCustIdNumber}
-                  items={pItems}
-                  totalTaxableAmount={pTotalTaxable}
-                  totalGSTAmount={pTotalTax}
-                  halfGST={pHalfTax}
-                  discountAmount={pDiscount}
-                  grandTotal={pGrandTotal}
-                  displayAmountInWords={pWords}
-                  bankDetails={pBankDetails}
+                  {...modalTemplateProps}
                   scale={modalScale}
                 />
               </div>
@@ -2585,6 +2292,11 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
             halfGST={halfGST}
             discountAmount={discountAmount}
             grandTotal={grandTotal}
+            advanceAmount={advanceAmount}
+            codAmount={codAmount}
+            remainingLabel={remainingLabel}
+            courierName={courierName}
+            trackingId={trackingId}
             displayAmountInWords={displayAmountInWords}
             bankDetails={bankDetails}
             scale={1}
@@ -2595,19 +2307,7 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
       {/* ── OFF-SCREEN TEMPLATE FOR LIST ITEM PDF GENERATION ─────────── */}
       {docForPdfDownload && (() => {
         const comp = getCompanyConfigForDoc(docForPdfDownload.companyId);
-        const tax = docForPdfDownload.tax || 0;
-        const grandTot = docForPdfDownload.grandTotal || 0;
-        const subtotal = docForPdfDownload.taxableValue || (grandTot - tax) || docForPdfDownload.subtotal || 0;
-        const halfTax = Number((tax / 2).toFixed(2));
-        const qLabel = docForPdfDownload.qtyLabel || 'Qty';
-        const docItems = (docForPdfDownload.items || []).map(i => ({
-          productName: i.name || i.productName,
-          hsnCode: docForPdfDownload.hsnCode || i.hsnCode || '7321',
-          qty: i.qty || 1,
-          rate: i.price || i.rate || 0,
-          gstPercent: docForPdfDownload.taxRate || i.gstPercent || 0
-        }));
-        const words = docForPdfDownload.amountInWords || numberToWords(grandTot);
+        const templateProps = buildInvoiceTemplateProps(docForPdfDownload, comp);
         const docType = docForPdfDownload.type || (isQuotation ? 'quotation' : 'invoice');
 
         return (
@@ -2615,28 +2315,8 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
             <InvoiceA4Template
               id="list-pdf-template-render"
               ref={listPdfTemplateRef}
-              company={comp}
-              companyPhone={docForPdfDownload.companyPhone || comp?.phone}
+              {...templateProps}
               documentType={docType}
-              invoiceNumber={docForPdfDownload.invoiceNumber}
-              invoiceDate={docForPdfDownload.invoiceDate || docForPdfDownload.createdAt}
-              createdAtTime={docForPdfDownload.createdAt ? new Date(docForPdfDownload.createdAt) : null}
-              challanNumber={docForPdfDownload.challanNumber}
-              challanDate={docForPdfDownload.challanDate}
-              qtyLabel={qLabel}
-              customerName={docForPdfDownload.customerName}
-              customerAddress={docForPdfDownload.customerAddress}
-              customerPhone={docForPdfDownload.customerPhone}
-              placeOfSupply={docForPdfDownload.placeOfSupply}
-              customerIdNumber={docForPdfDownload.customerIdNumber}
-              items={docItems}
-              totalTaxableAmount={subtotal}
-              totalGSTAmount={tax}
-              halfGST={halfTax}
-              discountAmount={docForPdfDownload.discount || 0}
-              grandTotal={grandTot}
-              displayAmountInWords={words}
-              bankDetails={docForPdfDownload?.bankDetails || comp?.bankDetails || defaultBankDetails}
               scale={1}
             />
           </div>
@@ -2647,3 +2327,4 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
 };
 
 export default InvoiceTemplateEditor;
+

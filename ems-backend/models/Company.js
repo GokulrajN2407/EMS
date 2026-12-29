@@ -42,6 +42,10 @@ const companySchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  upiQr: {
+    type: String,
+    default: ''
+  },
   themeColor: {
     type: String,
     default: '#d60000'

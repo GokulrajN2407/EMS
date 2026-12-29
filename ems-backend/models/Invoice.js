@@ -67,6 +67,16 @@ const invoiceSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  customerIdNumber: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  placeOfSupply: {
+    type: String,
+    default: '',
+    trim: true
+  },
   items: [invoiceItemSchema],
   subtotal: {
     type: Number,
@@ -109,10 +119,23 @@ const invoiceSchema = new mongoose.Schema({
     required: true,
     default: 0
   },
+  advanceAmount: {
+    type: Number,
+    default: 0
+  },
+  codAmount: {
+    type: Number,
+    default: 0
+  },
   paymentStatus: {
     type: String,
-    enum: ['pending', 'paid', 'partially_paid', 'cancelled'],
+    enum: ['pending', 'paid', 'partially_paid', 'cancelled', 'approved', 'rejected'],
     default: 'pending'
+  },
+  requirementStatus: {
+    type: String,
+    enum: ['', 'Requirement', 'ProofUploaded', 'ReadyForPickup', 'InTransit', 'Delivered'],
+    default: ''
   },
   type: {
     type: String,
@@ -157,6 +180,37 @@ const invoiceSchema = new mongoose.Schema({
   qtyLabel: {
     type: String,
     default: 'Qty'
+  },
+  companyPhone: {
+    type: String,
+    default: ''
+  },
+  bankDetails: {
+    accountName: { type: String, default: '' },
+    bankName: { type: String, default: '' },
+    accountNumber: { type: String, default: '' },
+    ifscCode: { type: String, default: '' },
+    branchName: { type: String, default: '' }
+  },
+  challanNumber: {
+    type: String,
+    default: ''
+  },
+  challanDate: {
+    type: String,
+    default: ''
+  },
+  courierName: {
+    type: String,
+    default: ''
+  },
+  trackingId: {
+    type: String,
+    default: ''
+  },
+  amountInWords: {
+    type: String,
+    default: ''
   }
 }, {
   timestamps: true

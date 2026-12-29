@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+﻿import { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Coins, 
@@ -43,7 +43,7 @@ const StaffAvatar = ({ staff, size = "w-8 h-8", textSize = "text-xs" }) => {
   const getAvatarUrl = (profilePic) => {
     if (!profilePic) return null;
     if (profilePic.startsWith('data:') || profilePic.startsWith('http://') || profilePic.startsWith('https://')) return profilePic;
-    const backendUrl = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5004';
+    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com');
     return `${backendUrl}${profilePic}`;
   };
 
@@ -182,13 +182,9 @@ const PayslipManagement = () => {
     setHistoryLoading(true);
     try {
       const res = await api.get('/payslips/history');
-      const list = Array.isArray(res.data) 
-        ? res.data 
-        : (Array.isArray(res.data?.data) ? res.data.data : []);
-      setHistory(list);
+      setHistory(res.data);
     } catch (err) {
       console.error('Failed to fetch history:', err);
-      setHistory([]);
     } finally {
       setHistoryLoading(false);
     }
@@ -1750,7 +1746,7 @@ const PayslipManagement = () => {
                         <tr key={payslip._id} className="hover:bg-slate-50/60 transition-colors">
                           <td className="p-3.5">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-800">{payslip.userId?.name || payslip.employeeName || 'Removed Employee'}</span>
+                              <span className="font-bold text-slate-800">{payslip.userId?.name || 'Removed Employee'}</span>
                               {payslip.userId?.status && (payslip.userId.status.trim().toLowerCase() === 'relieved' || payslip.userId.status.trim().toLowerCase() === 'inactive') && (
                                 <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full border shrink-0 ${
                                   payslip.userId.status.trim().toLowerCase() === 'relieved'
@@ -1761,7 +1757,7 @@ const PayslipManagement = () => {
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-400">{payslip.userId?.staffId || payslip.staffId || payslip.employeeId || '—'} • {payslip.designation || payslip.userId?.role || payslip.department || 'Staff'}</div>
+                            <div className="text-xs text-slate-400">{payslip.userId?.staffId} • {payslip.designation || payslip.userId?.role}</div>
                           </td>
                           <td className="p-3.5">
                             <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-700">
@@ -2145,3 +2141,4 @@ const PayslipManagement = () => {
 };
 
 export default PayslipManagement;
+

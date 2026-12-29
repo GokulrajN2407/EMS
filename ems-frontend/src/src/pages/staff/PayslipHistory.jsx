@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, History, Receipt, Download, FileText, Printer } from 'lucide-react';
 import api from '../../services/api';
@@ -19,13 +19,9 @@ const PayslipHistory = () => {
     setLoading(true);
     try {
       const res = await api.get('/payslips/history');
-      const list = Array.isArray(res.data)
-        ? res.data
-        : (Array.isArray(res.data?.data) ? res.data.data : []);
-      setHistory(list);
+      setHistory(res.data);
     } catch (err) {
       toast.error('Failed to load payslip history');
-      setHistory([]);
     } finally {
       setLoading(false);
     }
@@ -35,7 +31,7 @@ const PayslipHistory = () => {
     if (!monthStr) return '';
     const [year, month] = monthStr.split('-');
     const monthNames = [
-      "January", "February", "March", "April", "May", "June",
+      "January", "February", "March", "April", "May", "June", 
       "July", "August", "September", "October", "November", "December"
     ];
     return `${monthNames[parseInt(month, 10) - 1]} ${year}`;
@@ -45,16 +41,16 @@ const PayslipHistory = () => {
     const staffObj = typeof payslip?.userId === 'object' ? payslip.userId : null;
     const staffId = staffObj?.staffId || payslip?.staffId || '';
     const name = staffObj?.name || payslip?.employeeName || 'Staff';
-
+    
     // Format Month & Year logically: e.g. "October_2026"
     const monthStr = payslip?.month || '';
     const [year, monthNum] = monthStr.split('-');
     const monthNames = [
-      "January", "February", "March", "April", "May", "June",
+      "January", "February", "March", "April", "May", "June", 
       "July", "August", "September", "October", "November", "December"
     ];
     const monthName = monthNum ? (monthNames[parseInt(monthNum, 10) - 1] || monthNum) : '';
-
+    
     const cleanId = (staffId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     const cleanName = (name || 'Staff').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     const cleanMonth = monthName ? `${monthName}_` : '';
@@ -90,10 +86,10 @@ const PayslipHistory = () => {
     const monthFormatted = getMonthName(payslip.month);
     const departmentName = payslip.department || 'Operations';
     const designationName = payslip.designation || payslip.userId?.role?.toUpperCase() || '-';
-    const formattedPayDate = payslip.payDate
-      ? (new Date(payslip.payDate).toLocaleDateString('en-GB') !== 'Invalid Date'
-        ? new Date(payslip.payDate).toLocaleDateString('en-GB')
-        : payslip.payDate)
+    const formattedPayDate = payslip.payDate 
+      ? (new Date(payslip.payDate).toLocaleDateString('en-GB') !== 'Invalid Date' 
+          ? new Date(payslip.payDate).toLocaleDateString('en-GB') 
+          : payslip.payDate) 
       : 'End of Month';
 
     const origin = window.location.origin;
@@ -127,7 +123,7 @@ const PayslipHistory = () => {
 <head>
   <meta charset="utf-8">
   <title>${getPayslipFilename(payslip).replace(/\.pdf$/i, '')}</title>
-  <style>f
+  <style>
     @page {
       size: A4 portrait;
       margin: 0;
@@ -476,7 +472,7 @@ const PayslipHistory = () => {
             <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
             <span className="text-sm font-medium mt-2">Loading your payslips...</span>
           </div>
-        ) : (!Array.isArray(history) || history.length === 0) ? (
+        ) : history.length === 0 ? (
           <div className="py-24 border border-dashed border-slate-200 rounded-xl text-center text-slate-400 flex flex-col items-center justify-center gap-2">
             <Receipt size={36} />
             <span className="text-sm font-medium">No payslips generated for your account yet.</span>
@@ -496,20 +492,20 @@ const PayslipHistory = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm text-slate-600">
-                {(Array.isArray(history) ? history : []).map((payslip) => (
-                  <tr key={payslip._id || payslip.id} className="hover:bg-slate-50/50 transition-colors">
+                {history.map((payslip) => (
+                  <tr key={payslip._id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="p-4 font-bold text-slate-800 flex items-center gap-2">
                       <Calendar size={16} className="text-primary" />
                       {getMonthName(payslip.month)}
                     </td>
-                    <td className="p-4 text-right font-medium">₹{Number(payslip.basicSalary || 0).toLocaleString('en-IN')}</td>
-                    <td className="p-4 text-right text-green-600 font-medium">+₹{Number(payslip.allowances || 0).toLocaleString('en-IN')}</td>
+                    <td className="p-4 text-right font-medium">₹{payslip.basicSalary.toLocaleString('en-IN')}</td>
+                    <td className="p-4 text-right text-green-600 font-medium">+₹{payslip.allowances.toLocaleString('en-IN')}</td>
                     <td className="p-4 text-right text-red-500 font-medium">
-                      {payslip.lopDays > 0 ? `-₹${Number(payslip.lopDeduction || 0).toLocaleString('en-IN')} (${payslip.lopDays}d)` : 'None'}
+                      {payslip.lopDays > 0 ? `-₹${payslip.lopDeduction.toLocaleString('en-IN')} (${payslip.lopDays}d)` : 'None'}
                     </td>
-                    <td className="p-4 text-right font-bold text-slate-850">₹{Number(payslip.netSalary || 0).toLocaleString('en-IN')}</td>
+                    <td className="p-4 text-right font-bold text-slate-850">₹{payslip.netSalary.toLocaleString('en-IN')}</td>
                     <td className="p-4 text-xs text-slate-400">
-                      {new Date(payslip.generatedAt || payslip.createdAt || Date.now()).toLocaleString()}
+                      {new Date(payslip.generatedAt || payslip.createdAt).toLocaleString()}
                     </td>
                     <td className="p-4 text-center">
                       <button
@@ -533,9 +529,9 @@ const PayslipHistory = () => {
 
       {/* Payslip Statement Detail Modal - PDF Document View */}
       {selectedPayslip && (
-        <Modal
-          isOpen={isDetailOpen}
-          onClose={() => setIsDetailOpen(false)}
+        <Modal 
+          isOpen={isDetailOpen} 
+          onClose={() => setIsDetailOpen(false)} 
           title="Payslip Statement Preview"
           maxWidth="max-w-4xl sm:max-w-4xl w-full"
         >
@@ -569,11 +565,11 @@ const PayslipHistory = () => {
 
             {/* Document Paper Container (Exact A4 PDF Background & Layout) */}
             <div className="w-full overflow-x-auto p-1 sm:p-3 flex justify-center bg-slate-200/50 rounded-2xl border border-slate-200">
-              <div
+              <div 
                 id="printable-staff-payslip"
-                style={{
-                  backgroundImage: "url('/templates/payslip-bg.png')",
-                  backgroundSize: '100% 100%',
+                style={{ 
+                  backgroundImage: "url('/templates/payslip-bg.png')", 
+                  backgroundSize: '100% 100%', 
                   backgroundRepeat: 'no-repeat',
                   backgroundPosition: 'center',
                   width: '720px',
@@ -585,19 +581,19 @@ const PayslipHistory = () => {
                   {/* Header Content: Official Logo */}
                   <div className="relative z-10">
                     <div className="flex justify-center pb-1">
-                      <img
-                        src="/templates/sm-groups-logo.png"
-                        alt="The SM Groups - Behind a thing"
-                        className="h-[68px] w-auto max-w-[280px] object-contain"
+                      <img 
+                        src="/templates/sm-groups-logo.png" 
+                        alt="The SM Groups - Behind a thing" 
+                        className="h-[68px] w-auto max-w-[280px] object-contain" 
                       />
                     </div>
 
                     {/* Building Sketch & Statement Title */}
                     <div className="mt-3 flex items-center gap-6">
-                      <img
-                        src="/templates/building_sketch.png"
-                        alt="Building Sketch"
-                        className="h-[105px] w-auto object-contain shrink-0"
+                      <img 
+                        src="/templates/building_sketch.png" 
+                        alt="Building Sketch" 
+                        className="h-[105px] w-auto object-contain shrink-0" 
                       />
                       <h3 className="text-[28px] font-black text-[#0B1528] tracking-wider uppercase font-sans">
                         PAYSLIP STATEMENT
@@ -641,7 +637,7 @@ const PayslipHistory = () => {
                   {/* Earnings Table */}
                   <div className="relative z-10 space-y-2 mb-6 mt-6">
                     <h4 className="text-[14px] font-bold text-slate-900">Earnings</h4>
-
+                    
                     <div className="border border-slate-900 overflow-hidden text-[13px]">
                       <table className="w-full text-left border-collapse">
                         <thead>
@@ -751,3 +747,4 @@ const PayslipHistory = () => {
 };
 
 export default PayslipHistory;
+

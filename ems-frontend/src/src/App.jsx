@@ -124,10 +124,10 @@ function App() {
                 <Route path="/admin/department-heads" element={<Layout><DepartmentHeadsPage /></Layout>} />
                 <Route path="/admin/leads" element={<Layout><AdminMarketingLeads /></Layout>} />
                 <Route path="/admin/coi-leads" element={<Layout><CoiTrainerLeadsPage /></Layout>} />
-                <Route path="/admin/invoices" element={<Layout><EmployeeBillingContainer type="invoices" /></Layout>} />
+                <Route path="/admin/invoices" element={<Layout><AdminInvoices /></Layout>} />
                 <Route path="/admin/invoices/new" element={<Layout><CreateInvoice /></Layout>} />
                 <Route path="/admin/invoices/edit/:id" element={<Layout><CreateInvoice /></Layout>} />
-                <Route path="/admin/quotations" element={<Layout><EmployeeBillingContainer type="quotations" /></Layout>} />
+                <Route path="/admin/quotations" element={<Layout><QuotationManagement /></Layout>} />
                 <Route path="/admin/quotations/new" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/admin/quotations/edit/:id" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/admin/inventory" element={<Layout><FlipkartInventory /></Layout>} />
@@ -176,10 +176,10 @@ function App() {
                 <Route path="/employee/support-requests" element={<Layout><SupportRequestPage /></Layout>} />
                 <Route path="/employee/chat" element={<Layout><TeamChatPage /></Layout>} />
                 <Route path="/employee/assign-tasks" element={<Layout><TaskManagement /></Layout>} />
-                <Route path="/employee/invoices" element={<Layout><EmployeeBillingContainer type="invoices" /></Layout>} />
+                <Route path="/employee/invoices" element={<Layout><MyInvoices /></Layout>} />
                 <Route path="/employee/invoices/new" element={<Layout><CreateInvoice /></Layout>} />
                 <Route path="/employee/invoices/edit/:id" element={<Layout><CreateInvoice /></Layout>} />
-                <Route path="/employee/quotations" element={<Layout><EmployeeBillingContainer type="quotations" /></Layout>} />
+                <Route path="/employee/quotations" element={<Layout><MyQuotations /></Layout>} />
                 <Route path="/employee/quotations/new" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/employee/quotations/edit/:id" element={<Layout><CreateInvoice isQuotation={true} /></Layout>} />
                 <Route path="/employee/attendance" element={<Layout><EmployeeAttendance /></Layout>} />

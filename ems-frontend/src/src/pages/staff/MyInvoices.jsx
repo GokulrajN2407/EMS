@@ -1,46 +1,17 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Download, FileText, CheckCircle, Clock, XCircle, Loader2, Trash2, Edit2, ShieldAlert, RefreshCw, Search, Eye, UploadCloud } from 'lucide-react';
+import { Plus, Download, FileText, CheckCircle, Clock, XCircle, Loader2, Trash2, Edit2, ShieldAlert, RefreshCw, Search, Eye, UploadCloud, Upload, Truck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
-import DynamicInvoiceHeader from '../../components/DynamicInvoiceHeader';
-import { companies as staticCompanies, defaultBankDetails } from '../../data/companyConfig';
+import InvoiceA4Template, { formatDate, buildInvoiceTemplateProps } from '../../components/InvoiceA4Template';
+import { companies as staticCompanies } from '../../data/companyConfig';
 import { useCompany } from '../../store/CompanyContext';
 import LogoSpinner from '../../components/LogoSpinner';
 import useAuthStore from '../../store/authStore';
 import AdminInvoices from '../admin/AdminInvoices';
-
-// ── Number to Words (Indian Rupees) ─────────────────────────────
-const numberToWords = (num) => {
-  if (!num || isNaN(num)) return '';
-  const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine',
-    'Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
-  const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
-
-  const convert = (n) => {
-    if (n < 20) return ones[n];
-    if (n < 100) return tens[Math.floor(n/10)] + (n%10 ? ' ' + ones[n%10] : '');
-    if (n < 1000) return ones[Math.floor(n/100)] + ' Hundred' + (n%100 ? ' and ' + convert(n%100) : '');
-    if (n < 100000) return convert(Math.floor(n/1000)) + ' Thousand' + (n%1000 ? ' ' + convert(n%1000) : '');
-    if (n < 10000000) return convert(Math.floor(n/100000)) + ' Lakh' + (n%100000 ? ' ' + convert(n%100000) : '');
-    return convert(Math.floor(n/10000000)) + ' Crore' + (n%10000000 ? ' ' + convert(n%10000000) : '');
-  };
-
-  const rupees = Math.floor(num);
-  const paise = Math.round((num - rupees) * 100);
-  let result = convert(rupees) + ' Rupees';
-  if (paise > 0) result += ' and ' + convert(paise) + ' Paise';
-  return result + ' Only';
-};
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-};
 
 const formatTableDate = (dateStr) => {
   if (!dateStr) return '-';
@@ -48,16 +19,7 @@ const formatTableDate = (dateStr) => {
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 };
 
-const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5004';
-const getSignatureUrl = (sig) => {
-  if (!sig) return '';
-  if (sig.startsWith('blob:') || sig.startsWith('data:')) return sig;
-  if (sig.startsWith('http://') || sig.startsWith('https://')) return sig;
-  if (sig.startsWith('/uploads') || sig.startsWith('uploads/')) {
-    return `${backendUrl}${sig.startsWith('/') ? '' : '/'}${sig}`;
-  }
-  return import.meta.env.BASE_URL + sig.replace(/^\//, '');
-};
+const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com');
 
 const MyInvoices = ({ isStandalone = false }) => {
   const { user } = useAuthStore();
@@ -67,14 +29,32 @@ const MyInvoices = ({ isStandalone = false }) => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [reqStatuses, setReqStatuses] = useState({});
 
-  // RBAC Permission Check: Admin OR Sales/Marketing/Mechanical Department OR TSMG006 (Dhanush)
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e?.data?.type === 'REQUIREMENT_STATUS_MAP' && e.data.statuses) {
+        setReqStatuses(e.data.statuses);
+        setInvoices(prev => prev.map(item => {
+          const remoteStage = e.data.statuses[item.invoiceNumber]?.stage || '';
+          if (remoteStage !== (item.requirementStatus || '')) {
+            api.patch(`/invoices/${item._id}/requirement-status`, { requirementStatus: remoteStage }).catch(() => {});
+            return { ...item, requirementStatus: remoteStage };
+          }
+          return item;
+        }));
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  // RBAC Permission Check: Admin OR Sales And Marketing Department OR TSMG006 (Dhanush)
   const dept = (user?.department || '').trim().toLowerCase();
-  const desig = (user?.designation || '').trim().toLowerCase();
-  const staffId = (user?.staffId || user?.employeeId || '').trim().toUpperCase();
+  const staffId = (user?.staffId || '').trim().toUpperCase();
   const oldStaffId = (user?.oldStaffId || '').trim().toUpperCase();
   const isAdmin = user?.role === 'admin' || user?.role === 'administrator';
-  const isAllowed = isAdmin || dept.includes('sales') || dept.includes('marketing') || dept.includes('mechanical') || desig.includes('mechanical') || staffId === 'TSMG006' || oldStaffId === 'SM007' || staffId === 'SM007';
+  const isAllowed = isAdmin || dept.includes('sales') || staffId === 'TSMG006' || oldStaffId === 'SM007' || staffId === 'SM007';
 
   // If Admin User accesses invoices in standalone mode, render the full Admin Invoices view
   if (isAdmin && isStandalone) {
@@ -91,17 +71,33 @@ const MyInvoices = ({ isStandalone = false }) => {
   const filteredInvoices = invoices.filter(inv => {
     // 1. Search filter
     if (searchQuery) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       const matchNum = (inv.invoiceNumber || '').toLowerCase().includes(q);
       const matchCust = (inv.customerName || '').toLowerCase().includes(q);
-      const matchPhone = (inv.customerPhone || '').includes(q);
-      if (!matchNum && !matchCust && !matchPhone) return false;
+      const matchPhone = (inv.customerPhone || '').toLowerCase().includes(q);
+      const matchState = (inv.placeOfSupply || '').toLowerCase().includes(q);
+      const matchAddr = (inv.customerAddress || '').toLowerCase().includes(q);
+      const matchCourier = (inv.courierName || '').toLowerCase().includes(q) || (inv.trackingId || '').toLowerCase().includes(q);
+      const matchItem = Array.isArray(inv.items) && inv.items.some(item => (item.name || '').toLowerCase().includes(q));
+      if (!matchNum && !matchCust && !matchPhone && !matchState && !matchAddr && !matchCourier && !matchItem) return false;
     }
 
-    // 2. Status filter
+    // 2. Status / Payment Type filter
     if (statusFilter !== 'all') {
-      const status = (inv.paymentStatus || 'Pending').toLowerCase();
-      if (status !== statusFilter.toLowerCase()) return false;
+      const status = (inv.paymentStatus || 'pending').toLowerCase();
+      if (statusFilter === 'prepaid') {
+        if (status !== 'paid') return false;
+      } else if (statusFilter === 'cod') {
+        if (Number(inv.codAmount || 0) <= 0) return false;
+      } else if (statusFilter === 'unpaid') {
+        if (status !== 'pending') return false;
+      } else if (statusFilter === 'gst') {
+        if (Number(inv.tax || 0) <= 0 && Number(inv.taxRate || 0) <= 0) return false;
+      } else if (statusFilter === 'non_gst') {
+        if (Number(inv.tax || 0) > 0 || Number(inv.taxRate || 0) > 0) return false;
+      } else if (status !== statusFilter.toLowerCase()) {
+        return false;
+      }
     }
 
     // 3. Company filter (only applied inside dashboard layout where selectedCompany exists)
@@ -242,10 +238,79 @@ const MyInvoices = ({ isStandalone = false }) => {
     }
   };
 
+  const handleUploadProofAndMarkPaid = async (inv, file) => {
+    if (!inv || !file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload an image file (PNG, JPG, JPEG, WEBP)');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Photo exceeds 5MB limit');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('photo', file);
+
+    const toastId = toast.loading(`Uploading proof & marking ${inv.invoiceNumber} as Paid...`);
+    try {
+      const res = await api.post('/invoices/upload-approval-photo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      const photoPath = res.data.photoPath;
+      await api.patch(`/invoices/${inv._id}/approval-photo`, { approvalPhoto: photoPath });
+      await api.patch(`/invoices/${inv._id}/paid`);
+
+      setInvoices(prev => prev.map(item =>
+        item._id === inv._id ? { ...item, approvalPhoto: photoPath, paymentStatus: 'paid' } : item
+      ));
+      if (selectedInvoice && selectedInvoice._id === inv._id) {
+        setSelectedInvoice(prev => ({ ...prev, approvalPhoto: photoPath, paymentStatus: 'paid' }));
+      }
+      toast.success(`${inv.invoiceNumber} marked as Paid with proof!`, { id: toastId });
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to upload proof & mark as Paid', { id: toastId });
+    }
+  };
+
+  const handleRaiseRequirement = (inv) => {
+    const firstItem = inv.items?.[0] || {};
+    window.parent.postMessage(
+      {
+        type: 'RAISE_REQUIREMENT',
+        invoice: {
+          invoiceNumber: inv.invoiceNumber || inv.invoiceNo || '',
+          customerName: inv.customerName || inv.customer?.name || '',
+          phone: inv.customerPhone || inv.phone || inv.customer?.phone || '',
+          address: inv.customerAddress || inv.address || inv.customer?.address || '',
+          placeOfSupply: inv.placeOfSupply || 'Tamil Nadu',
+          productName: firstItem.name || firstItem.productName || '',
+          sku: firstItem.sku || firstItem.barcode || '',
+          qty: Number(firstItem.qty || firstItem.quantity || 1),
+          unitPrice: Number(firstItem.rate || firstItem.price || firstItem.unitPrice || inv.grandTotal || 0),
+        },
+      },
+      '*'
+    );
+    const invNo = inv.invoiceNumber || inv.invoiceNo || '';
+    if (invNo) {
+      setReqStatuses(prev => {
+        const next = { ...prev, [invNo]: { stage: 'Requirement' } };
+        try { localStorage.setItem('tsmg_req_statuses', JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }
+    if (inv._id) {
+      setInvoices(prev => prev.map(item => item._id === inv._id ? { ...item, requirementStatus: 'Requirement' } : item));
+      api.patch(`/invoices/${inv._id}/requirement-status`, { requirementStatus: 'Requirement' }).catch(() => {});
+    }
+    toast.success(`Sent ${inv.invoiceNumber || 'invoice'} to Raise Requirement`);
+  };
+
   const fetchMyInvoices = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/invoices?type=invoice');
+      const res = await api.get('/invoices');
       setInvoices(res.data);
     } catch {
       toast.error('Failed to load your invoices');
@@ -395,8 +460,8 @@ const MyInvoices = ({ isStandalone = false }) => {
       if (modalPreviewWrapperRef.current) {
         const wrapperWidth = modalPreviewWrapperRef.current.getBoundingClientRect().width;
         const targetWidth = 794; // A4 template width
-        if (wrapperWidth < targetWidth) {
-          setModalScale((wrapperWidth - 16) / targetWidth);
+        if (wrapperWidth < targetWidth + 32) {
+          setModalScale(Math.max(0.3, (wrapperWidth - 32) / targetWidth));
         } else {
           setModalScale(1);
         }
@@ -541,7 +606,7 @@ const MyInvoices = ({ isStandalone = false }) => {
             >
               <Download size={18} /> Export CSV
             </button>
-            <Link to="/employee/invoices/new" className="bg-[#DC2C2B] text-white px-4 py-2 rounded-lg flex items-center shadow-md hover:bg-[#B91C1C] transition-all">
+            <Link to="/staff/create-invoice" className="bg-primary text-white px-4 py-2 rounded-lg flex items-center shadow-md hover:bg-blue-600 transition-all">
               <Plus size={18} className="mr-2" /> New Invoice
             </Link>
           </div>
@@ -554,7 +619,7 @@ const MyInvoices = ({ isStandalone = false }) => {
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input 
             type="text"
-            placeholder="Search by Invoice #, customer name..."
+            placeholder="Search by Invoice #, customer, phone, state, address, stove..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all"
@@ -569,8 +634,11 @@ const MyInvoices = ({ isStandalone = false }) => {
             className="px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden text-slate-700"
           >
             <option value="all">All Invoices</option>
-            <option value="paid">Paid</option>
-            <option value="pending">Pending</option>
+            <option value="prepaid">Prepaid (Paid)</option>
+            <option value="cod">COD</option>
+            <option value="unpaid">Unpaid (Pending)</option>
+            <option value="gst">GST Bill</option>
+            <option value="non_gst">Non-GST Bill</option>
             <option value="cancelled">Cancelled</option>
           </select>
         </div>
@@ -591,13 +659,13 @@ const MyInvoices = ({ isStandalone = false }) => {
           <table className="w-full text-left">
             <thead className="bg-slate-50/80 text-slate-500 text-xs uppercase tracking-wider font-semibold border-b border-slate-100">
               <tr>
-                <th className="p-4">Invoice No</th>
-                <th className="p-4">Date</th>
-                <th className="p-4">Customer</th>
-                <th className="p-4 text-right">Taxable Value</th>
-                <th className="p-4 text-right">Grand Total</th>
-                <th className="p-4 text-center">Status</th>
-                <th className="p-4 text-right">Actions</th>
+                <th className="px-3 py-3">Invoice No</th>
+                <th className="px-3 py-3">Date</th>
+                <th className="px-3 py-3">Customer</th>
+                <th className="px-3 py-3 text-right">Taxable Value</th>
+                <th className="px-3 py-3 text-right">Grand Total</th>
+                <th className="px-3 py-3 text-center">Status</th>
+                <th className="px-3 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -632,7 +700,12 @@ const MyInvoices = ({ isStandalone = false }) => {
                     ₹{Number(inv.taxableValue || (inv.grandTotal - (inv.tax || 0)) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </td>
                   <td className="p-4 text-right font-bold text-slate-900 whitespace-nowrap text-sm">
-                    ₹{Number(inv.grandTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    <div>₹{Number(inv.grandTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                    {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
+                      <div className="text-[10px] font-semibold text-amber-700 mt-0.5">
+                        Adv: ₹{Number(inv.advanceAmount || 0).toLocaleString('en-IN')} | COD: ₹{Number(inv.codAmount || 0).toLocaleString('en-IN')}
+                      </div>
+                    )}
                   </td>
                   <td className="p-4 text-center">
                     <span className={`px-2.5 py-1 text-xs font-medium rounded-full inline-flex items-center gap-1.5 border capitalize ${
@@ -648,6 +721,79 @@ const MyInvoices = ({ isStandalone = false }) => {
                   </td>
                   <td className="p-4 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1.5">
+                      {(inv.paymentStatus || 'pending').toLowerCase() === 'pending' && (
+                        <label
+                          className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-lg transition-all cursor-pointer"
+                          title="Upload Payment Proof & Mark as Paid"
+                        >
+                          <Upload size={17} />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleUploadProofAndMarkPaid(inv, file);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
+                      {(() => {
+                        const reqInfo = reqStatuses[inv.invoiceNumber];
+                        const stage = reqInfo?.stage || inv.requirementStatus || '';
+                        if (stage) {
+                          const proofUrl = reqInfo?.proofPhoto || inv.approvalPhoto || '';
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (proofUrl) {
+                                  const fullUrl = proofUrl.startsWith('http') || proofUrl.startsWith('data:')
+                                    ? proofUrl
+                                    : `${import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com')}${proofUrl}`;
+                                  window.open(fullUrl, '_blank');
+                                } else {
+                                  handlePreview(inv);
+                                }
+                              }}
+                              title={proofUrl ? 'Click to view attached proof' : 'Click to view invoice details'}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-opacity hover:opacity-90 ${
+                                stage === 'Delivered'
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : stage === 'InTransit'
+                                  ? 'bg-violet-600 text-white'
+                                  : stage === 'ReadyForPickup'
+                                  ? 'bg-amber-600 text-white'
+                                  : stage === 'ProofUploaded'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-orange-500 text-white'
+                              }`}
+                            >
+                              {(stage === 'InTransit' || stage === 'ReadyForPickup' || stage === 'ProofUploaded') && <Truck size={13} />}
+                              {stage === 'Delivered'
+                                ? 'Delivered'
+                                : stage === 'InTransit'
+                                ? 'In Transit'
+                                : stage === 'ReadyForPickup'
+                                ? 'Ready to Pickup'
+                                : stage === 'ProofUploaded'
+                                ? 'Ready for Add Courier'
+                                : 'Pending'}
+                            </button>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleRaiseRequirement(inv)}
+                            className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-all cursor-pointer"
+                            title="Raise Requirement to Inventory"
+                          >
+                            Raise Req
+                          </button>
+                        );
+                      })()}
                       <button 
                         onClick={() => handlePreview(inv)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-all cursor-pointer"
@@ -664,7 +810,7 @@ const MyInvoices = ({ isStandalone = false }) => {
                       </button>
                       {isAdmin && (
                         <button 
-                          onClick={() => navigate(isStandalone ? `/portal/edit-invoice/${inv._id}` : `/employee/invoices/edit/${inv._id}`)}
+                          onClick={() => navigate(isStandalone ? `/portal/edit-invoice/${inv._id}` : `/staff/edit-invoice/${inv._id}`)}
                           className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                           title="Edit Invoice"
                         >
@@ -692,22 +838,19 @@ const MyInvoices = ({ isStandalone = false }) => {
         </div>
       </div>
 
-      {/* ── Invoice Preview Modal (Actual Styled Layout) ───────────────── */}
+      {/* ── Invoice Preview Modal (Exact Unified Layout) ───────────────── */}
       {showPreviewModal && selectedInvoice && (() => {
         const company = getCompanyConfig(selectedInvoice.companyId);
-        const subtotal = selectedInvoice.subtotal || 0;
-        const tax = selectedInvoice.tax || 0;
-        const grandTotal = selectedInvoice.grandTotal || 0;
-        const qtyLabel = selectedInvoice.qtyLabel || 'Qty';
-        
+        const templateProps = buildInvoiceTemplateProps(selectedInvoice, company);
+
         return (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
             <motion.div 
               initial={{ scale: 0.95, opacity: 0 }} 
               animate={{ scale: 1, opacity: 1 }}
               className="bg-white rounded-2xl shadow-xl w-full max-w-7xl overflow-hidden border border-slate-100 flex flex-col max-h-[95vh]"
             >
-              <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <div className="bg-slate-50 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex justify-between items-center">
                 <div>
                   <h3 className="font-bold text-slate-800 text-lg">Invoice Preview</h3>
                   <p className="text-xs text-slate-500">Invoice No: {selectedInvoice.invoiceNumber}</p>
@@ -724,269 +867,13 @@ const MyInvoices = ({ isStandalone = false }) => {
               <div className="flex flex-col lg:flex-row flex-1 overflow-hidden min-h-0 bg-slate-100">
                 {/* Left Panel: Invoice Template Preview */}
                 <div 
-                  className="w-full lg:w-[60%] p-6 overflow-y-auto flex justify-center items-start border-b lg:border-b-0 lg:border-r border-slate-200" 
+                  className="w-full lg:w-[60%] p-3 sm:p-6 overflow-y-auto flex justify-center items-start border-b lg:border-b-0 lg:border-r border-slate-200" 
                   ref={modalPreviewWrapperRef}
                 >
-                  <div 
-                    style={{
-                      width: modalScale < 1 ? `${Math.round(794 * modalScale)}px` : '794px',
-                      height: modalScale < 1 ? `${Math.round(modalDocHeight * modalScale) + 2}px` : 'auto',
-                      minHeight: modalScale < 1 ? `${Math.round(modalDocHeight * modalScale)}px` : `${modalDocHeight}px`,
-                      overflow: 'visible',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'flex-start'
-                    }}
-                  >
-                    <div
-                      ref={modalDocRef}
-                      className="w-[794px] min-h-[1123px] bg-white border border-black p-4 text-sm flex flex-col relative"
-                      style={{
-                        transform: `scale(${modalScale})`,
-                        transformOrigin: 'top center',
-                        flexShrink: 0,
-                        margin: '0 auto',
-                        boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                        fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-                      }}
-                    >
-                      <DynamicInvoiceHeader company={company} companyPhone={selectedInvoice.companyPhone || company.phone} />
-
-                      <div 
-                        className="border border-black text-center py-2 mb-4 text-white"
-                        style={
-                          company.name === 'THE SRI TECH ENGINEERING'
-                            ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                            : company.name === 'MBK TECHNOLOGY'
-                            ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                            : company.name === 'OPTIME'
-                            ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                            : company.name === 'WINKBENCH'
-                            ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                            : company.name === 'PAVECH'
-                            ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                            : { backgroundColor: company.themeColor || '#d60000' }
-                        }
-                      >
-                        <h2 className="text-2xl font-bold tracking-widest">TAX INVOICE</h2>
-                      </div>
-
-                      <div className="grid grid-cols-2 border border-black mb-4">
-                        <div className="border-r border-black">
-                          <div className="bg-slate-100 p-2 font-bold border-b border-black">
-                            Invoice On (Bill To):
-                          </div>
-                          <div className="p-2 space-y-1">
-                            <p><span className="font-semibold">Name:</span> {selectedInvoice.customerName}</p>
-                            <p><span className="font-semibold">Address:</span> {selectedInvoice.customerAddress || 'No Address Provided'}</p>
-                            <p><span className="font-semibold">Phone:</span> {selectedInvoice.customerPhone}</p>
-                            {Boolean(selectedInvoice.customerIdNumber && selectedInvoice.customerIdNumber.trim() && selectedInvoice.customerIdNumber.trim() !== '—' && selectedInvoice.customerIdNumber.trim() !== '-') && (
-                              <p><span className="font-semibold">GSTIN:</span> {selectedInvoice.customerIdNumber.trim()}</p>
-                            )}
-                            <p><span className="font-semibold">Place Of Supply:</span> {selectedInvoice.placeOfSupply || 'Tamil Nadu'}</p>
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="bg-slate-100 p-2 font-bold border-b border-black">
-                            Invoice Details:
-                          </div>
-                          <div className="grid grid-cols-2 p-2 gap-y-2">
-                            <p className="font-semibold">Invoice No:</p>
-                            <p>{selectedInvoice.invoiceNumber || '—'}</p>
-
-                            <p className="font-semibold">Date:</p>
-                            <p>{formatDate(selectedInvoice.invoiceDate || selectedInvoice.createdAt)}</p>
-
-                            <p className="font-semibold">Time:</p>
-                            <p>{new Date(selectedInvoice.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <table className="w-full border-collapse border border-black mb-4">
-                        <thead>
-                          <tr 
-                            className="text-white"
-                            style={
-                              company.name === 'THE SRI TECH ENGINEERING'
-                                ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                                : company.name === 'MBK TECHNOLOGY'
-                                ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                                : company.name === 'OPTIME'
-                                ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                                : company.name === 'WINKBENCH'
-                                ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                                : company.name === 'PAVECH'
-                                ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                                : { backgroundColor: company.themeColor || '#991b1b' }
-                            }
-                          >
-                            <th className="border border-black p-2 text-center w-10">S.No</th>
-                            <th className="border border-black p-2 text-left">Product Name</th>
-                            <th className="border border-black p-2 text-center w-16">HSN/SAC</th>
-                            <th className="border border-black p-2 text-center w-10">{qtyLabel}</th>
-                            <th className="border border-black p-2 text-center w-14">Rate</th>
-                            <th className="border border-black p-2 text-center w-16">Taxable</th>
-                            <th className="border border-black p-2 text-center w-12">GST %</th>
-                            <th className="border border-black p-2 text-center w-16">GST Amt</th>
-                            <th className="border border-black p-2 text-center w-20">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selectedInvoice.items?.map((item, index) => {
-                            const rate = Number(item.price !== undefined ? item.price : item.rate) || 0;
-                            const qty = Number(item.qty) || 1;
-                            const gstRate = Number(selectedInvoice.taxRate || item.gstPercent) || 0;
-                            const total = (item.total && Number(item.total) > 0) ? Number(item.total) : (rate * qty);
-                            const taxable = gstRate > 0 ? Number((total / (1 + gstRate / 100)).toFixed(2)) : total;
-                            const gstAmt = Number((total - taxable).toFixed(2));
-
-                            return (
-                              <tr key={index} className="h-10">
-                                <td className="border-l border-r border-black p-2 text-center">{index + 1}</td>
-                                <td className="border-l border-r border-black p-2">{item.name}</td>
-                                <td className="border-l border-r border-black p-2 text-center">{selectedInvoice.hsnCode || '7321'}</td>
-                                <td className="border-l border-r border-black p-2 text-center">{qty}</td>
-                                <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {rate.toFixed(2)}</td>
-                                <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {taxable.toFixed(2)}</td>
-                                <td className="border-l border-r border-black p-2 text-center">{Number(gstRate)}%</td>
-                                <td className="border-l border-r border-black p-2 text-center">{gstAmt.toFixed(2)}</td>
-                                <td className="border-l border-r border-black p-2 text-center font-medium whitespace-nowrap">₹ {total.toFixed(2)}</td>
-                              </tr>
-                            );
-                          })}
-                          {Array.from({ length: Math.max(0, 5 - (selectedInvoice.items?.length || 0)) }).map((_, idx) => (
-                            <tr key={`empty-${idx}`} className="h-10">
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                              <td className="border-l border-r border-black p-2"></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-
-                      <div className="grid grid-cols-2 border border-black mb-4 flex-grow-0">
-                        <div className="border-r border-black p-4 flex flex-col justify-between">
-                          <div>
-                            <h3 className="font-bold text-gray-700">Amount In Words</h3>
-                            <p className="font-semibold text-xs">{grandTotal > 0 ? numberToWords(grandTotal).toUpperCase() : ''}</p>
-                          </div>
-                          <div className="mt-6">
-                            <h3 className="text-sm font-bold text-gray-700 mb-2">Bank Details</h3>
-                            <div className="flex items-center justify-between gap-2">
-                              <table className="text-[10px] flex-1" style={{ borderCollapse: 'collapse' }}>
-                                <tbody>
-                                  <tr>
-                                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Name</td>
-                                    <td className="pr-2 py-0.5 align-top">:</td>
-                                    <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.accountName || company.bankDetails?.accountName || defaultBankDetails.accountName}</td>
-                                  </tr>
-                                  <tr>
-                                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Bank Name</td>
-                                    <td className="pr-2 py-0.5 align-top">:</td>
-                                    <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.bankName || company.bankDetails?.bankName || defaultBankDetails.bankName}</td>
-                                  </tr>
-                                  <tr>
-                                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Number</td>
-                                    <td className="pr-2 py-0.5 align-top">:</td>
-                                    <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.accountNumber || company.bankDetails?.accountNumber || defaultBankDetails.accountNumber}</td>
-                                  </tr>
-                                  <tr>
-                                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">IFSC Code</td>
-                                    <td className="pr-2 py-0.5 align-top">:</td>
-                                    <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.ifscCode || company.bankDetails?.ifscCode || defaultBankDetails.ifscCode}</td>
-                                  </tr>
-                                  {(selectedInvoice.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName) && (
-                                    <tr>
-                                      <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Branch Name</td>
-                                      <td className="pr-2 py-0.5 align-top">:</td>
-                                      <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName}</td>
-                                    </tr>
-                                  )}
-                                </tbody>
-                              </table>
-                              {company?.upiQr && (
-                                <div className="flex flex-col items-center justify-center p-1.5 bg-white border border-slate-300 rounded shadow-xs flex-shrink-0 self-center">
-                                  <img 
-                                    src={getSignatureUrl(company.upiQr)} 
-                                    alt="UPI QR Code" 
-                                    className="w-16 h-16 object-contain" 
-                                    crossOrigin="anonymous"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                  />
-                                  <span className="text-[8px] font-bold text-slate-700 tracking-wider uppercase mt-1">Scan & Pay</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="p-0 text-xs">
-                          <div className="flex justify-between p-2 border-b border-black">
-                            <span className="font-semibold">Taxable Amount</span>
-                            <span>{selectedInvoice.taxableValue > 0 ? selectedInvoice.taxableValue.toFixed(2) : subtotal.toFixed(2)}</span>
-                          </div>
-                          <div className="flex justify-between p-2 border-b border-black">
-                            <span className="font-semibold">GST</span>
-                            <span>{tax > 0 ? (tax / 2).toFixed(2) : '0.00'}</span>
-                          </div>
-                          <div className="flex justify-between p-2 border-b border-black">
-                            <span className="font-semibold">Total Tax</span>
-                            <span>{tax > 0 ? tax.toFixed(2) : '0.00'}</span>
-                          </div>
-                          {selectedInvoice.discount > 0 && (
-                            <div className="flex justify-between p-2 border-b border-black text-green-700 font-semibold">
-                              <span>Discount</span>
-                              <span>-₹ {selectedInvoice.discount.toFixed(2)}</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between p-3 bg-slate-100 font-bold text-sm">
-                            <span>Grand Total</span>
-                            <span className="text-red-700">₹ {grandTotal.toFixed(2)}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex-grow"></div>
-
-                      <div className="flex justify-between items-end mt-4 pt-2">
-                        {/* Customer Signature Block */}
-                        <div className="w-48 text-center flex flex-col items-center">
-                          <div className="h-12 w-full"></div>
-                          <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                            <span className="text-xs uppercase tracking-wider">Customer Signature</span>
-                          </div>
-                        </div>
-
-                        {/* Authorized Signature Block */}
-                        <div className="w-48 text-center flex flex-col items-center">
-                          <div className="h-12 w-full flex items-center justify-center">
-                            {company?.signature ? (
-                              <img 
-                                src={getSignatureUrl(company.signature)} 
-                                alt="" 
-                                className="h-12 max-h-12 object-contain" 
-                                crossOrigin="anonymous"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            ) : null}
-                          </div>
-                          <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                            <span className="text-xs uppercase tracking-wider">Authorized Signature</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <InvoiceA4Template
+                    {...templateProps}
+                    scale={modalScale}
+                  />
                 </div>
 
                 {/* Right Panel: Actions, Upload, and Details */}
@@ -1052,7 +939,7 @@ const MyInvoices = ({ isStandalone = false }) => {
                       >
                         <div className="relative aspect-[4/3] rounded-lg overflow-hidden border border-slate-200 bg-black flex items-center justify-center">
                           <img 
-                            src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5004'}${selectedInvoice.approvalPhoto}`} 
+                            src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com')}${selectedInvoice.approvalPhoto}`} 
                             alt="Approval Proof" 
                             className="max-h-full max-w-full object-contain"
                           />
@@ -1066,7 +953,7 @@ const MyInvoices = ({ isStandalone = false }) => {
                         <div className="flex items-center justify-between gap-3">
                           <button
                             type="button"
-                            onClick={() => window.open(`${import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5004'}${selectedInvoice.approvalPhoto}`, '_blank')}
+                            onClick={() => window.open(`${import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com')}${selectedInvoice.approvalPhoto}`, '_blank')}
                             className="flex-1 py-2 px-3 border border-slate-200 rounded-lg text-slate-600 text-xs font-semibold hover:bg-slate-100 transition-colors flex items-center justify-center"
                           >
                             View Fullscreen
@@ -1135,7 +1022,7 @@ const MyInvoices = ({ isStandalone = false }) => {
                     setShowPreviewModal(false);
                     setSelectedInvoice(null);
                   }}
-                  className="px-4 py-2 bg-[#DC2C2B] text-white rounded-xl text-sm font-medium hover:bg-[#B91C1C] shadow-md shadow-red-600/25 transition-colors flex items-center"
+                  className="px-4 py-2 bg-primary text-white rounded-xl text-sm font-medium hover:bg-blue-600 shadow-md shadow-primary/25 transition-colors flex items-center"
                 >
                   <Download size={16} className="mr-1.5" /> Download PDF
                 </button>
@@ -1148,252 +1035,15 @@ const MyInvoices = ({ isStandalone = false }) => {
       {/* ── Hidden off-screen template for client-side PDF generation ──────── */}
       {invoiceForPdf && (() => {
         const company = getCompanyConfig(invoiceForPdf.companyId);
-        const subtotal = invoiceForPdf.subtotal || 0;
-        const tax = invoiceForPdf.tax || 0;
-        const grandTotal = invoiceForPdf.grandTotal || 0;
-        const qtyLabel = invoiceForPdf.qtyLabel || 'Qty';
+        const templateProps = buildInvoiceTemplateProps(invoiceForPdf, company);
 
         return (
           <div style={{ position: 'fixed', left: '-9999px', top: '-9999px', width: '794px', zIndex: -9999, pointerEvents: 'none', opacity: 1, visibility: 'visible', overflow: 'visible' }}>
-            <div
+            <InvoiceA4Template
               ref={pdfTemplateRef}
-              className="w-[794px] h-[1123px] max-h-[1123px] overflow-hidden border border-black p-4 text-sm flex flex-col relative"
-              style={{ width: '794px', height: '1123px', maxHeight: '1123px', boxSizing: 'border-box', transform: 'none', margin: '0', fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif", backgroundColor: '#ffffff', color: '#000000' }}
-            >
-              <DynamicInvoiceHeader company={company} companyPhone={invoiceForPdf.companyPhone || company.phone} />
-
-              <div 
-                className="border border-black text-center py-2 mb-4 text-white"
-                style={
-                  company.name === 'THE SRI TECH ENGINEERING'
-                    ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                    : company.name === 'MBK TECHNOLOGY'
-                    ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                    : company.name === 'OPTIME'
-                    ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                    : company.name === 'WINKBENCH'
-                    ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                    : company.name === 'PAVECH'
-                    ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                    : { backgroundColor: company.themeColor || '#d60000' }
-                }
-              >
-                <h2 className="text-2xl font-bold tracking-widest">TAX INVOICE</h2>
-              </div>
-
-              <div className="grid grid-cols-2 border border-black mb-4">
-                <div className="border-r border-black">
-                  <div className="p-2 font-bold border-b border-black" style={{ backgroundColor: '#f1f5f9' }}>
-                    Invoice On (Bill To):
-                  </div>
-                  <div className="p-2 space-y-1">
-                    <p><span className="font-semibold">Name:</span> {invoiceForPdf.customerName}</p>
-                    <p><span className="font-semibold">Address:</span> {invoiceForPdf.customerAddress || 'No Address Provided'}</p>
-                    <p><span className="font-semibold">Phone:</span> {invoiceForPdf.customerPhone}</p>
-                    {Boolean(invoiceForPdf.customerIdNumber && invoiceForPdf.customerIdNumber.trim() && invoiceForPdf.customerIdNumber.trim() !== '—' && invoiceForPdf.customerIdNumber.trim() !== '-') && (
-                      <p><span className="font-semibold">GSTIN:</span> {invoiceForPdf.customerIdNumber.trim()}</p>
-                    )}
-                    <p><span className="font-semibold">Place Of Supply:</span> {invoiceForPdf.placeOfSupply || 'Tamil Nadu'}</p>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="p-2 font-bold border-b border-black" style={{ backgroundColor: '#f1f5f9' }}>
-                    Invoice Details:
-                  </div>
-                  <div className="grid grid-cols-2 p-2 gap-y-2">
-                    <p className="font-semibold">Invoice No:</p>
-                    <p>{invoiceForPdf.invoiceNumber || '—'}</p>
-
-                    <p className="font-semibold">Date:</p>
-                    <p>{formatDate(invoiceForPdf.invoiceDate || invoiceForPdf.createdAt)}</p>
-
-                    <p className="font-semibold">Time:</p>
-                    <p>{new Date(invoiceForPdf.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</p>
-                  </div>
-                </div>
-              </div>
-
-              <table className="w-full border-collapse border border-black mb-4">
-                <thead>
-                  <tr 
-                    style={
-                      company.name === 'THE SRI TECH ENGINEERING'
-                        ? { background: 'linear-gradient(to right, #dc2626, #000000)', color: '#ffffff' }
-                        : company.name === 'MBK TECHNOLOGY'
-                        ? { background: 'linear-gradient(to right, #f97316, #dc2626)', color: '#ffffff' }
-                        : company.name === 'OPTIME'
-                        ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)', color: '#ffffff' }
-                        : company.name === 'WINKBENCH'
-                        ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)', color: '#ffffff' }
-                        : company.name === 'PAVECH'
-                        ? { background: 'linear-gradient(to right, #0d9488, #16a34a)', color: '#ffffff' }
-                        : { backgroundColor: company.themeColor || '#991b1b', color: '#ffffff' }
-                    }
-                  >
-                    <th className="border border-black p-2 text-center w-10">S.No</th>
-                    <th className="border border-black p-2 text-left">Product Name</th>
-                    <th className="border border-black p-2 text-center w-16">HSN/SAC</th>
-                    <th className="border border-black p-2 text-center w-10">{qtyLabel}</th>
-                    <th className="border border-black p-2 text-center w-14">Rate</th>
-                    <th className="border border-black p-2 text-center w-16">Taxable</th>
-                    <th className="border border-black p-2 text-center w-12">GST %</th>
-                    <th className="border border-black p-2 text-center w-16">GST Amt</th>
-                    <th className="border border-black p-2 text-center w-20">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoiceForPdf.items?.map((item, index) => {
-                    const rate = Number(item.price !== undefined ? item.price : item.rate) || 0;
-                    const qty = Number(item.qty) || 1;
-                    const gstRate = Number(invoiceForPdf.taxRate || item.gstPercent) || 0;
-                    const total = (item.total && Number(item.total) > 0) ? Number(item.total) : (rate * qty);
-                    const taxable = gstRate > 0 ? Number((total / (1 + gstRate / 100)).toFixed(2)) : total;
-                    const gstAmt = Number((total - taxable).toFixed(2));
-
-                    return (
-                      <tr key={index} className="h-10">
-                        <td className="border-l border-r border-black p-2 text-center">{index + 1}</td>
-                        <td className="border-l border-r border-black p-2">{item.name}</td>
-                        <td className="border-l border-r border-black p-2 text-center">{invoiceForPdf.hsnCode || '7321'}</td>
-                        <td className="border-l border-r border-black p-2 text-center">{qty}</td>
-                        <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {rate.toFixed(2)}</td>
-                        <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {taxable.toFixed(2)}</td>
-                        <td className="border-l border-r border-black p-2 text-center">{Number(gstRate)}%</td>
-                        <td className="border-l border-r border-black p-2 text-center">{gstAmt.toFixed(2)}</td>
-                        <td className="border-l border-r border-black p-2 text-center font-medium whitespace-nowrap">₹ {total.toFixed(2)}</td>
-                      </tr>
-                    );
-                  })}
-                  {Array.from({ length: Math.max(0, Math.min(2, 3 - (invoiceForPdf.items?.length || 0))) }).map((_, idx) => (
-                    <tr key={`empty-${idx}`} className="h-7">
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="grid grid-cols-2 border border-black mb-4 flex-grow-0">
-                <div className="border-r border-black p-4 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-bold" style={{ color: '#374151' }}>Amount In Words</h3>
-                    <p className="font-semibold text-xs">{grandTotal > 0 ? numberToWords(grandTotal).toUpperCase() : ''}</p>
-                  </div>
-                  <div className="mt-6">
-                    <h3 className="text-sm font-bold mb-2" style={{ color: '#374151' }}>Bank Details</h3>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <table className="text-[10px]" style={{ borderCollapse: 'collapse', flex: 1 }}>
-                        <tbody>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Name</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.accountName || company.bankDetails?.accountName || defaultBankDetails.accountName}</td>
-                          </tr>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Bank Name</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.bankName || company.bankDetails?.bankName || defaultBankDetails.bankName}</td>
-                          </tr>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Number</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.accountNumber || company.bankDetails?.accountNumber || defaultBankDetails.accountNumber}</td>
-                          </tr>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">IFSC Code</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.ifscCode || company.bankDetails?.ifscCode || defaultBankDetails.ifscCode}</td>
-                          </tr>
-                          {(invoiceForPdf.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName) && (
-                            <tr>
-                              <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Branch Name</td>
-                              <td className="pr-2 py-0.5 align-top">:</td>
-                              <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName}</td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                      {company?.upiQr && (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', flexShrink: 0 }}>
-                          <img 
-                            src={getSignatureUrl(company.upiQr)} 
-                            alt="UPI QR Code" 
-                            style={{ width: '68px', height: '68px', objectFit: 'contain' }}
-                            crossOrigin="anonymous"
-                          />
-                          <span style={{ fontSize: '8px', fontWeight: 'bold', color: '#334155', letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: '2px' }}>Scan & Pay</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-0 text-xs">
-                  <div className="flex justify-between p-2 border-b border-black">
-                    <span className="font-semibold">Taxable Amount</span>
-                    <span>{invoiceForPdf.taxableValue > 0 ? invoiceForPdf.taxableValue.toFixed(2) : subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-black">
-                    <span className="font-semibold">GST</span>
-                    <span>{tax > 0 ? (tax / 2).toFixed(2) : '0.00'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-black">
-                    <span className="font-semibold">Total Tax</span>
-                    <span>{tax > 0 ? tax.toFixed(2) : '0.00'}</span>
-                  </div>
-                  {invoiceForPdf.discount > 0 && (
-                    <div className="flex justify-between p-2 border-b border-black font-semibold" style={{ color: '#15803d' }}>
-                      <span>Discount</span>
-                      <span>-₹ {invoiceForPdf.discount.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between p-3 font-bold text-sm" style={{ backgroundColor: '#f1f5f9' }}>
-                    <span>Grand Total</span>
-                    <span style={{ color: '#b91c1c' }}>₹ {grandTotal.toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-grow"></div>
-
-              <div className="flex justify-between items-end mt-4 pt-2">
-                {/* Customer Signature Block */}
-                <div className="w-48 text-center flex flex-col items-center">
-                  <div className="h-12 w-full"></div>
-                  <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                    <span className="text-xs uppercase tracking-wider">Customer Signature</span>
-                  </div>
-                </div>
-
-                {/* Authorized Signature Block */}
-                <div className="w-48 text-center flex flex-col items-center">
-                  <div className="h-12 w-full flex items-center justify-center">
-                    {company?.signature ? (
-                      <img 
-                        src={getSignatureUrl(company.signature)} 
-                        alt="" 
-                        className="h-12 max-h-12 object-contain" 
-                        crossOrigin="anonymous"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                    <span className="text-xs uppercase tracking-wider">Authorized Signature</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+              {...templateProps}
+              scale={1}
+            />
           </div>
         );
       })()}
@@ -1414,3 +1064,4 @@ const MyInvoices = ({ isStandalone = false }) => {
 };
 
 export default MyInvoices;
+

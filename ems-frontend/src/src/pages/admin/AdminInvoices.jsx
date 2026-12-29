@@ -1,85 +1,27 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Search,
-  Download,
-  Filter,
-  FileText,
-  CheckCircle,
-  Clock,
-  XCircle,
-  Loader2,
-  Trash2,
-  Edit2,
-  Calendar,
-  RotateCcw,
-  Plus,
-  Eye,
-  Building2,
-  Users,
-  Check,
-  X,
-  Printer,
-  Sparkles,
-  ArrowRight
-} from 'lucide-react';
+import { Search, Download, Filter, FileText, CheckCircle, Clock, XCircle, Loader2, Trash2, Edit2, Calendar, RotateCcw, Plus, Eye, Upload, Truck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import { socket } from '../../services/socket';
-import DynamicInvoiceHeader from '../../components/DynamicInvoiceHeader';
-import { companies as staticCompanies, defaultBankDetails } from '../../data/companyConfig';
+import InvoiceA4Template, { buildInvoiceTemplateProps } from '../../components/InvoiceA4Template';
+import { companies as staticCompanies } from '../../data/companyConfig';
 import { useCompany } from '../../store/CompanyContext';
+import useAuthStore from '../../store/authStore';
 
-// ── Number to Words (Indian Rupees) ─────────────────────────────
-const numberToWords = (num) => {
-  if (!num || isNaN(num)) return '';
-  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
-    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-
-  const convert = (n) => {
-    if (n < 20) return ones[n];
-    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
-    if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' and ' + convert(n % 100) : '');
-    if (n < 100000) return convert(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 ? ' ' + convert(n % 1000) : '');
-    if (n < 10000000) return convert(Math.floor(n / 100000)) + ' Lakh' + (n % 100000 ? ' ' + convert(n % 100000) : '');
-    return convert(Math.floor(n / 10000000)) + ' Crore' + (n % 10000000 ? ' ' + convert(n % 10000000) : '');
-  };
-
-  const rupees = Math.floor(num);
-  const paise = Math.round((num - rupees) * 100);
-  let result = convert(rupees) + ' Rupees';
-  if (paise > 0) result += ' and ' + convert(paise) + ' Paise';
-  return result + ' Only';
-};
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
-};
-
-const backendUrl = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5004';
-const getSignatureUrl = (sig) => {
-  if (!sig) return '';
-  if (sig.startsWith('blob:') || sig.startsWith('data:')) return sig;
-  if (sig.startsWith('http://') || sig.startsWith('https://')) return sig;
-  if (sig.startsWith('/uploads') || sig.startsWith('uploads/')) {
-    return `${backendUrl}${sig.startsWith('/') ? '' : '/'}${sig}`;
-  }
-  return import.meta.env.BASE_URL + sig.replace(/^\//, '');
-};
+const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com');
 
 const AdminInvoices = () => {
   const navigate = useNavigate();
-  const { selectedCompany, changeCompany, companies: contextCompanies } = useCompany();
+  const { selectedCompany, companies: contextCompanies } = useCompany();
   const [invoices, setInvoices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-
+  const [paymentTypeFilter, setPaymentTypeFilter] = useState('all'); // 'all' | 'prepaid' | 'cod' | 'unpaid'
+  
   // Modal Preview States
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -105,9 +47,8 @@ const AdminInvoices = () => {
   const fetchInvoices = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/invoices?type=invoice');
-      const data = Array.isArray(res.data) ? res.data : (res.data?.data || []);
-      setInvoices(data);
+      const res = await api.get('/invoices');
+      setInvoices(res.data);
     } catch {
       toast.error('Failed to load invoices');
     } finally {
@@ -147,14 +88,90 @@ const AdminInvoices = () => {
     };
   }, []);
 
+  const { user } = useAuthStore();
+  const isAdmin = user?.role?.toLowerCase() === 'admin';
+  const [reqStatuses, setReqStatuses] = useState({});
+
+  const findReqInfo = (inv, statusMap = reqStatuses) => {
+    if (!inv || !statusMap) return null;
+    const invNo = String(inv.invoiceNumber || inv.invoiceNo || '').trim();
+    if (invNo && statusMap[invNo]) return statusMap[invNo];
+    const upperNo = invNo.toUpperCase();
+    const byKey = Object.entries(statusMap).find(([k]) => String(k).trim().toUpperCase() === upperNo);
+    if (byKey) return byKey[1];
+
+    const invPhone = String(inv.customerPhone || '').replace(/\D/g, '').slice(-10);
+    const invName = String(inv.customerName || '').trim().toLowerCase();
+    if (invPhone && invName) {
+      const byCust = Object.values(statusMap).find((info) => {
+        const p = String(info?.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const n = String(info?.customerName || '').trim().toLowerCase();
+        return p === invPhone && n === invName;
+      });
+      if (byCust) return byCust;
+    }
+    return null;
+  };
+
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e?.data?.type === 'REQUIREMENT_STATUS_MAP' && e.data.statuses) {
+        setReqStatuses(e.data.statuses);
+        setInvoices(prev => prev.map(item => {
+          const remoteStage = findReqInfo(item, e.data.statuses)?.stage || '';
+          if (remoteStage && remoteStage !== (item.requirementStatus || '')) {
+            api.patch(`/invoices/${item._id}/requirement-status`, { requirementStatus: remoteStage }).catch(() => {});
+            return { ...item, requirementStatus: remoteStage };
+          }
+          return item;
+        }));
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  const handleRaiseRequirement = (inv) => {
+    const firstItem = inv.items?.[0] || {};
+    window.parent.postMessage(
+      {
+        type: 'RAISE_REQUIREMENT',
+        invoice: {
+          invoiceNumber: inv.invoiceNumber || inv.invoiceNo || '',
+          customerName: inv.customerName || inv.customer?.name || '',
+          phone: inv.customerPhone || inv.phone || inv.customer?.phone || '',
+          address: inv.customerAddress || inv.address || inv.customer?.address || '',
+          placeOfSupply: inv.placeOfSupply || 'Tamil Nadu',
+          productName: firstItem.name || firstItem.productName || '',
+          sku: firstItem.sku || firstItem.barcode || '',
+          qty: Number(firstItem.qty || firstItem.quantity || 1),
+          unitPrice: Number(firstItem.rate || firstItem.price || firstItem.unitPrice || inv.grandTotal || 0),
+        },
+      },
+      '*'
+    );
+    const invNo = inv.invoiceNumber || inv.invoiceNo || '';
+    if (invNo) {
+      setReqStatuses(prev => {
+        const next = { ...prev, [invNo]: { stage: 'Requirement' } };
+        try { localStorage.setItem('tsmg_req_statuses', JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }
+    if (inv._id) {
+      setInvoices(prev => prev.map(item => item._id === inv._id ? { ...item, requirementStatus: 'Requirement' } : item));
+      api.patch(`/invoices/${inv._id}/requirement-status`, { requirementStatus: 'Requirement' }).catch(() => {});
+    }
+    toast.success(`Sent ${inv.invoiceNumber || 'invoice'} to Raise Requirement`);
+  };
   const allCompaniesList = (contextCompanies && contextCompanies.length > 0) ? contextCompanies : Object.values(staticCompanies);
   const getCompanyConfig = (companyObjOrId) => {
     const fallback = allCompaniesList[0] || staticCompanies.smgroups || {};
     if (!companyObjOrId) return fallback;
-
+    
     let compName = '';
     let compId = '';
-
+    
     if (typeof companyObjOrId === 'object') {
       compName = companyObjOrId.name || '';
       compId = companyObjOrId._id || companyObjOrId.id || '';
@@ -162,7 +179,7 @@ const AdminInvoices = () => {
       compId = companyObjOrId;
       compName = companyObjOrId;
     }
-
+    
     if (compName) {
       const found = allCompaniesList.find(
         c => c.name?.toLowerCase() === compName.toLowerCase()
@@ -171,13 +188,13 @@ const AdminInvoices = () => {
         return typeof companyObjOrId === 'object' ? { ...found, ...companyObjOrId } : found;
       }
     }
-
+    
     const foundById = allCompaniesList.find(
-      c => (c._id && String(c._id) === String(compId)) ||
-        (c.id && String(c.id) === String(compId))
+      c => (c._id && String(c._id) === String(compId)) || 
+           (c.id && String(c.id) === String(compId))
     );
     if (foundById) return typeof companyObjOrId === 'object' ? { ...foundById, ...companyObjOrId } : foundById;
-
+    
     if (typeof companyObjOrId === 'object' && companyObjOrId.name) {
       return companyObjOrId;
     }
@@ -280,8 +297,8 @@ const AdminInvoices = () => {
     const updateModalScale = () => {
       const wrapperWidth = modalPreviewWrapperRef.current.getBoundingClientRect().width;
       const targetWidth = 794; // A4 template width
-      if (wrapperWidth < targetWidth) {
-        setModalScale((wrapperWidth - 16) / targetWidth);
+      if (wrapperWidth < targetWidth + 32) {
+        setModalScale(Math.max(0.3, (wrapperWidth - 32) / targetWidth));
       } else {
         setModalScale(1);
       }
@@ -306,7 +323,7 @@ const AdminInvoices = () => {
 
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this invoice permanently?')) return;
-
+    
     try {
       await api.delete(`/invoices/${id}`);
       toast.success('Invoice deleted successfully');
@@ -320,7 +337,7 @@ const AdminInvoices = () => {
   const handleStatusUpdate = async (id, status) => {
     const actionText = status === 'paid' ? 'approve and mark this invoice as paid' : 'cancel this invoice';
     if (!window.confirm(`Are you sure you want to ${actionText}?`)) return;
-
+    
     try {
       await api.patch(`/invoices/${id}/${status}`);
       toast.success(`Invoice successfully ${status === 'paid' ? 'marked as paid' : 'cancelled'}`);
@@ -339,10 +356,6 @@ const AdminInvoices = () => {
     if (inv.createdBy && typeof inv.createdBy === 'object' && inv.createdBy.name) {
       return inv.createdBy.name;
     }
-    if (inv.resolvedEmployeeId) {
-      const foundResolved = employees.find(e => String(e._id) === String(inv.resolvedEmployeeId));
-      if (foundResolved?.name) return foundResolved.name;
-    }
     const creatorId = typeof inv.createdBy === 'object' ? (inv.createdBy?._id || inv.createdBy?.id) : inv.createdBy;
     if (creatorId) {
       const foundInEmployees = employees.find(e => String(e._id) === String(creatorId));
@@ -350,11 +363,9 @@ const AdminInvoices = () => {
         return foundInEmployees.name;
       }
     }
-    if (inv.creatorName && inv.creatorName !== 'Admin') return inv.creatorName;
     if (inv.employeeName) return inv.employeeName;
     if (inv.staffName) return inv.staffName;
     if (inv.createdByName) return inv.createdByName;
-    if (inv.creatorName) return inv.creatorName;
     return 'Staff Member';
   };
 
@@ -370,7 +381,7 @@ const AdminInvoices = () => {
     const jan4 = new Date(year, 0, 4);
     const dayOfWeek = (jan4.getDay() + 6) % 7;
     const monWeek1 = new Date(year, 0, 4 - dayOfWeek);
-
+    
     const monday = new Date(monWeek1.getTime() + (week - 1) * 7 * 86400000);
     monday.setHours(0, 0, 0, 0);
     const sunday = new Date(monday.getTime() + 6 * 86400000);
@@ -387,12 +398,12 @@ const AdminInvoices = () => {
 
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-
+    
     const invYear = invDate.getFullYear();
     const invMonth = invDate.getMonth();
     const invDay = invDate.getDate();
     const invDateStr = `${invYear}-${pad(invMonth + 1)}-${pad(invDay)}`;
-
+    
     const todayYear = now.getFullYear();
     const todayMonth = now.getMonth();
     const todayDay = now.getDate();
@@ -469,7 +480,7 @@ const AdminInvoices = () => {
       case 'custom_date': return customDate ? `Date: ${customDate}` : 'Selected Date';
       case 'custom_week': return customWeek ? `Week: ${customWeek}` : 'Selected Week';
       case 'custom_month': return customMonth ? `Month: ${customMonth}` : 'Selected Month';
-      case 'custom_range':
+      case 'custom_range': 
         if (customStartDate && customEndDate) return `${customStartDate} to ${customEndDate}`;
         if (customStartDate) return `From ${customStartDate}`;
         if (customEndDate) return `Up to ${customEndDate}`;
@@ -479,26 +490,24 @@ const AdminInvoices = () => {
   };
 
   const filteredInvoices = invoices.filter(inv => {
-    const matchesSearch = inv.customerName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      inv.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase());
-
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch = !q || (
+      (inv.invoiceNumber || '').toLowerCase().includes(q) ||
+      (inv.customerName || '').toLowerCase().includes(q) ||
+      (inv.customerPhone || '').toLowerCase().includes(q) ||
+      (inv.placeOfSupply || '').toLowerCase().includes(q) ||
+      (inv.customerAddress || '').toLowerCase().includes(q) ||
+      (inv.courierName || '').toLowerCase().includes(q) ||
+      (inv.trackingId || '').toLowerCase().includes(q) ||
+      (Array.isArray(inv.items) && inv.items.some(item => (item.name || '').toLowerCase().includes(q)))
+    );
+    
     let matchesEmployee = true;
     if (selectedEmployeeId) {
-      const selectedEmp = employees.find(e => String(e._id) === String(selectedEmployeeId));
       const creatorId = typeof inv.createdBy === 'object' ? (inv.createdBy?._id || inv.createdBy?.id) : inv.createdBy;
-      const invCreatorName = getInvoicedByEmployee(inv).toLowerCase().trim();
-      const selectedEmpName = (selectedEmp?.name || '').toLowerCase().trim();
-
-      matchesEmployee =
-        (creatorId && String(creatorId) === String(selectedEmployeeId)) ||
-        (inv.resolvedEmployeeId && String(inv.resolvedEmployeeId) === String(selectedEmployeeId)) ||
-        (selectedEmpName && invCreatorName && invCreatorName !== 'staff member' && (
-          invCreatorName === selectedEmpName ||
-          invCreatorName.includes(selectedEmpName) ||
-          selectedEmpName.includes(invCreatorName)
-        ));
+      matchesEmployee = creatorId && String(creatorId) === String(selectedEmployeeId);
     }
-
+    
     let matchesCompany = true;
     if (selectedCompany && selectedCompany !== 'all' && selectedCompany.id !== 'all' && selectedCompany._id !== 'all') {
       const selectedCompId = String(selectedCompany._id || selectedCompany.id || '');
@@ -507,15 +516,28 @@ const AdminInvoices = () => {
       const invCompId = String(typeof inv.companyId === 'object' ? (inv.companyId?._id || inv.companyId?.id || '') : (inv.companyId || ''));
       const invCompName = (typeof inv.companyId === 'object' ? (inv.companyId?.name || '') : '').toLowerCase();
 
-      matchesCompany = !invCompId ||
-        (selectedCompId && invCompId === selectedCompId) ||
-        (invCompName && selectedCompName && invCompName === selectedCompName) ||
-        (typeof inv.companyId === 'string' && selectedCompName && inv.companyId.toLowerCase() === selectedCompName);
+      matchesCompany = !invCompId || 
+                       (selectedCompId && invCompId === selectedCompId) || 
+                       (invCompName && selectedCompName && invCompName === selectedCompName) ||
+                       (typeof inv.companyId === 'string' && selectedCompName && inv.companyId.toLowerCase() === selectedCompName);
     }
 
     const matchesDate = matchesDateFilter(inv);
+    
+    let matchesPaymentType = true;
+    if (paymentTypeFilter === 'prepaid') {
+      matchesPaymentType = (inv.paymentStatus || '').toLowerCase() === 'paid';
+    } else if (paymentTypeFilter === 'cod') {
+      matchesPaymentType = Number(inv.codAmount || 0) > 0;
+    } else if (paymentTypeFilter === 'unpaid') {
+      matchesPaymentType = (inv.paymentStatus || 'pending').toLowerCase() === 'pending';
+    } else if (paymentTypeFilter === 'gst') {
+      matchesPaymentType = Number(inv.tax || 0) > 0 || Number(inv.taxRate || 0) > 0;
+    } else if (paymentTypeFilter === 'non_gst') {
+      matchesPaymentType = Number(inv.tax || 0) <= 0 && Number(inv.taxRate || 0) <= 0;
+    }
 
-    return matchesSearch && matchesEmployee && matchesCompany && matchesDate;
+    return matchesSearch && matchesEmployee && matchesCompany && matchesDate && matchesPaymentType;
   });
 
   const handleExportCSV = () => {
@@ -563,8 +585,161 @@ const AdminInvoices = () => {
   const pendingInvoices = filteredInvoices.filter(i => i.paymentStatus === 'pending');
   const totalPendingAmount = pendingInvoices.reduce((acc, inv) => acc + (Number(inv.grandTotal) || 0), 0);
 
+  const renderInvoiceActions = (inv) => {
+    const reqInfo = findReqInfo(inv, reqStatuses);
+    const stage = reqInfo?.stage || inv.requirementStatus || '';
+    const proofUrl = reqInfo?.proofStockPhoto || reqInfo?.shippingLabelUrl || reqInfo?.proofPhoto || inv.approvalPhoto || '';
+
+    return (
+      <>
+        {(inv.paymentStatus || 'pending').toLowerCase() === 'pending' && (
+          <>
+            <label
+              className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-800 p-2 cursor-pointer"
+              title="Upload Payment Proof & Mark Paid"
+            >
+              <Upload size={17} />
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  if (!file.type.startsWith('image/')) {
+                    toast.error('Please upload an image file (PNG, JPG, JPEG, WEBP)');
+                    return;
+                  }
+                  if (file.size > 5 * 1024 * 1024) {
+                    toast.error('Photo exceeds 5MB limit');
+                    return;
+                  }
+                  const formData = new FormData();
+                  formData.append('photo', file);
+                  const toastId = toast.loading(`Uploading proof & marking ${inv.invoiceNumber} as Paid...`);
+                  try {
+                    const res = await api.post('/invoices/upload-approval-photo', formData, {
+                      headers: { 'Content-Type': 'multipart/form-data' }
+                    });
+                    const photoPath = res.data.photoPath;
+                    await api.patch(`/invoices/${inv._id}/approval-photo`, { approvalPhoto: photoPath });
+                    await api.patch(`/invoices/${inv._id}/paid`);
+                    setInvoices(prev => prev.map(item =>
+                      item._id === inv._id ? { ...item, approvalPhoto: photoPath, paymentStatus: 'paid' } : item
+                    ));
+                    toast.success(`${inv.invoiceNumber} marked as Paid with proof!`, { id: toastId });
+                  } catch (err) {
+                    toast.error(err.response?.data?.message || 'Failed to upload proof & mark as Paid', { id: toastId });
+                  }
+                }}
+              />
+            </label>
+            {isAdmin && (
+              <>
+                <button
+                  onClick={() => handleStatusUpdate(inv._id, 'paid')}
+                  className="text-green-600 hover:text-green-800 p-2"
+                  title="Approve / Mark Paid"
+                >
+                  <CheckCircle size={18} />
+                </button>
+                <button
+                  onClick={() => handleStatusUpdate(inv._id, 'cancel')}
+                  className="text-red-500 hover:text-red-700 p-2"
+                  title="Cancel Invoice"
+                >
+                  <XCircle size={18} />
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {isAdmin && (
+          <button
+            onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
+            className="text-blue-600 hover:text-blue-800 p-2"
+            title="Edit Invoice"
+          >
+            <Edit2 size={18} />
+          </button>
+        )}
+        {stage ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (proofUrl) {
+                const fullUrl = proofUrl.startsWith('http') || proofUrl.startsWith('data:')
+                  ? proofUrl
+                  : `${backendUrl}${proofUrl}`;
+                window.open(fullUrl, '_blank');
+              } else {
+                handlePreview(inv);
+              }
+            }}
+            title={proofUrl ? 'Click to view attached proof' : 'Click to view invoice details'}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md mr-1 cursor-pointer transition-opacity hover:opacity-90 ${
+              stage === 'Delivered'
+                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                : stage === 'InTransit'
+                ? 'bg-violet-600 text-white'
+                : stage === 'ReadyForPickup'
+                ? 'bg-amber-600 text-white'
+                : stage === 'ProofUploaded'
+                ? 'bg-blue-600 text-white'
+                : 'bg-orange-500 text-white'
+            }`}
+          >
+            {(stage === 'InTransit' || stage === 'ReadyForPickup' || stage === 'ProofUploaded') && <Truck size={13} />}
+            {stage === 'Delivered'
+              ? 'Delivered'
+              : stage === 'InTransit'
+              ? 'In Transit'
+              : stage === 'ReadyForPickup'
+              ? 'Ready to Pickup'
+              : stage === 'ProofUploaded'
+              ? 'Ready for Add Courier'
+              : 'Pending'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleRaiseRequirement(inv)}
+            className="px-2.5 py-1 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 mr-1 cursor-pointer"
+            title="Raise Requirement to Inventory"
+          >
+            Raise Req
+          </button>
+        )}
+        <button
+          onClick={() => handleDownload(inv)}
+          className="text-primary hover:text-blue-700 p-2"
+          title="Download PDF"
+        >
+          <Download size={18} />
+        </button>
+        <button
+          onClick={() => handlePreview(inv)}
+          className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-2 rounded-lg transition-colors inline-flex items-center"
+          title="View & Preview Invoice"
+        >
+          <Eye size={18} />
+        </button>
+        {isAdmin && (
+          <button
+            onClick={() => handleDelete(inv._id)}
+            className="text-red-500 hover:text-red-700 p-2"
+            title="Delete Invoice"
+          >
+            <Trash2 size={18} />
+          </button>
+        )}
+      </>
+    );
+  };
+
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 min-w-0 max-w-full">
       {/* PDF Generating Overlay */}
       {generatingPDF && (
         <div className="pdf-loading-overlay">
@@ -576,11 +751,23 @@ const AdminInvoices = () => {
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
         <h1 className="text-2xl font-bold text-slate-800">All Invoices</h1>
         <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={paymentTypeFilter}
+              onChange={(e) => setPaymentTypeFilter(e.target.value)}
+              className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 bg-white outline-none"
+            >
+              <option value="all">All Payments</option>
+              <option value="prepaid">Prepaid (Paid)</option>
+              <option value="cod">COD</option>
+              <option value="unpaid">Unpaid (Pending)</option>
+              <option value="gst">GST Bill</option>
+              <option value="non_gst">Non-GST Bill</option>
+            </select>
           <div className="relative flex-1 min-w-[180px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input
-              type="text"
-              placeholder="Search invoices..."
+            <input 
+              type="text" 
+              placeholder="Search by Invoice #, customer, phone, state, address, stove..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-primary focus:border-primary outline-none"
@@ -589,15 +776,15 @@ const AdminInvoices = () => {
           <button className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 flex-shrink-0">
             <Filter size={18} />
           </button>
-          <button
+          <button 
             onClick={handleExportCSV}
             className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
           >
             <Download size={18} /> Export CSV
           </button>
           <Link
-            to="/admin/invoices/new"
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#DC2C2B] text-white rounded-lg hover:bg-[#B91C1C] transition-colors shadow-sm font-semibold text-sm"
+            to="/admin/create-invoice"
+            className="flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 transition-colors shadow-sm font-semibold text-sm"
           >
             <Plus size={18} /> New Invoice
           </Link>
@@ -632,8 +819,8 @@ const AdminInvoices = () => {
             ₹{totalPaidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
           <p className="text-[11px] text-slate-500 mt-1 font-medium truncate">
-            {paidInvoices.length > 0
-              ? `${((totalPaidAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% settled`
+            {paidInvoices.length > 0 
+              ? `${((totalPaidAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% settled` 
               : 'No settled invoices'}
           </p>
         </div>
@@ -649,8 +836,8 @@ const AdminInvoices = () => {
             ₹{totalPendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
           <p className="text-[11px] text-slate-500 mt-1 font-medium truncate">
-            {pendingInvoices.length > 0
-              ? `${((totalPendingAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% pending approval`
+            {pendingInvoices.length > 0 
+              ? `${((totalPendingAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% pending approval` 
               : 'All invoices settled'}
           </p>
         </div>
@@ -662,9 +849,9 @@ const AdminInvoices = () => {
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
             <div className="flex items-center gap-2">
-              <Calendar size={16} className="text-[#DC2C2B]" />
+              <Calendar size={16} className="text-primary" />
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Filter by Date / Period:</span>
-              <span className="text-xs font-bold text-[#DC2C2B] bg-red-50 px-2.5 py-0.5 rounded-md">
+              <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md">
                 {getDateFilterLabel()}
               </span>
             </div>
@@ -703,10 +890,11 @@ const AdminInvoices = () => {
               <button
                 key={item.id}
                 onClick={() => setDateFilter(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${dateFilter === item.id
-                  ? 'bg-[#DC2C2B] text-white shadow-sm shadow-red-600/20'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  dateFilter === item.id
+                    ? 'bg-primary text-white shadow-sm shadow-primary/20'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
               >
                 {item.label}
               </button>
@@ -810,8 +998,9 @@ const AdminInvoices = () => {
           <span className="text-xs font-bold text-slate-700 uppercase tracking-wider mr-1">Filter by Employee:</span>
           <button
             onClick={() => setSelectedEmployeeId('')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${!selectedEmployeeId ? 'bg-[#DC2C2B] text-white shadow-sm shadow-red-600/20' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              !selectedEmployeeId ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
           >
             All Employees
           </button>
@@ -819,8 +1008,9 @@ const AdminInvoices = () => {
             <button
               key={emp._id}
               onClick={() => setSelectedEmployeeId(emp._id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${selectedEmployeeId === emp._id ? 'bg-[#DC2C2B] text-white shadow-sm shadow-red-600/20' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                selectedEmployeeId === emp._id ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
             >
               {emp.name}
             </button>
@@ -829,8 +1019,76 @@ const AdminInvoices = () => {
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {loading ? (
+            <div className="p-10 text-center"><Loader2 size={28} className="animate-spin text-primary inline" /></div>
+          ) : filteredInvoices.length === 0 ? (
+            <div className="p-8 text-center text-slate-500 text-sm">No invoices found.</div>
+          ) : filteredInvoices.map((inv) => (
+            <div key={inv._id} className="p-4 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <button
+                    onClick={() => handlePreview(inv)}
+                    className="font-bold text-slate-800 hover:text-primary hover:underline text-left cursor-pointer text-base"
+                  >
+                    {inv.invoiceNumber}
+                  </button>
+                  <p className="text-[11px] text-slate-500">
+                    Created by: <span className="font-semibold text-slate-700">{getInvoicedByEmployee(inv)}</span>
+                  </p>
+                  {inv.companyId && (
+                    <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mt-1">
+                      {typeof inv.companyId === 'object' ? inv.companyId.name : inv.companyId}
+                    </span>
+                  )}
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <div className="font-bold text-slate-800 text-base">₹{inv.grandTotal}</div>
+                  {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
+                    <div className="text-[10px] font-semibold text-amber-700">
+                      Adv: ₹{inv.advanceAmount || 0} | COD: ₹{inv.codAmount || 0}
+                    </div>
+                  )}
+                  <span className={`mt-1 px-2 py-0.5 text-[11px] font-semibold rounded-full inline-flex items-center ${
+                    inv.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' :
+                    inv.paymentStatus === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+                  }`}>
+                    {inv.paymentStatus === 'paid' ? <CheckCircle size={11} className="mr-1" /> :
+                     inv.paymentStatus === 'pending' ? <Clock size={11} className="mr-1" /> : <XCircle size={11} className="mr-1" />}
+                    {inv.paymentStatus}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-800 truncate">{inv.customerName}</p>
+                  <p className="text-slate-500">{inv.customerPhone}</p>
+                </div>
+                <div className="text-right text-[11px] text-slate-500 flex-shrink-0">
+                  {new Date(inv.createdAt).toLocaleString('en-IN', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-1">
+                {renderInvoiceActions(inv)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table View (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full min-w-[780px] text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
               <tr>
                 <th className="p-4 font-medium">Invoice No</th>
@@ -847,7 +1105,7 @@ const AdminInvoices = () => {
               ) : filteredInvoices.map((inv) => (
                 <tr key={inv._id} className="hover:bg-slate-50 transition-colors">
                   <td className="p-4">
-                    <button
+                    <button 
                       onClick={() => handlePreview(inv)}
                       className="font-bold text-slate-800 hover:text-primary hover:underline text-left cursor-pointer transition-colors block"
                       title="Click to view & preview invoice"
@@ -867,7 +1125,14 @@ const AdminInvoices = () => {
                     <p className="text-sm font-semibold">{inv.customerName}</p>
                     <p className="text-xs text-slate-500">{inv.customerPhone}</p>
                   </td>
-                  <td className="p-4 font-bold text-slate-800">₹{inv.grandTotal}</td>
+                  <td className="p-4 font-bold text-slate-800">
+                    <div>₹{inv.grandTotal}</div>
+                    {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
+                      <div className="text-[10px] font-semibold text-amber-700 mt-0.5">
+                        Adv: ₹{inv.advanceAmount || 0} | COD: ₹{inv.codAmount || 0}
+                      </div>
+                    )}
+                  </td>
                   <td className="p-4 text-sm text-slate-500">
                     <p className="font-medium">
                       {new Date(inv.createdAt).toLocaleString('en-IN', {
@@ -881,61 +1146,17 @@ const AdminInvoices = () => {
                     </p>
                   </td>
                   <td className="p-4">
-                    <span className={`px-2 py-1 text-xs font-semibold rounded-full flex items-center w-fit ${inv.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' :
+                    <span className={`px-2 py-1 text-xs font-semibold rounded-full flex items-center w-fit ${
+                      inv.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' : 
                       inv.paymentStatus === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
-                      }`}>
-                      {inv.paymentStatus === 'paid' ? <CheckCircle size={12} className="mr-1" /> :
-                        inv.paymentStatus === 'pending' ? <Clock size={12} className="mr-1" /> : <XCircle size={12} className="mr-1" />}
+                    }`}>
+                      {inv.paymentStatus === 'paid' ? <CheckCircle size={12} className="mr-1"/> : 
+                       inv.paymentStatus === 'pending' ? <Clock size={12} className="mr-1"/> : <XCircle size={12} className="mr-1"/>}
                       {inv.paymentStatus}
                     </span>
                   </td>
                   <td className="p-4 text-right">
-                    {inv.paymentStatus === 'pending' && (
-                      <>
-                        <button
-                          onClick={() => handleStatusUpdate(inv._id, 'paid')}
-                          className="text-green-600 hover:text-green-800 p-2"
-                          title="Approve / Mark Paid"
-                        >
-                          <CheckCircle size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleStatusUpdate(inv._id, 'cancel')}
-                          className="text-red-500 hover:text-red-700 p-2"
-                          title="Cancel Invoice"
-                        >
-                          <XCircle size={18} />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
-                      className="text-blue-600 hover:text-blue-800 p-2"
-                      title="Edit Invoice"
-                    >
-                      <Edit2 size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleDownload(inv)}
-                      className="text-primary hover:text-blue-700 p-2"
-                      title="Download PDF"
-                    >
-                      <Download size={18} />
-                    </button>
-                    <button
-                      onClick={() => handlePreview(inv)}
-                      className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-2 rounded-lg transition-colors inline-flex items-center"
-                      title="View & Preview Invoice"
-                    >
-                      <Eye size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(inv._id)}
-                      className="text-red-500 hover:text-red-700 p-2"
-                      title="Delete Invoice"
-                    >
-                      <Trash2 size={18} />
-                    </button>
+                    {renderInvoiceActions(inv)}
                   </td>
                 </tr>
               ))}
@@ -947,27 +1168,24 @@ const AdminInvoices = () => {
         </div>
       </div>
 
-      {/* ── Invoice Preview Modal (Actual Styled Layout) ───────────────── */}
+      {/* ── Invoice Preview Modal (Exact Unified Layout) ───────────────── */}
       {showPreviewModal && selectedInvoice && (() => {
         const company = getCompanyConfig(selectedInvoice.companyId) || allCompaniesList[0] || staticCompanies.smgroups || {};
-        const subtotal = selectedInvoice.subtotal || 0;
-        const tax = selectedInvoice.tax || 0;
-        const grandTotal = selectedInvoice.grandTotal || 0;
-        const qtyLabel = selectedInvoice.qtyLabel || 'Qty';
+        const templateProps = buildInvoiceTemplateProps(selectedInvoice, company);
 
         return (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+            <motion.div 
+              initial={{ scale: 0.95, opacity: 0 }} 
               animate={{ scale: 1, opacity: 1 }}
               className="bg-white rounded-2xl shadow-xl w-full max-w-4xl overflow-hidden border border-slate-100 flex flex-col max-h-[95vh]"
             >
-              <div className="bg-slate-50 px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+              <div className="bg-slate-50 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100 flex justify-between items-center">
                 <div>
                   <h3 className="font-bold text-slate-800 text-lg">Invoice Preview</h3>
                   <p className="text-xs text-slate-500">Invoice No: {selectedInvoice.invoiceNumber}</p>
                 </div>
-                <button
+                <button 
                   onClick={() => { setShowPreviewModal(false); setSelectedInvoice(null); }}
                   className="text-slate-400 hover:text-slate-600 hover:bg-slate-100 p-1.5 rounded-lg transition-colors text-xl font-bold"
                 >
@@ -976,282 +1194,26 @@ const AdminInvoices = () => {
               </div>
 
               {/* Modal Body with viewport fit scaling */}
-              <div className="p-4 overflow-y-auto flex-1 flex justify-center items-start bg-slate-100" ref={modalPreviewWrapperRef}>
-                <div
-                  style={{
-                    height: modalScale < 1 ? `${1123 * modalScale}px` : 'auto',
-                    minHeight: modalScale < 1 ? `${1123 * modalScale}px` : '1123px',
-                    width: '100%',
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'flex-start'
-                  }}
-                >
-                  <div
-                    className="w-[794px] min-h-[1123px] bg-white border border-black p-4 text-sm flex flex-col relative"
-                    style={{
-                      transform: `scale(${modalScale})`,
-                      transformOrigin: 'top center',
-                      flexShrink: 0,
-                      margin: '0 auto',
-                      boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                      fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif"
-                    }}
-                  >
-                    <DynamicInvoiceHeader company={company} companyPhone={selectedInvoice.companyPhone || company?.phone || ''} />
-
-                    <div
-                      className="border border-black text-center py-2 mb-4 text-white"
-                      style={
-                        company?.name === 'THE SRI TECH ENGINEERING'
-                          ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                          : company?.name === 'MBK TECHNOLOGY'
-                            ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                            : company?.name === 'OPTIME'
-                              ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                              : company?.name === 'WINKBENCH'
-                                ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                                : company?.name === 'PAVECH'
-                                  ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                                  : { backgroundColor: company?.themeColor || '#d60000' }
-                      }
-                    >
-                      <h2 className="text-2xl font-bold tracking-widest">TAX INVOICE</h2>
-                    </div>
-
-                    <div className="grid grid-cols-2 border border-black mb-4">
-                      <div className="border-r border-black">
-                        <div className="bg-slate-100 p-2 font-bold border-b border-black">
-                          Invoice On (Bill To):
-                        </div>
-                        <div className="p-2 space-y-1">
-                          <p><span className="font-semibold">Name:</span> {selectedInvoice.customerName}</p>
-                          <p><span className="font-semibold">Address:</span> {selectedInvoice.customerAddress || 'No Address Provided'}</p>
-                          <p><span className="font-semibold">Phone:</span> {selectedInvoice.customerPhone}</p>
-                          {Boolean(selectedInvoice.customerIdNumber && selectedInvoice.customerIdNumber.trim() && selectedInvoice.customerIdNumber.trim() !== '—' && selectedInvoice.customerIdNumber.trim() !== '-') && (
-                            <p><span className="font-semibold">GSTIN:</span> {selectedInvoice.customerIdNumber.trim()}</p>
-                          )}
-                          <p><span className="font-semibold">Place Of Supply:</span> {selectedInvoice.placeOfSupply || 'Tamil Nadu'}</p>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="bg-slate-100 p-2 font-bold border-b border-black">
-                          Invoice Details:
-                        </div>
-                        <div className="grid grid-cols-2 p-2 gap-y-2">
-                          <p className="font-semibold">Invoice No:</p>
-                          <p>{selectedInvoice.invoiceNumber || '—'}</p>
-
-                          <p className="font-semibold">Date:</p>
-                          <p>{formatDate(selectedInvoice.invoiceDate || selectedInvoice.createdAt)}</p>
-
-                          <p className="font-semibold">Time:</p>
-                          <p>{new Date(selectedInvoice.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Approval Photo Proof */}
-                    {selectedInvoice.approvalPhoto && (
-                      <div className="bg-slate-50 p-2 rounded border border-slate-200 mb-4 flex flex-col items-center">
-                        <span className="text-xs uppercase font-bold text-slate-400 mb-1">Approval Photo Proof:</span>
-                        <img
-                          src={`${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5004'}${selectedInvoice.approvalPhoto}`}
-                          alt="Approval Proof"
-                          className="max-h-36 object-contain rounded border border-slate-200 cursor-pointer"
-                          onClick={() => window.open(`${import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5004'}${selectedInvoice.approvalPhoto}`, '_blank')}
-                        />
-                      </div>
-                    )}
-
-                    <table className="w-full border-collapse border border-black mb-4">
-                      <thead>
-                        <tr
-                          className="text-white"
-                          style={
-                            company?.name === 'THE SRI TECH ENGINEERING'
-                              ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                              : company?.name === 'MBK TECHNOLOGY'
-                                ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                                : company?.name === 'OPTIME'
-                                  ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                                  : company?.name === 'WINKBENCH'
-                                    ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                                    : company?.name === 'PAVECH'
-                                      ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                                      : { backgroundColor: company?.themeColor || '#991b1b' }
-                          }
-                        >
-                          <th className="border border-black p-2 text-center w-10">S.No</th>
-                          <th className="border border-black p-2 text-left">Product Name</th>
-                          <th className="border border-black p-2 text-center w-16">HSN/SAC</th>
-                          <th className="border border-black p-2 text-center w-10">{qtyLabel}</th>
-                          <th className="border border-black p-2 text-center w-14">Rate</th>
-                          <th className="border border-black p-2 text-center w-16">Taxable</th>
-                          <th className="border border-black p-2 text-center w-12">GST %</th>
-                          <th className="border border-black p-2 text-center w-16">GST Amt</th>
-                          <th className="border border-black p-2 text-center w-20">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedInvoice.items?.map((item, index) => {
-                          const rate = Number(item.price !== undefined ? item.price : item.rate) || 0;
-                          const qty = Number(item.qty) || 1;
-                          const gstRate = Number(selectedInvoice.taxRate || item.gstPercent) || 0;
-                          const total = (item.total && Number(item.total) > 0) ? Number(item.total) : (rate * qty);
-                          const taxable = gstRate > 0 ? Number((total / (1 + gstRate / 100)).toFixed(2)) : total;
-                          const gstAmt = Number((total - taxable).toFixed(2));
-
-                          return (
-                            <tr key={index} className="h-10">
-                              <td className="border-l border-r border-black p-2 text-center">{index + 1}</td>
-                              <td className="border-l border-r border-black p-2">{item.name}</td>
-                              <td className="border-l border-r border-black p-2 text-center">{selectedInvoice.hsnCode || '7321'}</td>
-                              <td className="border-l border-r border-black p-2 text-center">{qty}</td>
-                              <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {rate.toFixed(2)}</td>
-                              <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {taxable.toFixed(2)}</td>
-                              <td className="border-l border-r border-black p-2 text-center">{Number(gstRate)}%</td>
-                              <td className="border-l border-r border-black p-2 text-center">{gstAmt.toFixed(2)}</td>
-                              <td className="border-l border-r border-black p-2 text-center font-medium whitespace-nowrap">₹ {total.toFixed(2)}</td>
-                            </tr>
-                          );
-                        })}
-                        {Array.from({ length: Math.max(0, 8 - (selectedInvoice.items?.length || 0)) }).map((_, idx) => (
-                          <tr key={`empty-${idx}`} className="h-10">
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                            <td className="border-l border-r border-black p-2"></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-
-                    <div className="grid grid-cols-2 border border-black mb-4 flex-grow-0">
-                      <div className="border-r border-black p-4 flex flex-col justify-between">
-                        <div>
-                          <h3 className="font-bold text-gray-700">Amount In Words</h3>
-                          <p className="font-semibold text-xs">{grandTotal > 0 ? numberToWords(grandTotal).toUpperCase() : ''}</p>
-                        </div>
-                        <div className="mt-6">
-                          <h3 className="text-sm font-bold text-gray-700 mb-2">Bank Details</h3>
-                          <div className="flex items-center justify-between gap-2">
-                            <table className="text-[10px] flex-1" style={{ borderCollapse: 'collapse' }}>
-                              <tbody>
-                                <tr>
-                                  <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Name</td>
-                                  <td className="pr-2 py-0.5 align-top">:</td>
-                                  <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.accountName || company.bankDetails?.accountName || defaultBankDetails.accountName}</td>
-                                </tr>
-                                <tr>
-                                  <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Bank Name</td>
-                                  <td className="pr-2 py-0.5 align-top">:</td>
-                                  <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.bankName || company.bankDetails?.bankName || defaultBankDetails.bankName}</td>
-                                </tr>
-                                <tr>
-                                  <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Number</td>
-                                  <td className="pr-2 py-0.5 align-top">:</td>
-                                  <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.accountNumber || company.bankDetails?.accountNumber || defaultBankDetails.accountNumber}</td>
-                                </tr>
-                                <tr>
-                                  <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">IFSC Code</td>
-                                  <td className="pr-2 py-0.5 align-top">:</td>
-                                  <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.ifscCode || company.bankDetails?.ifscCode || defaultBankDetails.ifscCode}</td>
-                                </tr>
-                                {(selectedInvoice.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName) && (
-                                  <tr>
-                                    <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Branch Name</td>
-                                    <td className="pr-2 py-0.5 align-top">:</td>
-                                    <td className="py-0.5 align-top">{selectedInvoice.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName}</td>
-                                  </tr>
-                                )}
-                              </tbody>
-                            </table>
-                            {company?.upiQr && (
-                              <div className="flex flex-col items-center justify-center p-1.5 bg-white border border-slate-300 rounded shadow-xs flex-shrink-0 self-center">
-                                <img
-                                  src={getSignatureUrl(company.upiQr)}
-                                  alt="UPI QR Code"
-                                  className="w-16 h-16 object-contain"
-                                  crossOrigin="anonymous"
-                                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                />
-                                <span className="text-[8px] font-bold text-slate-700 tracking-wider uppercase mt-1">Scan & Pay</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-0 text-xs">
-                        <div className="flex justify-between p-2 border-b border-black">
-                          <span className="font-semibold">Taxable Amount</span>
-                          <span>{selectedInvoice.taxableValue > 0 ? selectedInvoice.taxableValue.toFixed(2) : subtotal.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between p-2 border-b border-black">
-                          <span className="font-semibold">GST</span>
-                          <span>{tax > 0 ? (tax / 2).toFixed(2) : '0.00'}</span>
-                        </div>
-                        <div className="flex justify-between p-2 border-b border-black">
-                          <span className="font-semibold">Total Tax</span>
-                          <span>{tax > 0 ? tax.toFixed(2) : '0.00'}</span>
-                        </div>
-                        {selectedInvoice.discount > 0 && (
-                          <div className="flex justify-between p-2 border-b border-black text-green-700 font-semibold">
-                            <span>Discount</span>
-                            <span>-₹ {selectedInvoice.discount.toFixed(2)}</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between p-3 bg-slate-100 font-bold text-sm">
-                          <span>Grand Total</span>
-                          <span className="text-red-700">₹ {grandTotal.toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex-grow"></div>
-
-                    <div className="flex justify-between items-end mt-4 pt-2">
-                      {/* Customer Signature Block */}
-                      <div className="w-48 text-center flex flex-col items-center">
-                        <div className="h-12 w-full"></div>
-                        <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                          <span className="text-xs uppercase tracking-wider">Customer Signature</span>
-                        </div>
-                      </div>
-
-                      {/* Authorized Signature Block */}
-                      <div className="w-48 text-center flex flex-col items-center">
-                        <div className="h-12 w-full flex items-center justify-center">
-                          {company?.signature ? (
-                            <img
-                              src={getSignatureUrl(company.signature)}
-                              alt=""
-                              className="h-12 max-h-12 object-contain"
-                              crossOrigin="anonymous"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          ) : null}
-                        </div>
-                        <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                          <span className="text-xs uppercase tracking-wider">Authorized Signature</span>
-                        </div>
-                      </div>
-                    </div>
+              <div className="p-3 sm:p-4 overflow-y-auto flex-1 flex flex-col items-center bg-slate-100" ref={modalPreviewWrapperRef}>
+                {selectedInvoice.approvalPhoto && (
+                  <div className="w-full max-w-[794px] bg-white p-2.5 rounded-lg border border-slate-200 mb-3 flex flex-col items-center shadow-xs">
+                    <span className="text-[11px] uppercase font-bold text-slate-500 mb-1.5">Approval Photo Proof</span>
+                    <img
+                      src={`${backendUrl}${selectedInvoice.approvalPhoto}`}
+                      alt="Approval Proof"
+                      className="max-h-36 object-contain rounded border border-slate-200 cursor-pointer"
+                      onClick={() => window.open(`${backendUrl}${selectedInvoice.approvalPhoto}`, '_blank')}
+                    />
                   </div>
-                </div>
+                )}
+                <InvoiceA4Template
+                  {...templateProps}
+                  scale={modalScale}
+                />
               </div>
 
-              <div className="bg-slate-50 px-6 py-4 border-t border-slate-100 flex justify-end space-x-2">
-                <button
+              <div className="bg-slate-50 px-4 sm:px-6 py-3 sm:py-4 border-t border-slate-100 flex flex-wrap justify-end gap-2">
+                <button 
                   onClick={() => { setShowPreviewModal(false); setSelectedInvoice(null); }}
                   className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-100 transition-colors"
                 >
@@ -1259,7 +1221,7 @@ const AdminInvoices = () => {
                 </button>
                 {selectedInvoice.paymentStatus === 'pending' && (
                   <>
-                    <button
+                    <button 
                       onClick={() => {
                         handleStatusUpdate(selectedInvoice._id, 'paid');
                         setShowPreviewModal(false);
@@ -1269,7 +1231,7 @@ const AdminInvoices = () => {
                     >
                       <CheckCircle size={16} className="mr-1.5" /> Approve & Pay
                     </button>
-                    <button
+                    <button 
                       onClick={() => {
                         handleStatusUpdate(selectedInvoice._id, 'cancel');
                         setShowPreviewModal(false);
@@ -1281,13 +1243,13 @@ const AdminInvoices = () => {
                     </button>
                   </>
                 )}
-                <button
+                <button 
                   onClick={() => {
                     handleDownload(selectedInvoice);
                     setShowPreviewModal(false);
                     setSelectedInvoice(null);
                   }}
-                  className="px-4 py-2 bg-[#DC2C2B] text-white rounded-xl text-sm font-medium hover:bg-[#B91C1C] shadow-md shadow-red-600/25 transition-colors flex items-center"
+                  className="px-4 py-2 bg-primary text-white rounded-xl text-sm font-medium hover:bg-blue-600 shadow-md shadow-primary/25 transition-colors flex items-center"
                 >
                   <Download size={16} className="mr-1.5" /> Download PDF
                 </button>
@@ -1300,252 +1262,15 @@ const AdminInvoices = () => {
       {/* ── Hidden off-screen template for client-side PDF generation ──────── */}
       {invoiceForPdf && (() => {
         const company = getCompanyConfig(invoiceForPdf.companyId);
-        const subtotal = invoiceForPdf.subtotal || 0;
-        const tax = invoiceForPdf.tax || 0;
-        const grandTotal = invoiceForPdf.grandTotal || 0;
-        const qtyLabel = invoiceForPdf.qtyLabel || 'Qty';
+        const templateProps = buildInvoiceTemplateProps(invoiceForPdf, company);
 
         return (
           <div style={{ position: 'fixed', left: '-9999px', top: '-9999px', width: '794px', zIndex: -9999, pointerEvents: 'none', opacity: 1, visibility: 'visible', overflow: 'visible' }}>
-            <div
+            <InvoiceA4Template
               ref={pdfTemplateRef}
-              className="w-[794px] h-[1123px] max-h-[1123px] overflow-hidden border border-black p-4 text-sm flex flex-col justify-between relative"
-              style={{ width: '794px', height: '1123px', maxHeight: '1123px', boxSizing: 'border-box', transform: 'none', margin: '0', fontFamily: "'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif", backgroundColor: '#ffffff', color: '#000000' }}
-            >
-              <DynamicInvoiceHeader company={company} companyPhone={invoiceForPdf.companyPhone || company.phone} />
-
-              <div
-                className="border border-black text-center py-2 mb-4 text-white"
-                style={
-                  company.name === 'THE SRI TECH ENGINEERING'
-                    ? { background: 'linear-gradient(to right, #dc2626, #000000)' }
-                    : company.name === 'MBK TECHNOLOGY'
-                      ? { background: 'linear-gradient(to right, #f97316, #dc2626)' }
-                      : company.name === 'OPTIME'
-                        ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)' }
-                        : company.name === 'WINKBENCH'
-                          ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)' }
-                          : company.name === 'PAVECH'
-                            ? { background: 'linear-gradient(to right, #0d9488, #16a34a)' }
-                            : { backgroundColor: company.themeColor || '#d60000' }
-                }
-              >
-                <h2 className="text-2xl font-bold tracking-widest">TAX INVOICE</h2>
-              </div>
-
-              <div className="grid grid-cols-2 border border-black mb-4">
-                <div className="border-r border-black">
-                  <div className="p-2 font-bold border-b border-black" style={{ backgroundColor: '#f1f5f9' }}>
-                    Invoice On (Bill To):
-                  </div>
-                  <div className="p-2 space-y-1">
-                    <p><span className="font-semibold">Name:</span> {invoiceForPdf.customerName}</p>
-                    <p><span className="font-semibold">Address:</span> {invoiceForPdf.customerAddress || 'No Address Provided'}</p>
-                    <p><span className="font-semibold">Phone:</span> {invoiceForPdf.customerPhone}</p>
-                    {Boolean(invoiceForPdf.customerIdNumber && invoiceForPdf.customerIdNumber.trim() && invoiceForPdf.customerIdNumber.trim() !== '—' && invoiceForPdf.customerIdNumber.trim() !== '-') && (
-                      <p><span className="font-semibold">GSTIN:</span> {invoiceForPdf.customerIdNumber.trim()}</p>
-                    )}
-                    <p><span className="font-semibold">Place Of Supply:</span> {invoiceForPdf.placeOfSupply || 'Tamil Nadu'}</p>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="p-2 font-bold border-b border-black" style={{ backgroundColor: '#f1f5f9' }}>
-                    Invoice Details:
-                  </div>
-                  <div className="grid grid-cols-2 p-2 gap-y-2">
-                    <p className="font-semibold">Invoice No:</p>
-                    <p>{invoiceForPdf.invoiceNumber || '—'}</p>
-
-                    <p className="font-semibold">Date:</p>
-                    <p>{formatDate(invoiceForPdf.invoiceDate || invoiceForPdf.createdAt)}</p>
-
-                    <p className="font-semibold">Time:</p>
-                    <p>{new Date(invoiceForPdf.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</p>
-                  </div>
-                </div>
-              </div>
-
-              <table className="w-full border-collapse border border-black mb-4">
-                <thead>
-                  <tr
-                    style={
-                      company.name === 'THE SRI TECH ENGINEERING'
-                        ? { background: 'linear-gradient(to right, #dc2626, #000000)', color: '#ffffff' }
-                        : company.name === 'MBK TECHNOLOGY'
-                          ? { background: 'linear-gradient(to right, #f97316, #dc2626)', color: '#ffffff' }
-                          : company.name === 'OPTIME'
-                            ? { background: 'linear-gradient(to right, #1e3a8a, #3b82f6)', color: '#ffffff' }
-                            : company.name === 'WINKBENCH'
-                              ? { background: 'linear-gradient(to right, #1e3a8a, #6b7280)', color: '#ffffff' }
-                              : company.name === 'PAVECH'
-                                ? { background: 'linear-gradient(to right, #0d9488, #16a34a)', color: '#ffffff' }
-                                : { backgroundColor: company.themeColor || '#991b1b', color: '#ffffff' }
-                    }
-                  >
-                    <th className="border border-black p-2 text-center w-10">S.No</th>
-                    <th className="border border-black p-2 text-left">Product Name</th>
-                    <th className="border border-black p-2 text-center w-16">HSN/SAC</th>
-                    <th className="border border-black p-2 text-center w-10">{qtyLabel}</th>
-                    <th className="border border-black p-2 text-center w-14">Rate</th>
-                    <th className="border border-black p-2 text-center w-16">Taxable</th>
-                    <th className="border border-black p-2 text-center w-12">GST %</th>
-                    <th className="border border-black p-2 text-center w-16">GST Amt</th>
-                    <th className="border border-black p-2 text-center w-20">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoiceForPdf.items?.map((item, index) => {
-                    const rate = Number(item.price !== undefined ? item.price : item.rate) || 0;
-                    const qty = Number(item.qty) || 1;
-                    const gstRate = Number(invoiceForPdf.taxRate || item.gstPercent) || 0;
-                    const total = (item.total && Number(item.total) > 0) ? Number(item.total) : (rate * qty);
-                    const taxable = gstRate > 0 ? Number((total / (1 + gstRate / 100)).toFixed(2)) : total;
-                    const gstAmt = Number((total - taxable).toFixed(2));
-
-                    return (
-                      <tr key={index} className="h-10">
-                        <td className="border-l border-r border-black p-2 text-center">{index + 1}</td>
-                        <td className="border-l border-r border-black p-2">{item.name}</td>
-                        <td className="border-l border-r border-black p-2 text-center">{invoiceForPdf.hsnCode || '7321'}</td>
-                        <td className="border-l border-r border-black p-2 text-center">{qty}</td>
-                        <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {rate.toFixed(2)}</td>
-                        <td className="border-l border-r border-black p-2 text-center whitespace-nowrap">₹ {taxable.toFixed(2)}</td>
-                        <td className="border-l border-r border-black p-2 text-center">{Number(gstRate)}%</td>
-                        <td className="border-l border-r border-black p-2 text-center">{gstAmt.toFixed(2)}</td>
-                        <td className="border-l border-r border-black p-2 text-center font-medium whitespace-nowrap">₹ {total.toFixed(2)}</td>
-                      </tr>
-                    );
-                  })}
-                  {Array.from({ length: Math.max(0, Math.min(2, 3 - (invoiceForPdf.items?.length || 0))) }).map((_, idx) => (
-                    <tr key={`empty-${idx}`} className="h-7">
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                      <td className="border-l border-r border-black p-2"></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="grid grid-cols-2 border border-black mb-4 flex-grow-0">
-                <div className="border-r border-black p-4 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-bold" style={{ color: '#374151' }}>Amount In Words</h3>
-                    <p className="font-semibold text-xs">{grandTotal > 0 ? numberToWords(grandTotal).toUpperCase() : ''}</p>
-                  </div>
-                  <div className="mt-6">
-                    <h3 className="text-sm font-bold mb-2" style={{ color: '#374151' }}>Bank Details</h3>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                      <table className="text-[10px]" style={{ borderCollapse: 'collapse', flex: 1 }}>
-                        <tbody>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Name</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.accountName || company.bankDetails?.accountName || defaultBankDetails.accountName}</td>
-                          </tr>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Bank Name</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.bankName || company.bankDetails?.bankName || defaultBankDetails.bankName}</td>
-                          </tr>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Account Number</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.accountNumber || company.bankDetails?.accountNumber || defaultBankDetails.accountNumber}</td>
-                          </tr>
-                          <tr>
-                            <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">IFSC Code</td>
-                            <td className="pr-2 py-0.5 align-top">:</td>
-                            <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.ifscCode || company.bankDetails?.ifscCode || defaultBankDetails.ifscCode}</td>
-                          </tr>
-                          {(invoiceForPdf.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName) && (
-                            <tr>
-                              <td className="font-semibold pr-2 py-0.5 whitespace-nowrap align-top">Branch Name</td>
-                              <td className="pr-2 py-0.5 align-top">:</td>
-                              <td className="py-0.5 align-top">{invoiceForPdf.bankDetails?.branchName || company.bankDetails?.branchName || defaultBankDetails.branchName}</td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                      {company?.upiQr && (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4px', backgroundColor: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', flexShrink: 0 }}>
-                          <img
-                            src={getSignatureUrl(company.upiQr)}
-                            alt="UPI QR Code"
-                            style={{ width: '68px', height: '68px', objectFit: 'contain' }}
-                            crossOrigin="anonymous"
-                          />
-                          <span style={{ fontSize: '8px', fontWeight: 'bold', color: '#334155', letterSpacing: '0.05em', textTransform: 'uppercase', marginTop: '2px' }}>Scan & Pay</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-0 text-xs">
-                  <div className="flex justify-between p-2 border-b border-black">
-                    <span className="font-semibold">Taxable Amount</span>
-                    <span>{invoiceForPdf.taxableValue > 0 ? invoiceForPdf.taxableValue.toFixed(2) : subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-black">
-                    <span className="font-semibold">GST</span>
-                    <span>{tax > 0 ? (tax / 2).toFixed(2) : '0.00'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-black">
-                    <span className="font-semibold">Total Tax</span>
-                    <span>{tax > 0 ? tax.toFixed(2) : '0.00'}</span>
-                  </div>
-                  {invoiceForPdf.discount > 0 && (
-                    <div className="flex justify-between p-2 border-b border-black font-semibold" style={{ color: '#15803d' }}>
-                      <span>Discount</span>
-                      <span>-₹ {invoiceForPdf.discount.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between p-3 font-bold text-sm" style={{ backgroundColor: '#f1f5f9' }}>
-                    <span>Grand Total</span>
-                    <span style={{ color: '#b91c1c' }}>₹ {grandTotal.toFixed(2)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-grow"></div>
-
-              <div className="flex justify-between items-end mt-4 pt-2">
-                {/* Customer Signature Block */}
-                <div className="w-48 text-center flex flex-col items-center">
-                  <div className="h-12 w-full"></div>
-                  <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                    <span className="text-xs uppercase tracking-wider">Customer Signature</span>
-                  </div>
-                </div>
-
-                {/* Authorized Signature Block */}
-                <div className="w-48 text-center flex flex-col items-center">
-                  <div className="h-12 w-full flex items-center justify-center">
-                    {company?.signature ? (
-                      <img
-                        src={getSignatureUrl(company.signature)}
-                        alt=""
-                        className="h-12 max-h-12 object-contain"
-                        crossOrigin="anonymous"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="w-full border-t-2 border-black pt-1.5 font-bold">
-                    <span className="text-xs uppercase tracking-wider">Authorized Signature</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+              {...templateProps}
+              scale={1}
+            />
           </div>
         );
       })()}
@@ -1554,3 +1279,4 @@ const AdminInvoices = () => {
 };
 
 export default AdminInvoices;
+

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { companies as companiesConfigMap } from '../data/companyConfig';
 
 const DynamicInvoiceHeader = ({ company, companyPhone }) => {
@@ -18,7 +18,7 @@ const DynamicInvoiceHeader = ({ company, companyPhone }) => {
     if (!path) return '';
     if (path.startsWith('blob:') || path.startsWith('data:')) return path;
     if (path.startsWith('http://') || path.startsWith('https://')) return encodeURI(path);
-    const backendUrl = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5004';
+    const backendUrl = import.meta.env.VITE_API_URL?.replace('/api', '') || (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5006' : 'https://api.thesmgroups.com');
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
     if (cleanPath.startsWith('/uploads')) return `${backendUrl}${encodeURI(cleanPath)}`;
     return encodeURI(import.meta.env.BASE_URL + cleanPath.replace(/^\//, ''));
@@ -225,34 +225,40 @@ const DynamicInvoiceHeader = ({ company, companyPhone }) => {
           {renderCompanyName()}
         </h1>
 
-        {/* Address, Phone & GST Details with increased word spacing */}
+        {/* Address, Phone & GST Details matching official letterhead */}
         <div 
-          className="text-xs leading-relaxed text-slate-900 font-bold"
+          className="text-xs leading-relaxed text-slate-900"
           style={{ wordSpacing: '2px' }}
         >
-          <p className="font-bold text-slate-900 leading-normal">
-            {company.address || '2nd Floor, Om Shiva Towers, 239 Advaitha Ashram Road, Fairlands, Salem, Tamil Nadu - 636004'}
+          <p className="font-medium text-slate-800 leading-snug">
+            {company.address || (
+              <>
+                Om Shiva Towers, 2nd Floor, 239, Adhvaitha Ashram Road, Opp : New Bus Stand,<br />
+                <strong className="font-extrabold text-slate-950">Fairlands - SALEM - 636 004</strong><br />
+                TAMILNADU
+              </>
+            )}
           </p>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 mt-1.5 text-slate-900 font-bold">
+          <div className="flex flex-wrap justify-between gap-x-5 gap-y-1 mt-2 text-slate-900 font-extrabold">
             <p>
-              <span className="font-bold text-slate-900">Contact:</span>{' '}
-              <span className="font-bold text-slate-900">{companyPhone || company.phone || '+91 9488316728'}</span>
+              <span className="font-extrabold text-slate-900">GSTIN :</span>{' '}
+              <span className="font-extrabold text-slate-900">{company.gst || '33CGAPR5799F1Z1'}</span>
             </p>
             <p>
-              <span className="font-bold text-slate-900">GST:</span>{' '}
-              <span className="font-bold text-slate-900">{company.gst || '33CGAPR5799F1Z1'}</span>
+              <span className="font-extrabold text-slate-900">PHONE No :</span>{' '}
+              <span className="font-extrabold text-slate-900">{companyPhone || company.phone || '94883 16728'}</span>
             </p>
           </div>
         </div>
       </div>
 
       {/* RIGHT SIDE: Company Logo */}
-      <div className="flex items-center justify-end w-48 sm:w-56 h-full pl-2 relative overflow-hidden flex-shrink-0">
+      <div className="flex items-center justify-end w-56 sm:w-64 h-full pl-2 relative overflow-hidden flex-shrink-0">
         {logoSrc ? (
           <img
             src={logoSrc}
             alt={`${company.name} Logo`}
-            className="max-h-24 max-w-full object-contain"
+            className="max-h-28 max-w-full object-contain"
             crossOrigin={isCrossOrigin ? "anonymous" : undefined}
             onError={(e) => {
               if (!imageFailed && fallbackConfig?.logo) {
@@ -269,3 +275,4 @@ const DynamicInvoiceHeader = ({ company, companyPhone }) => {
 };
 
 export default DynamicInvoiceHeader;
+
