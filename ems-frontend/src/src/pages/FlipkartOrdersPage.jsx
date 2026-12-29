@@ -1,23 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import API from '../services/api';
 import toast from 'react-hot-toast';
+import sriTechLogo from '../assets/sri-tech-flipkart-logo.png';
+import smGroupsLogo from '../assets/sm-groups-flipkart-logo.jpg';
+import smMarkLogo from '../assets/sm_groups_logo.png';
 import {
   RefreshCw,
   Search,
   CheckCircle2,
   Clock,
   Truck,
-  XCircle,
   AlertCircle,
   Loader2,
   MapPin,
   Package,
   ShoppingBag,
-  IndianRupee,
-  RotateCcw,
-  Store,
-  Building2,
-  Users,
   Play
 } from 'lucide-react';
 
@@ -196,37 +193,58 @@ const FlipkartOrdersPage = () => {
         </div>
       </div>
 
-      {/* Connected Seller Accounts Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      {/* Connected Seller Accounts Strip (Real Brand Logos) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {accounts.map((acc) => {
           const st = accountStates[acc.key];
           const isConnected = st?.state === 'connected' || acc.orderCount > 0;
           const isPending = st?.state === 'pending_approval';
-          const AccIcon = acc.key === 'sritech' ? Building2 : acc.key === 'tsmg' ? Store : Users;
-          const iconBg =
-            acc.key === 'sritech'
-              ? 'bg-blue-50 text-[#2874F0] border-blue-100'
-              : acc.key === 'tsmg'
-              ? 'bg-sky-50 text-sky-600 border-sky-100'
-              : 'bg-indigo-50 text-indigo-600 border-indigo-100';
+          const isSelected = accountFilter === acc.key;
 
           return (
             <div
               key={acc.key}
-              className="bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-4 shadow-xs hover:shadow-sm transition flex flex-col justify-between gap-3"
+              onClick={() => setAccountFilter(isSelected ? 'all' : acc.key)}
+              className={`bg-white border rounded-2xl p-4 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-3 cursor-pointer ${
+                isSelected
+                  ? 'border-[#2874F0] ring-2 ring-blue-100'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
             >
+              {/* Top Row: Official Logo + Status Badge */}
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${iconBg}`}>
-                    <AccIcon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-slate-900 truncate">{acc.label}</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                      {acc.appName} {acc.maskedAppId ? `· ${acc.maskedAppId}` : ''}
-                    </p>
-                  </div>
+                <div className="h-12 flex items-center min-w-0">
+                  {acc.key === 'sritech' ? (
+                    <img
+                      src={sriTechLogo}
+                      alt="Sri Tech Engineering"
+                      className="h-12 w-auto max-w-[155px] object-contain"
+                    />
+                  ) : acc.key === 'sm' ? (
+                    <img
+                      src={smGroupsLogo}
+                      alt="The SM Groups"
+                      className="h-11 w-auto max-w-[175px] object-contain"
+                    />
+                  ) : (
+                    <div className="inline-flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={smMarkLogo}
+                        alt="TSMG Services"
+                        className="h-10 w-10 object-contain shrink-0"
+                      />
+                      <div className="leading-tight min-w-0">
+                        <div className="text-sm font-extrabold tracking-tight text-slate-900 truncate">
+                          TSMG SERVICES
+                        </div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+                          The SM Groups
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
+
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${
                     isConnected
@@ -256,19 +274,36 @@ const FlipkartOrdersPage = () => {
                 </span>
               </div>
 
+              {/* Account ID / App Subtitle */}
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <span className="font-bold text-slate-900">{acc.label}</span>
+                  <span className="text-slate-400 mx-1.5">·</span>
+                  <span className="text-[11px] text-slate-500">{acc.appName}</span>
+                </div>
+                {acc.maskedAppId && (
+                  <span className="text-[10px] font-mono font-semibold text-slate-500 shrink-0">
+                    {acc.maskedAppId}
+                  </span>
+                )}
+              </div>
+
               {st?.message && (
-                <p className={`text-[11px] font-medium px-2.5 py-1.5 rounded-lg border ${
-                  st.success
-                    ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200'
-                    : 'bg-amber-50/70 text-amber-900 border-amber-200'
-                }`}>
+                <p
+                  className={`text-[11px] font-medium px-2.5 py-1.5 rounded-lg border ${
+                    st.success
+                      ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200'
+                      : 'bg-amber-50/70 text-amber-900 border-amber-200'
+                  }`}
+                >
                   {st.message}
                 </p>
               )}
 
+              {/* Footer: Orders Count + Test API */}
               <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 tabular-nums">
-                  <ShoppingBag className="w-3.5 h-3.5 text-[#2874F0]" />
+                  <ShoppingBag className="w-3.5 h-3.5 text-slate-400" />
                   <span>{acc.orderCount} Orders</span>
                   {acc.lastSyncedAt && (
                     <span className="text-slate-400 font-normal">
@@ -279,7 +314,10 @@ const FlipkartOrdersPage = () => {
                 <button
                   type="button"
                   disabled={testingKey === acc.key || !acc.configured}
-                  onClick={() => handleTestAccount(acc.key)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleTestAccount(acc.key);
+                  }}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[11px] font-bold text-[#2874F0] cursor-pointer disabled:opacity-50 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-white whitespace-nowrap transition"
                 >
                   <Play className="w-3 h-3" />
@@ -291,34 +329,31 @@ const FlipkartOrdersPage = () => {
         })}
       </div>
 
-      {/* KPI Strip */}
+      {/* KPI Strip (Clean Subtle Hierarchy) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { label: 'Total Orders', value: summary.total, icon: ShoppingBag, card: 'bg-blue-50/40 border-blue-200', iconCls: 'bg-[#2874F0] text-white', valCls: 'text-slate-900' },
-          { label: 'Pending / Pack', value: summary.pending, icon: Clock, card: 'bg-amber-50/45 border-amber-200', iconCls: 'bg-amber-500 text-white', valCls: 'text-amber-800' },
-          { label: 'Dispatched', value: summary.dispatched, icon: Truck, card: 'bg-sky-50/45 border-sky-200', iconCls: 'bg-sky-600 text-white', valCls: 'text-blue-700' },
-          { label: 'Delivered', value: summary.delivered, icon: CheckCircle2, card: 'bg-emerald-50/45 border-emerald-200', iconCls: 'bg-emerald-600 text-white', valCls: 'text-emerald-700' },
-          { label: 'Cancel / Return', value: summary.cancelled, icon: RotateCcw, card: 'bg-rose-50/40 border-rose-200', iconCls: 'bg-rose-500 text-white', valCls: 'text-rose-700' },
-          { label: 'Order Value', value: formatINR(summary.totalValue), icon: IndianRupee, card: 'bg-teal-50/40 border-teal-200', iconCls: 'bg-teal-600 text-white', valCls: 'text-slate-900' }
-        ].map((kpi) => {
-          const KpiIcon = kpi.icon;
-          return (
-            <div
-              key={kpi.label}
-              className={`border rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition flex items-center gap-3 ${kpi.card}`}
-            >
-              <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 shadow-xs ${kpi.iconCls}`}>
-                <KpiIcon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-slate-600 truncate">{kpi.label}</p>
-                <p className={`text-xl font-extrabold tabular-nums leading-tight mt-0.5 truncate ${kpi.valCls}`}>
-                  {kpi.value}
-                </p>
-              </div>
+          { label: 'Total Orders', value: summary.total, card: 'bg-white border-slate-200', dot: 'bg-[#2874F0]', valCls: 'text-slate-900', lblCls: 'text-slate-600' },
+          { label: 'Pending / Pack', value: summary.pending, card: 'bg-amber-50/45 border-amber-200', dot: 'bg-amber-500', valCls: 'text-amber-800', lblCls: 'text-amber-800' },
+          { label: 'Dispatched', value: summary.dispatched, card: 'bg-blue-50/40 border-blue-200', dot: 'bg-blue-500', valCls: 'text-blue-700', lblCls: 'text-blue-800' },
+          { label: 'Delivered', value: summary.delivered, card: 'bg-emerald-50/45 border-emerald-200', dot: 'bg-emerald-500', valCls: 'text-emerald-700', lblCls: 'text-emerald-800' },
+          { label: 'Cancel / Return', value: summary.cancelled, card: 'bg-rose-50/40 border-rose-200', dot: 'bg-rose-500', valCls: 'text-rose-700', lblCls: 'text-rose-800' },
+          { label: 'Order Value', value: formatINR(summary.totalValue), card: 'bg-white border-slate-200', dot: 'bg-emerald-600', valCls: 'text-slate-900', lblCls: 'text-slate-600' }
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            className={`border rounded-2xl p-3.5 shadow-xs hover:shadow-sm transition ${kpi.card}`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className={`text-[11px] font-bold uppercase tracking-wide truncate ${kpi.lblCls}`}>
+                {kpi.label}
+              </p>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${kpi.dot}`} />
             </div>
-          );
-        })}
+            <p className={`text-2xl font-extrabold tabular-nums leading-none mt-1.5 truncate ${kpi.valCls}`}>
+              {kpi.value}
+            </p>
+          </div>
+        ))}
       </div>
 
       {/* Filters Toolbar */}
