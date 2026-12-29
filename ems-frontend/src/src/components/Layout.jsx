@@ -294,6 +294,7 @@ const Layout = ({ children }) => {
           { name: 'Invoices', path: '/employee/invoices', icon: FileText },
           { name: 'Quotations', path: '/employee/quotations', icon: FileSpreadsheet },
         ] : []),
+        { name: 'Estimations', path: '/employee/estimations', icon: Calculator },
       ]
     },
     ...((isWarehouseOrDhanush || isItTeam) ? [{
@@ -316,7 +317,6 @@ const Layout = ({ children }) => {
         { name: 'My Payslips', path: '/employee/payslips', icon: Banknote },
         { name: 'My ID Card', path: '/employee/id-card', icon: CreditCard },
         { name: 'NPC Document', path: '/employee/npc-document', icon: FileCheck },
-        { name: 'Estimations', path: '/employee/estimations', icon: Calculator },
         { name: 'Assign Team Task', path: '/employee/assign-tasks', icon: CheckSquare },
       ]
     },

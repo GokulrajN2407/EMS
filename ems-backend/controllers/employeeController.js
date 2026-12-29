@@ -746,13 +746,23 @@ export const getBillingPortalSso = async (req, res) => {
 
     const portalType = req.query.type || req.query.target || 'payslips';
 
-    // RBAC: Invoices & Quotations are only allowed for Sales, Marketing, Mechanical OR TSMG006 (Dhanush) OR Admin
+    // RBAC: Invoices & Quotations are allowed for Sales, Marketing, Mechanical, Accounts/Audit, Sam (TSMG025), Dhanush (TSMG006), Deepak (TSMG018) & Admin
     if (portalType === 'invoices' || portalType === 'quotations') {
       const dept = (user.department || '').toLowerCase();
       const desig = (user.designation || '').toLowerCase();
+      const nameLower = (user.name || '').toLowerCase();
       const staffId = (user.employeeId || user.staffId || user.customEmployeeId || '').toUpperCase();
+      const isAccountantOrSam =
+        staffId === 'TSMG025' ||
+        nameLower.includes('samaraj') ||
+        /\bsam\b/i.test(nameLower) ||
+        dept.includes('account') ||
+        dept.includes('audit') ||
+        desig.includes('account') ||
+        desig.includes('audit');
       const isAllowed =
         user.role === 'admin' ||
+        isAccountantOrSam ||
         dept.includes('sales') ||
         dept.includes('marketing') ||
         dept.includes('mechanical') ||
@@ -761,7 +771,7 @@ export const getBillingPortalSso = async (req, res) => {
         staffId === 'TSMG018';
 
       if (!isAllowed) {
-        return res.status(403).json({ message: 'Access allowed only for Sales, Marketing, Mechanical & TSMG006.' });
+        return res.status(403).json({ message: 'Access allowed only for Sales, Marketing, Mechanical, Accounts & authorized staff.' });
       }
     }
 
