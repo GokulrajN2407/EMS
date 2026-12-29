@@ -154,7 +154,7 @@ export function generateEstimationPdf(estimation, company, stream) {
 
   // BOX 1: HEADER BOX
   let y = INNER_TOP;
-  const headerH = isWideWordmarkLogo ? 120 : 112;
+  const headerH = isWideWordmarkLogo ? 128 : 112;
   drawBox(BX, y, BW, headerH, 1.05);
 
   // Inset ESTIMATION / GSTIN Box on the right
@@ -174,12 +174,13 @@ export function generateEstimationPdf(estimation, company, stream) {
   // Left: Company Logo + Bold Details
   const leftAreaW = estBoxX - BX - 18;
   if (logoSource && isWideWordmarkLogo) {
-    const maxW = nLower.includes('optime') ? 135 : 215;
+    const maxW = nLower.includes('optime') ? 160 : 255;
+    const maxH = nLower.includes('optime') ? 48 : 54;
     try {
-      doc.image(logoSource, BX + 14, y + 10, { fit: [maxW, 42] });
+      doc.image(logoSource, BX + 14, y + 10, { fit: [maxW, maxH], align: 'left', valign: 'center' });
     } catch (_) {}
     doc.font('Helvetica').fontSize(10.6).fillColor(ink);
-    let cy = y + 58;
+    let cy = y + maxH + 16;
     if (company?.address) {
       doc.text(company.address, BX + 14, cy, { width: leftAreaW, lineGap: 1.8 });
       cy = doc.y + 2.5;
@@ -195,13 +196,17 @@ export function generateEstimationPdf(estimation, company, stream) {
     let infoX = BX + 14;
     if (logoSource) {
       try {
-        doc.image(logoSource, BX + 10, y + 12, { fit: [74, headerH - 24], valign: 'center' });
-        infoX = BX + 92;
+        doc.image(logoSource, BX + 10, y + 10, {
+          fit: [82, headerH - 20],
+          align: 'center',
+          valign: 'center'
+        });
+        infoX = BX + 100;
       } catch (_) {}
     }
     const infoW = estBoxX - infoX - 8;
     doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
-      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 14, { width: infoW });
+      .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 15, { width: infoW });
     doc.font('Helvetica').fontSize(10.6).fillColor(ink);
     let iy = doc.y + 5;
     if (company?.address) {
