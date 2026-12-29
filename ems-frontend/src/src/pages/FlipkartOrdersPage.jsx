@@ -213,24 +213,24 @@ const FlipkartOrdersPage = () => {
             >
               {/* Top Row: Official Logo + Status Badge */}
               <div className="flex items-start justify-between gap-3">
-                <div className="h-14 flex items-center min-w-0">
+                <div className="h-14 flex items-center min-w-0 overflow-hidden">
                   {acc.key === 'sritech' ? (
                     <img
                       src={sriTechLogo}
                       alt="Sri Tech Engineering"
-                      className="h-13 w-auto max-w-[165px] object-contain"
+                      className="h-12 max-h-12 w-auto max-w-[160px] object-contain"
                     />
                   ) : acc.key === 'sm' ? (
                     <img
                       src={smGroupsLogo}
                       alt="The SM Groups"
-                      className="h-12 w-auto max-w-[190px] object-contain"
+                      className="h-11 max-h-11 w-auto max-w-[180px] object-contain"
                     />
                   ) : (
                     <img
                       src={tsmgServicesLogo}
                       alt="TSMG Services"
-                      className="h-13 w-auto max-w-[165px] object-contain"
+                      className="h-12 max-h-12 w-auto max-w-[160px] object-contain"
                     />
                   )}
                 </div>
