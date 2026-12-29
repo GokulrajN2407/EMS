@@ -134,11 +134,11 @@ export function generateEstimationPdf(estimation, company, stream) {
   };
 
   const drawTableHeader = (yPos) => {
-    const h = 29;
+    const h = 30;
     doc.rect(BX, yPos, BW, h).fill(subtleFill);
     drawBox(BX, yPos, BW, h, 1.05);
     let cx = BX;
-    doc.font('Helvetica-Bold').fontSize(9.8).fillColor(ink);
+    doc.font('Helvetica-Bold').fontSize(10.4).fillColor(ink);
     cols.forEach((col, i) => {
       doc.text(col.label, cx + 4, yPos + 9.5, { width: col.w - 8, align: col.align });
       if (i > 0) {
@@ -154,19 +154,19 @@ export function generateEstimationPdf(estimation, company, stream) {
 
   // BOX 1: HEADER BOX
   let y = INNER_TOP;
-  const headerH = isWideWordmarkLogo ? 114 : 106;
+  const headerH = isWideWordmarkLogo ? 120 : 112;
   drawBox(BX, y, BW, headerH, 1.05);
 
   // Inset ESTIMATION / GSTIN Box on the right
-  const estBoxW = 142;
-  const estBoxH = 52;
-  const estBoxX = BX + BW - estBoxW - 10;
-  const estBoxY = y + (headerH - estBoxH) / 2;
+  const estBoxW = 138;
+  const estBoxH = 54;
+  const estBoxX = Math.round(BX + BW - estBoxW - 10);
+  const estBoxY = Math.round(y + (headerH - estBoxH) / 2);
   doc.rect(estBoxX, estBoxY, estBoxW, estBoxH).lineWidth(1.05).strokeColor(borderCol).stroke();
-  doc.font('Helvetica-Bold').fontSize(17).fillColor(ink)
-    .text('ESTIMATION', estBoxX + 4, estBoxY + 11, { width: estBoxW - 8, align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
+    .text('ESTIMATION', estBoxX + 4, estBoxY + 12, { width: estBoxW - 8, align: 'center' });
   doc.font('Helvetica-Bold').fontSize(8.1).fillColor(bodyInk)
-    .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', estBoxX + 4, estBoxY + 34, {
+    .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', estBoxX + 4, estBoxY + 35, {
       width: estBoxW - 8,
       align: 'center'
     });
@@ -178,15 +178,15 @@ export function generateEstimationPdf(estimation, company, stream) {
     try {
       doc.image(logoSource, BX + 14, y + 10, { fit: [maxW, 42] });
     } catch (_) {}
-    doc.font('Helvetica').fontSize(9.6).fillColor(ink);
-    let cy = y + 57;
+    doc.font('Helvetica').fontSize(10.6).fillColor(ink);
+    let cy = y + 58;
     if (company?.address) {
-      doc.text(company.address, BX + 14, cy, { width: leftAreaW, lineGap: 1.6 });
-      cy = doc.y + 2;
+      doc.text(company.address, BX + 14, cy, { width: leftAreaW, lineGap: 1.8 });
+      cy = doc.y + 2.5;
     }
     if (company?.phone) {
       doc.text(`Ph: ${company.phone}`, BX + 14, cy, { width: leftAreaW });
-      cy = doc.y + 1.5;
+      cy = doc.y + 2;
     }
     if (company?.email) {
       doc.text(`Email: ${company.email}`, BX + 14, cy, { width: leftAreaW });
@@ -195,22 +195,22 @@ export function generateEstimationPdf(estimation, company, stream) {
     let infoX = BX + 14;
     if (logoSource) {
       try {
-        doc.image(logoSource, BX + 10, y + 10, { fit: [76, headerH - 20], valign: 'center' });
-        infoX = BX + 95;
+        doc.image(logoSource, BX + 10, y + 12, { fit: [74, headerH - 24], valign: 'center' });
+        infoX = BX + 92;
       } catch (_) {}
     }
     const infoW = estBoxX - infoX - 8;
     doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
       .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, y + 14, { width: infoW });
-    doc.font('Helvetica').fontSize(9.6).fillColor(ink);
-    let iy = doc.y + 4;
+    doc.font('Helvetica').fontSize(10.6).fillColor(ink);
+    let iy = doc.y + 5;
     if (company?.address) {
-      doc.text(company.address, infoX, iy, { width: infoW, lineGap: 1.6 });
-      iy = doc.y + 2;
+      doc.text(company.address, infoX, iy, { width: infoW, lineGap: 1.8 });
+      iy = doc.y + 2.5;
     }
     if (company?.phone) {
       doc.text(`Ph: ${company.phone}`, infoX, iy, { width: infoW });
-      iy = doc.y + 1.5;
+      iy = doc.y + 2;
     }
     if (company?.email) {
       doc.text(`Email: ${company.email}`, infoX, iy, { width: infoW });
@@ -265,9 +265,9 @@ export function generateEstimationPdf(estimation, company, stream) {
 
   items.forEach((item, idx) => {
     const descW = cols[1].w - 14;
-    doc.font('Helvetica').fontSize(9.3);
+    doc.font('Helvetica').fontSize(10.5);
     const textH = doc.heightOfString(String(item.description || ''), { width: descW });
-    const rowH = Math.max(28, textH + 12);
+    const rowH = Math.ceil(Math.max(30, textH + 14));
 
     if (y + rowH > tableBottomY) {
       doc.moveTo(BX, y).lineTo(BX + BW, y).lineWidth(1.05).strokeColor(borderCol).stroke();
@@ -277,7 +277,7 @@ export function generateEstimationPdf(estimation, company, stream) {
     }
 
     let cx = BX;
-    const textY = y + 9;
+    const textY = Math.round(y + 9);
     const values = [
       String(idx + 1),
       String(item.description || ''),
@@ -290,8 +290,9 @@ export function generateEstimationPdf(estimation, company, stream) {
 
     cols.forEach((col, ci) => {
       const align = ci === 1 ? 'left' : col.align;
-      doc.font('Helvetica').fontSize(9.3).fillColor(ink)
-        .text(values[ci], cx + 6, textY, { width: col.w - 12, align });
+      const drawX = Math.round(cx + 6);
+      doc.font(ci === 6 ? 'Helvetica-Bold' : 'Helvetica').fontSize(10.5).fillColor(ink)
+        .text(values[ci], drawX, textY, { width: col.w - 12, align, lineBreak: ci === 1 });
       if (ci > 0) {
         doc.moveTo(cx, y).lineTo(cx, y + rowH).lineWidth(0.95).strokeColor(borderCol).stroke();
       }
