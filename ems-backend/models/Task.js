@@ -83,6 +83,13 @@ const taskSchema = new mongoose.Schema({
   approvedAt: {
     type: Date
   },
+  labels: {
+    type: [{
+      name: { type: String, required: true, trim: true },
+      color: { type: String, default: '#2563eb' }
+    }],
+    default: []
+  },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Admin',

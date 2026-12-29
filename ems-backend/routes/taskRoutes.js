@@ -11,6 +11,7 @@ import {
   remarkTaskAttachment,
   deleteTaskAttachment,
   deleteTask,
+  bulkUpdateTaskLabels,
   getMyTasks
 } from '../controllers/taskController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
@@ -66,6 +67,8 @@ router.patch('/:id/attachment-remark', protect, adminOnly, remarkTaskAttachment)
 router.delete('/:id/attachment/:index', protect, adminOnly, deleteTaskAttachment);
 
 // Admin or Team Head routes
+router.patch('/bulk-labels', protect, adminOrTeamHead, bulkUpdateTaskLabels);
+
 router.route('/')
   .get(protect, adminOrTeamHead, getTasks)
   .post(protect, adminOrTeamHead, taskUpload.array('attachments', 10), createTask);

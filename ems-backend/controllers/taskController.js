@@ -475,6 +475,66 @@ export const deleteTask = async (req, res) => {
   }
 };
 
+// @desc    Add or remove a label on multiple selected tasks
+// @route   PATCH /api/tasks/bulk-labels
+// @access  Private/Admin or Team Head
+export const bulkUpdateTaskLabels = async (req, res) => {
+  try {
+    const { taskIds = [], action = 'add', label } = req.body || {};
+    const ids = Array.isArray(taskIds) ? taskIds.filter(Boolean) : [];
+    const labelName = String(label?.name || '').trim();
+    const labelColor = String(label?.color || '#2563eb').trim() || '#2563eb';
+
+    if (ids.length === 0) {
+      return res.status(400).json({ message: 'Please select at least one task.' });
+    }
+    if (!labelName) {
+      return res.status(400).json({ message: 'Label name is required.' });
+    }
+    if (!['add', 'remove'].includes(action)) {
+      return res.status(400).json({ message: 'Action must be add or remove.' });
+    }
+
+    const tasks = await Task.find({ _id: { $in: ids } });
+    const targetLower = labelName.toLowerCase();
+
+    let updatedCount = 0;
+    for (const task of tasks) {
+      const current = Array.isArray(task.labels) ? task.labels : [];
+      if (action === 'add') {
+        const exists = current.some((l) => String(l?.name || '').trim().toLowerCase() === targetLower);
+        if (!exists) {
+          task.labels = [...current, { name: labelName, color: labelColor }];
+          await task.save();
+          updatedCount += 1;
+        }
+      } else {
+        const filtered = current.filter((l) => String(l?.name || '').trim().toLowerCase() !== targetLower);
+        if (filtered.length !== current.length) {
+          task.labels = filtered;
+          await task.save();
+          updatedCount += 1;
+        }
+      }
+    }
+
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
+    const refreshed = await Task.find({ _id: { $in: ids } })
+      .populate('assignedTo', 'name employeeId department designation')
+      .lean();
+    const decorated = await decorateTasksForRole(refreshed, isAdmin);
+
+    return res.json({
+      success: true,
+      updatedCount,
+      tasks: decorated
+    });
+  } catch (error) {
+    console.error('Bulk Label Error:', error);
+    return res.status(500).json({ message: 'Failed to update task labels: ' + error.message });
+  }
+};
+
 // @desc    Get employee's assigned tasks (Employee view)
 // @route   GET /api/tasks/employee
 // @access  Private/Employee
