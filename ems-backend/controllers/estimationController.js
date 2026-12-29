@@ -208,6 +208,16 @@ export const updateEstimation = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not authorized to update this estimation' });
     }
 
+    const isHeadApproved =
+      estimation.teamHeadApproval?.action === 'approved' ||
+      ['pending_accounts', 'approved', 'sent'].includes(estimation.status);
+    if (!isAdmin && isHeadApproved) {
+      return res.status(403).json({
+        success: false,
+        message: 'This estimation is already approved by Team Head and cannot be edited.'
+      });
+    }
+
     const { company, client, items, validUntil, notes, terms, status } = req.body;
     if (company) estimation.company = company;
     if (client) estimation.client = client;

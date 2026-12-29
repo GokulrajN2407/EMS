@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { FileText, Plus, Trash2, Download, Building2, User, Calculator, Eye, Pencil, X, CheckCircle2, XCircle, Clock, Calendar } from 'lucide-react';
+import { FileText, Plus, Trash2, Download, Building2, User, Calculator, Eye, Pencil, X, CheckCircle2, XCircle, Clock, Calendar, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../services/api';
 
@@ -203,7 +203,15 @@ export default function EstimationPage() {
     if (companies.length > 0) setCompanyId(companies[0]._id);
   };
 
+  const isEstimationLocked = (est) =>
+    est?.teamHeadApproval?.action === 'approved' ||
+    ['pending_accounts', 'approved', 'sent'].includes(est?.status);
+
   const handleEdit = (est) => {
+    if (!perms.isAdmin && isEstimationLocked(est)) {
+      toast.error('Team Head approved estimations cannot be edited.');
+      return;
+    }
     setEditingId(est._id);
     setEditingNumber(est.estimationNumber || '');
     setCompanyId(est.company?._id || est.company || '');
@@ -642,6 +650,7 @@ export default function EstimationPage() {
                   const meta = EST_STATUS_META[est.status] || EST_STATUS_META.pending_team_head;
                   const canHeadAct = (perms.isTeamHead || perms.isAdmin) && est.status === 'pending_team_head';
                   const canAccAct = (perms.isAccountant || perms.isAdmin) && est.status === 'pending_accounts';
+                  const canEditEst = perms.isAdmin || !isEstimationLocked(est);
                   return (
                   <tr key={est._id} className="hover:bg-slate-50/70 align-top">
                     <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
@@ -702,12 +711,21 @@ export default function EstimationPage() {
                             <Clock className="w-3.5 h-3.5" /> Audit / Remark
                           </button>
                         )}
-                        <button
-                          onClick={() => handleEdit(est)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold rounded-lg cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" /> Edit
-                        </button>
+                        {canEditEst ? (
+                          <button
+                            onClick={() => handleEdit(est)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold rounded-lg cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </button>
+                        ) : (
+                          <span
+                            title="Locked after Team Head approval"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 bg-slate-50 text-slate-500 border border-slate-200 text-[11px] font-semibold rounded-lg"
+                          >
+                            <Lock className="w-3 h-3" /> Locked
+                          </span>
+                        )}
                         <button
                           onClick={() => handleViewPdf(est)}
                           disabled={loadingPdfId === est._id}
