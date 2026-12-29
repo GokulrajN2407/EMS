@@ -1,12 +1,23 @@
 import PDFDocument from 'pdfkit';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const LOGOS_DIR = path.join(__dirname, '..', 'assets', 'estimation-logos');
 
 const formatCurrency = (amount) =>
   `INR ${(Number(amount) || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   })}`;
+
+const formatNum = (amount) =>
+  (Number(amount) || 0).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 
 const formatDate = (date) => {
   if (!date) return '-';
@@ -18,31 +29,41 @@ const formatDate = (date) => {
 };
 
 /**
- * Streams a modern executive Estimation PDF styled with the selected Company's
- * logo, themeColor, and dark-navy accent bars.
+ * Resolves the highest-quality cropped local logo matching the company name,
+ * falling back to company.logo (base64 or relative file path).
  */
-export function generateEstimationPdf(estimation, company, stream) {
-  const doc = new PDFDocument({ size: 'A4', margin: 0 });
-  doc.pipe(stream);
+function resolveCompanyLogo(company) {
+  const n = String(company?.name || '').toLowerCase();
+  const pick = (file) => {
+    const p = path.join(LOGOS_DIR, file);
+    return fs.existsSync(p) ? p : null;
+  };
 
-  const navy = '#0f2942';
-  const accent = company?.themeColor || '#d60000';
-  const pageW = doc.page.width; // 595.28
-  const pageH = doc.page.height; // 841.89
+  if (n.includes('sri tech') && n.includes('engineering')) {
+    return pick('sri-tech-engineering.png');
+  }
+  if (n.includes('sri tech')) {
+    return pick('the-sri-tech.png') || pick('sri-tech-engineering.png');
+  }
+  if (n.includes('tsmg')) {
+    return pick('tsmg-services.png');
+  }
+  if (n.includes('optime')) {
+    return pick('optime.png');
+  }
+  if (n.includes('venthulir')) {
+    return pick('venthulir.png');
+  }
+  if (n.includes('sm group')) {
+    return pick('the-sm-groups.png');
+  }
 
-  // Top Header Banner (Navy + Accent)
-  doc.rect(0, 0, pageW, 92).fill('#ffffff');
-  doc.polygon([230, 0], [pageW, 0], [pageW, 92], [260, 92]).fill(navy);
-  doc.polygon([215, 0], [232, 0], [262, 92], [245, 92]).fill(accent);
-
-  // Company Logo + Name (Left)
-  let nameX = 36;
+  // Fallback to stored company.logo
   if (company?.logo) {
     try {
-      let logoSource = null;
       if (company.logo.startsWith('data:image/')) {
         const base64 = company.logo.split(',')[1];
-        if (base64) logoSource = Buffer.from(base64, 'base64');
+        if (base64) return Buffer.from(base64, 'base64');
       } else {
         const rel = company.logo.replace(/^\/+/, '');
         const candidates = [
@@ -51,127 +72,299 @@ export function generateEstimationPdf(estimation, company, stream) {
           path.join(process.cwd(), '..', 'ems-frontend', 'dist', rel)
         ];
         const found = candidates.find((p) => fs.existsSync(p));
-        if (found) logoSource = found;
-      }
-      if (logoSource) {
-        doc.image(logoSource, 34, 20, { fit: [48, 48] });
-        nameX = 90;
+        if (found) return found;
       }
     } catch (_) {}
   }
+  return null;
+}
 
-  doc.fillColor(navy).fontSize(15).font('Helvetica-Bold')
-    .text(company?.name || 'THE SM GROUPS', nameX, 30, { width: 135 });
-  if (company?.gst) {
-    doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-      .text(`GSTIN: ${company.gst}`, nameX, doc.y + 2, { width: 135 });
+/**
+ * Streams a crisp A4 "Design 3 — Traditional Framed Engineering GST Sheet"
+ * Estimation PDF styled like an authentic Tally/Zoho industrial quotation.
+ */
+export function generateEstimationPdf(estimation, company, stream) {
+  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: true });
+  doc.pipe(stream);
+
+  const pageW = doc.page.width; // 595.28
+  const pageH = doc.page.height; // 841.89
+
+  // Outer Frame Coordinates
+  const M = 28;
+  const X = M;
+  const W = pageW - M * 2; // 539.28
+  const TOP = M;
+  const BOT = pageH - M;
+
+  const ink = '#0f172a';
+  const muted = '#475569';
+  const frameStroke = '#334155';
+  const gridStroke = '#cbd5e1';
+  const headerFill = '#f1f5f9';
+  const totalFill = '#e2e8f0';
+
+  const logoSource = resolveCompanyLogo(company);
+
+  // Table Column Definitions (total = W = 539.28)
+  const cols = [
+    { key: 'sno', label: 'S.No', w: 34, align: 'center' },
+    { key: 'desc', label: 'ITEM / DESCRIPTION', w: 223.28, align: 'left' },
+    { key: 'qty', label: 'QTY', w: 42, align: 'right' },
+    { key: 'rate', label: 'RATE', w: 68, align: 'right' },
+    { key: 'disc', label: 'DISC%', w: 44, align: 'right' },
+    { key: 'tax', label: 'TAX%', w: 44, align: 'right' },
+    { key: 'total', label: 'TOTAL', w: 84, align: 'right' }
+  ];
+
+  // Helper: Draw outer page frame
+  const drawFrame = () => {
+    doc.rect(X, TOP, W, BOT - TOP).lineWidth(1).strokeColor(frameStroke).stroke();
+  };
+
+  // Helper: Draw Table Header at current Y and return next Y
+  const drawTableHeader = (yPos) => {
+    const h = 24;
+    doc.rect(X, yPos, W, h).fill(headerFill);
+    doc.moveTo(X, yPos).lineTo(X + W, yPos).lineWidth(0.8).strokeColor(frameStroke).stroke();
+    doc.moveTo(X, yPos + h).lineTo(X + W, yPos + h).lineWidth(0.8).strokeColor(frameStroke).stroke();
+
+    let cx = X;
+    doc.font('Helvetica-Bold').fontSize(7.8).fillColor(ink);
+    cols.forEach((col, i) => {
+      doc.text(col.label, cx + 6, yPos + 8, { width: col.w - 12, align: col.align });
+      if (i > 0) {
+        doc.moveTo(cx, yPos).lineTo(cx, yPos + h).lineWidth(0.6).strokeColor(gridStroke).stroke();
+      }
+      cx += col.w;
+    });
+    return yPos + h;
+  };
+
+  // --- PAGE 1 ---
+  drawFrame();
+
+  // 1. HEADER BOX (Logo + Company Info left | ESTIMATION + GSTIN right)
+  const headerH = 92;
+  const rightBoxX = X + W - 165;
+
+  // Vertical divider between left company info and right title box
+  doc.moveTo(rightBoxX, TOP).lineTo(rightBoxX, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  // Bottom divider of header box
+  doc.moveTo(X, TOP + headerH).lineTo(X + W, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+
+  let infoX = X + 14;
+  if (logoSource) {
+    try {
+      doc.image(logoSource, X + 12, TOP + 14, { fit: [78, 64], valign: 'center' });
+      infoX = X + 98;
+    } catch (_) {}
   }
 
-  // Contact Info inside Navy Banner (Right)
-  doc.fillColor('#ffffff').fontSize(8).font('Helvetica');
-  if (company?.phone) doc.text(`Ph: ${company.phone}`, 275, 22, { width: 290 });
-  if (company?.email) doc.text(`Email: ${company.email}`, 275, 36, { width: 290 });
-  if (company?.address) doc.text(company.address, 275, 50, { width: 290 });
+  const companyInfoW = rightBoxX - infoX - 10;
+  doc.font('Helvetica-Bold').fontSize(12.5).fillColor(ink)
+    .text(String(company?.name || 'THE SM GROUPS').toUpperCase(), infoX, TOP + 18, { width: companyInfoW });
 
-  // Metadata Row
-  let y = 114;
-  doc.fillColor(accent).fontSize(8.5).font('Helvetica-Bold').text('PREPARED FOR', 40, y);
-  doc.fillColor(navy).fontSize(11).font('Helvetica-Bold').text(estimation.client?.name || '-', 40, y + 13, { width: 180 });
-  doc.fillColor('#475569').fontSize(8.5).font('Helvetica');
-  if (estimation.client?.company) doc.text(estimation.client.company, 40, doc.y + 2, { width: 180 });
-  if (estimation.client?.address) doc.text(estimation.client.address, 40, doc.y + 2, { width: 180 });
+  doc.font('Helvetica').fontSize(7.8).fillColor(muted);
+  let infoY = doc.y + 3;
+  if (company?.address) {
+    doc.text(company.address, infoX, infoY, { width: companyInfoW, lineGap: 1.5 });
+    infoY = doc.y + 2;
+  }
+  const contactParts = [];
+  if (company?.phone) contactParts.push(`Ph: ${company.phone}`);
+  if (company?.email) contactParts.push(`Email: ${company.email}`);
+  if (contactParts.length > 0) {
+    doc.text(contactParts.join('  |  '), infoX, infoY, { width: companyInfoW, lineGap: 1.5 });
+  }
 
-  doc.fillColor(navy).fontSize(20).font('Helvetica-Bold')
-    .text('ESTIMATION', 210, y + 4, { width: 175, align: 'center' });
+  // Right Box: ESTIMATION + GSTIN
+  doc.rect(rightBoxX, TOP, 165, headerH).fill('#f8fafc');
+  doc.moveTo(rightBoxX, TOP).lineTo(rightBoxX, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  doc.moveTo(rightBoxX, TOP + headerH).lineTo(X + W, TOP + headerH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  doc.font('Helvetica-Bold').fontSize(17.5).fillColor(ink)
+    .text('ESTIMATION', rightBoxX + 8, TOP + 24, { width: 149, align: 'center' });
+  doc.moveTo(rightBoxX + 26, TOP + 48).lineTo(rightBoxX + 139, TOP + 48).lineWidth(0.8).strokeColor('#94a3b8').stroke();
+  doc.font('Helvetica-Bold').fontSize(7.8).fillColor(muted)
+    .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', rightBoxX + 8, TOP + 56, {
+      width: 149,
+      align: 'center'
+    });
 
-  doc.fillColor('#475569').fontSize(8.5).font('Helvetica')
-    .text(`Est. No : ${estimation.estimationNumber}`, 395, y + 2, { width: 160, align: 'right' })
-    .text(`Date : ${formatDate(estimation.createdAt)}`, 395, y + 16, { width: 160, align: 'right' })
-    .text(`Valid Until : ${formatDate(estimation.validUntil)}`, 395, y + 30, { width: 160, align: 'right' });
+  // 2. METADATA 2-COLUMN BOX (Prepared For | Estimate Details)
+  let y = TOP + headerH;
+  const metaMidX = X + W * 0.56;
 
-  y = Math.max(doc.y, y + 54) + 18;
+  // Measure height dynamically
+  const clientLines = [
+    estimation.client?.name || '-',
+    estimation.client?.company || '',
+    estimation.client?.address || ''
+  ].filter(Boolean);
 
-  // Two-tone Table Header
-  doc.rect(40, y, 250, 24).fill(navy);
-  doc.rect(290, y, 265, 24).fill(accent);
-  doc.fillColor('#ffffff').fontSize(8.5).font('Helvetica-Bold');
-  doc.text('ITEM / DESCRIPTION', 48, y + 7, { width: 235 });
-  doc.text('QTY', 295, y + 7, { width: 35, align: 'right' });
-  doc.text('RATE', 335, y + 7, { width: 65, align: 'right' });
-  doc.text('DISC%', 405, y + 7, { width: 40, align: 'right' });
-  doc.text('TAX%', 448, y + 7, { width: 38, align: 'right' });
-  doc.text('TOTAL', 490, y + 7, { width: 58, align: 'right' });
+  const estMetaRows = [
+    ['Est. No', `:  ${estimation.estimationNumber || '-'}`],
+    ['Date', `:  ${formatDate(estimation.createdAt)}`],
+    ['Valid Until', `:  ${formatDate(estimation.validUntil)}`]
+  ];
 
-  y += 24;
+  const metaH = Math.max(66, 28 + clientLines.length * 13);
+  doc.moveTo(metaMidX, y).lineTo(metaMidX, y + metaH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  doc.moveTo(X, y + metaH).lineTo(X + W, y + metaH).lineWidth(0.8).strokeColor(frameStroke).stroke();
 
-  // Table Rows
-  doc.font('Helvetica').fontSize(8.5);
-  (estimation.items || []).forEach((item, idx) => {
-    if (y > 670) {
+  // Left: Prepared For
+  doc.font('Helvetica-Bold').fontSize(7.5).fillColor(muted)
+    .text('PREPARED FOR', X + 14, y + 10);
+  doc.font('Helvetica-Bold').fontSize(10.5).fillColor(ink)
+    .text(clientLines[0] || '-', X + 14, y + 22, { width: metaMidX - X - 26 });
+  doc.font('Helvetica').fontSize(8.2).fillColor(muted);
+  clientLines.slice(1).forEach((line) => {
+    doc.text(line, X + 14, doc.y + 2, { width: metaMidX - X - 26 });
+  });
+
+  // Right: Estimate Details
+  let my = y + 13;
+  estMetaRows.forEach(([k, v]) => {
+    doc.font('Helvetica-Bold').fontSize(8.2).fillColor(muted)
+      .text(k, metaMidX + 14, my, { width: 65 });
+    doc.font('Helvetica-Bold').fontSize(8.4).fillColor(ink)
+      .text(v, metaMidX + 78, my, { width: X + W - metaMidX - 90 });
+    my += 16;
+  });
+
+  y += metaH;
+
+  // 3. FULL-GRID ITEMS TABLE
+  y = drawTableHeader(y);
+
+  const items = Array.isArray(estimation.items) ? estimation.items : [];
+  const footerReserve = 185; // space for Bank/Totals box + Signature box
+
+  items.forEach((item, idx) => {
+    const descW = cols[1].w - 12;
+    doc.font('Helvetica').fontSize(8.4);
+    const textH = doc.heightOfString(String(item.description || ''), { width: descW });
+    const rowH = Math.max(24, textH + 11);
+
+    if (y + rowH > BOT - footerReserve) {
       doc.addPage();
-      y = 40;
+      drawFrame();
+      y = drawTableHeader(TOP);
     }
-    const rowH = Math.max(22, doc.heightOfString(item.description || '', { width: 235 }) + 10);
-    doc.rect(40, y, 515, rowH).fill(idx % 2 === 0 ? '#f8fafc' : '#ffffff');
-    doc.fillColor('#0f172a');
-    doc.text(item.description || '', 48, y + 6, { width: 235 });
-    doc.text(String(item.quantity ?? 0), 295, y + 6, { width: 35, align: 'right' });
-    doc.text((Number(item.unitPrice) || 0).toFixed(2), 335, y + 6, { width: 65, align: 'right' });
-    doc.text(`${item.discountPercent ?? 0}%`, 405, y + 6, { width: 40, align: 'right' });
-    doc.text(`${item.taxPercent ?? 0}%`, 448, y + 6, { width: 38, align: 'right' });
-    doc.font('Helvetica-Bold').text((Number(item.lineTotal) || 0).toFixed(2), 490, y + 6, { width: 58, align: 'right' });
-    doc.font('Helvetica');
+
+    // Subtle alternating row tint
+    if (idx % 2 === 1) {
+      doc.rect(X, y, W, rowH).fill('#fafbfc');
+    }
+
+    let cx = X;
+    const textY = y + 7;
+    const values = [
+      String(idx + 1),
+      String(item.description || ''),
+      String(item.quantity ?? 0),
+      formatNum(item.unitPrice),
+      `${item.discountPercent ?? 0}%`,
+      `${item.taxPercent ?? 0}%`,
+      formatNum(item.lineTotal)
+    ];
+
+    cols.forEach((col, ci) => {
+      doc.font(ci === 6 ? 'Helvetica-Bold' : 'Helvetica')
+        .fontSize(8.3)
+        .fillColor(ci === 0 ? muted : ink)
+        .text(values[ci], cx + 6, textY, { width: col.w - 12, align: col.align });
+      if (ci > 0) {
+        doc.moveTo(cx, y).lineTo(cx, y + rowH).lineWidth(0.6).strokeColor(gridStroke).stroke();
+      }
+      cx += col.w;
+    });
+
+    doc.moveTo(X, y + rowH).lineTo(X + W, y + rowH).lineWidth(0.6).strokeColor(gridStroke).stroke();
     y += rowH;
   });
 
-  y += 16;
+  // Stretch clean empty vertical column rules down to summary box for authentic Tally/GST sheet look
+  const summaryBoxH = 98;
+  const sigBoxH = 74;
+  const summaryTopY = BOT - sigBoxH - summaryBoxH;
 
-  // Bank Details (Left) & Totals (Right)
-  const leftBlockY = y;
-  if (company?.bankDetails?.bankName || company?.bankDetails?.accountNumber) {
-    const b = company.bankDetails;
-    doc.fillColor(navy).fontSize(9).font('Helvetica-Bold').text('BANK / PAYMENT DETAILS', 40, leftBlockY);
-    doc.fillColor('#475569').fontSize(8).font('Helvetica')
-      .text(`A/C Name: ${b.accountName || company.name}`, 40, doc.y + 3)
-      .text(`Bank: ${b.bankName || '-'} | Branch: ${b.branchName || '-'}`, 40, doc.y + 2)
-      .text(`A/C No: ${b.accountNumber || '-'} | IFSC: ${b.ifscCode || '-'}`, 40, doc.y + 2);
+  if (y < summaryTopY) {
+    let cx = X;
+    cols.forEach((col, ci) => {
+      if (ci > 0) {
+        doc.moveTo(cx, y).lineTo(cx, summaryTopY).lineWidth(0.5).strokeColor('#e2e8f0').stroke();
+      }
+      cx += col.w;
+    });
   }
 
-  let sumY = leftBlockY;
-  doc.fillColor('#475569').fontSize(8.5).font('Helvetica')
-    .text('Subtotal', 355, sumY, { width: 90, align: 'right' })
-    .fillColor('#0f172a').text(formatCurrency(estimation.subtotal), 450, sumY, { width: 100, align: 'right' });
-  sumY += 16;
-  doc.fillColor('#475569').text('Discount', 355, sumY, { width: 90, align: 'right' })
-    .fillColor('#0f172a').text(`- ${formatCurrency(estimation.discountTotal)}`, 450, sumY, { width: 100, align: 'right' });
-  sumY += 16;
-  doc.fillColor('#475569').text('Tax (GST)', 355, sumY, { width: 90, align: 'right' })
-    .fillColor('#0f172a').text(formatCurrency(estimation.taxTotal), 450, sumY, { width: 100, align: 'right' });
-  sumY += 20;
+  // 4. BOTTOM 2-COLUMN SUMMARY BOX (Bank Details left | Totals right)
+  const sumY = Math.max(y, summaryTopY);
+  const sumMidX = X + W - 210;
 
-  doc.rect(355, sumY, 95, 24).fill(navy);
-  doc.rect(450, sumY, 105, 24).fill(accent);
-  doc.fillColor('#ffffff').fontSize(9.5).font('Helvetica-Bold')
-    .text('GRAND TOTAL', 360, sumY + 7, { width: 85, align: 'center' })
-    .text(formatCurrency(estimation.grandTotal), 452, sumY + 7, { width: 98, align: 'right' });
+  doc.moveTo(X, sumY).lineTo(X + W, sumY).lineWidth(0.9).strokeColor(frameStroke).stroke();
+  doc.moveTo(sumMidX, sumY).lineTo(sumMidX, sumY + summaryBoxH).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  doc.moveTo(X, sumY + summaryBoxH).lineTo(X + W, sumY + summaryBoxH).lineWidth(0.9).strokeColor(frameStroke).stroke();
 
-  // Signature Blocks
-  const sigY = 710;
-  doc.moveTo(40, sigY).lineTo(220, sigY).strokeColor('#94a3b8').lineWidth(0.8).stroke();
-  doc.fillColor(navy).fontSize(9).font('Helvetica-Bold')
-    .text('Team Head Signature', 40, sigY + 6, { width: 180, align: 'center' });
-  doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-    .text('Authorized Signatory', 40, sigY + 18, { width: 180, align: 'center' });
+  // Left: Bank / Payment Details
+  doc.font('Helvetica-Bold').fontSize(8).fillColor(ink)
+    .text('BANK / PAYMENT DETAILS', X + 14, sumY + 12);
+  doc.font('Helvetica').fontSize(8).fillColor(muted);
+  if (company?.bankDetails?.bankName || company?.bankDetails?.accountNumber) {
+    const b = company.bankDetails;
+    doc.text(`A/C Name :  ${b.accountName || company.name}`, X + 14, sumY + 26, { width: sumMidX - X - 26 });
+    doc.text(`Bank         :  ${b.bankName || '-'}  |  Branch: ${b.branchName || '-'}`, X + 14, doc.y + 3, { width: sumMidX - X - 26 });
+    doc.text(`A/C No     :  ${b.accountNumber || '-'}  |  IFSC: ${b.ifscCode || '-'}`, X + 14, doc.y + 3, { width: sumMidX - X - 26 });
+  } else {
+    doc.text('Bank details not configured.', X + 14, sumY + 26);
+  }
 
-  doc.moveTo(355, sigY).lineTo(555, sigY).strokeColor('#94a3b8').lineWidth(0.8).stroke();
-  doc.fillColor(navy).fontSize(9).font('Helvetica-Bold')
-    .text('Accounts Team Head Signature', 355, sigY + 6, { width: 200, align: 'center' });
-  doc.fillColor('#64748b').fontSize(7.5).font('Helvetica')
-    .text('Approved By', 355, sigY + 18, { width: 200, align: 'center' });
+  // Right: Totals Stack
+  let ty = sumY + 11;
+  const drawTotalRow = (label, val, bold = false) => {
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica')
+      .fontSize(bold ? 9 : 8.4)
+      .fillColor(bold ? ink : muted)
+      .text(label, sumMidX + 12, ty, { width: 82, align: 'left' });
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica')
+      .fontSize(bold ? 9.5 : 8.4)
+      .fillColor(ink)
+      .text(val, sumMidX + 94, ty, { width: 104, align: 'right' });
+    ty += 18;
+  };
 
-  // Bottom Footer Bar
-  doc.rect(0, pageH - 28, pageW * 0.55, 28).fill(navy);
-  doc.rect(pageW * 0.55, pageH - 28, pageW * 0.45, 28).fill(accent);
+  drawTotalRow('Subtotal', formatCurrency(estimation.subtotal));
+  drawTotalRow('Discount', `- ${formatCurrency(estimation.discountTotal)}`);
+  drawTotalRow('Tax (GST)', formatCurrency(estimation.taxTotal));
+
+  // Grand Total Shaded Row
+  const gtY = sumY + summaryBoxH - 28;
+  doc.rect(sumMidX + 0.5, gtY, 209, 27.5).fill(totalFill);
+  doc.moveTo(sumMidX, gtY).lineTo(X + W, gtY).lineWidth(0.8).strokeColor(frameStroke).stroke();
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(ink)
+    .text('GRAND TOTAL', sumMidX + 12, gtY + 9, { width: 82, align: 'left' });
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(ink)
+    .text(formatCurrency(estimation.grandTotal), sumMidX + 94, gtY + 8, { width: 104, align: 'right' });
+
+  // 5. SIGNATURE BOX (2 Equal Columns)
+  const sigTopY = sumY + summaryBoxH;
+  const sigMidX = X + W / 2;
+  doc.moveTo(sigMidX, sigTopY).lineTo(sigMidX, BOT).lineWidth(0.8).strokeColor(frameStroke).stroke();
+
+  // Left signature
+  doc.moveTo(X + 46, BOT - 30).lineTo(sigMidX - 46, BOT - 30).lineWidth(0.7).strokeColor('#64748b').stroke();
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor(ink)
+    .text('Team Head Signature', X + 10, BOT - 25, { width: W / 2 - 20, align: 'center' });
+  doc.font('Helvetica').fontSize(7.5).fillColor(muted)
+    .text('Authorized Signatory', X + 10, BOT - 13, { width: W / 2 - 20, align: 'center' });
+
+  // Right signature
+  doc.moveTo(sigMidX + 46, BOT - 30).lineTo(X + W - 46, BOT - 30).lineWidth(0.7).strokeColor('#64748b').stroke();
+  doc.font('Helvetica-Bold').fontSize(8.5).fillColor(ink)
+    .text('Accounts Team Head Signature', sigMidX + 10, BOT - 25, { width: W / 2 - 20, align: 'center' });
+  doc.font('Helvetica').fontSize(7.5).fillColor(muted)
+    .text('Approved By', sigMidX + 10, BOT - 13, { width: W / 2 - 20, align: 'center' });
 
   doc.end();
 }
