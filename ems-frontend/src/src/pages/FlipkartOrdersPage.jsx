@@ -3,7 +3,7 @@ import API from '../services/api';
 import toast from 'react-hot-toast';
 import sriTechLogo from '../assets/sri-tech-flipkart-logo.png';
 import smGroupsLogo from '../assets/sm-groups-flipkart-logo.jpg';
-import smMarkLogo from '../assets/sm_groups_logo.png';
+import tsmgServicesLogo from '../assets/tsmg-services-flipkart-logo.jpg';
 import {
   RefreshCw,
   Search,
@@ -213,35 +213,25 @@ const FlipkartOrdersPage = () => {
             >
               {/* Top Row: Official Logo + Status Badge */}
               <div className="flex items-start justify-between gap-3">
-                <div className="h-12 flex items-center min-w-0">
+                <div className="h-14 flex items-center min-w-0">
                   {acc.key === 'sritech' ? (
                     <img
                       src={sriTechLogo}
                       alt="Sri Tech Engineering"
-                      className="h-12 w-auto max-w-[155px] object-contain"
+                      className="h-13 w-auto max-w-[165px] object-contain"
                     />
                   ) : acc.key === 'sm' ? (
                     <img
                       src={smGroupsLogo}
                       alt="The SM Groups"
-                      className="h-11 w-auto max-w-[175px] object-contain"
+                      className="h-12 w-auto max-w-[190px] object-contain"
                     />
                   ) : (
-                    <div className="inline-flex items-center gap-2.5 min-w-0">
-                      <img
-                        src={smMarkLogo}
-                        alt="TSMG Services"
-                        className="h-10 w-10 object-contain shrink-0"
-                      />
-                      <div className="leading-tight min-w-0">
-                        <div className="text-sm font-extrabold tracking-tight text-slate-900 truncate">
-                          TSMG SERVICES
-                        </div>
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">
-                          The SM Groups
-                        </div>
-                      </div>
-                    </div>
+                    <img
+                      src={tsmgServicesLogo}
+                      alt="TSMG Services"
+                      className="h-13 w-auto max-w-[165px] object-contain"
+                    />
                   )}
                 </div>
 
