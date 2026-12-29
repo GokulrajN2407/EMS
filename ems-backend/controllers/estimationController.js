@@ -45,11 +45,37 @@ const isTeamHeadUser = async (user) => {
   return false;
 };
 
-const buildEstimationNumber = async () => {
+const getCompanyEstPrefix = (company) => {
+  const n = String(company?.name || '').trim().toLowerCase();
+  if (!n) return '';
+  if (n.includes('sri tech') && n.includes('engineering')) return 'STE';
+  if (n.includes('sri tech')) return 'TST';
+  if (n.includes('tsmg')) return 'TSMG';
+  if (n.includes('sm group')) return 'SMG';
+  if (n.includes('optime')) return 'OPT';
+  if (n.includes('venthulir')) return 'VEN';
+
+  const cleaned = String(company?.name || '')
+    .toUpperCase()
+    .replace(/^THE\s+/, '')
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return words.map((w) => w[0]).join('').slice(0, 4);
+  }
+  return cleaned.slice(0, 3) || 'CMP';
+};
+
+const buildEstimationNumber = async (companyDoc = null) => {
   const now = new Date();
-  const prefix = `EST-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-`;
-  const latest = await Estimation.findOne({ estimationNumber: new RegExp(`^${prefix}`) })
-    .sort({ createdAt: -1 })
+  const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const companyCode = getCompanyEstPrefix(companyDoc);
+  const prefix = companyCode ? `${companyCode}-EST-${ym}-` : `EST-${ym}-`;
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  const latest = await Estimation.findOne({ estimationNumber: new RegExp(`^${escapedPrefix}`) })
+    .sort({ estimationNumber: -1 })
     .select('estimationNumber')
     .lean();
 
@@ -64,8 +90,10 @@ const buildEstimationNumber = async () => {
 
 export const getNextEstimationNumber = async (req, res) => {
   try {
-    const nextNumber = await buildEstimationNumber();
-    res.json({ success: true, estimationNumber: nextNumber });
+    const companyId = req.query.company || req.query.companyId || '';
+    const companyDoc = companyId ? await Company.findById(companyId).lean() : null;
+    const nextNumber = await buildEstimationNumber(companyDoc);
+    res.json({ success: true, estimationNumber: nextNumber, prefix: getCompanyEstPrefix(companyDoc) });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -88,7 +116,7 @@ export const createEstimation = async (req, res) => {
     }
 
     const totals = calculateEstimationTotals(items);
-    const estimationNumber = req.body.estimationNumber || (await buildEstimationNumber());
+    const estimationNumber = req.body.estimationNumber || (await buildEstimationNumber(companyDoc));
 
     // Every new estimation starts at Team Head Approval stage
     const initialStatus = 'pending_team_head';
