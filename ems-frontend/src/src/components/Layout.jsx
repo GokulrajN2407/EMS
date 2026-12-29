@@ -2,6 +2,7 @@ import React, { useContext, useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import API from '../services/api';
+import toast from 'react-hot-toast';
 import { 
   Users, 
   CheckSquare, 
@@ -60,8 +61,51 @@ const Layout = ({ children }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [pendingSummary, setPendingSummary] = useState({ total: 0, leaves: 0, expenses: 0, complaints: 0, attendance: 0, npc: 0 });
   const [pendingForwards, setPendingForwards] = useState([]);
+  const [pendingEstAccounts, setPendingEstAccounts] = useState({ count: 0, items: [] });
+  const prevPendingEstCountRef = React.useRef(null);
 
   const isLeadApprover = user?.role === 'admin' || user?.employeeId === 'TSMG018';
+  const isEstAccountsNotifier =
+    user?.role === 'admin' ||
+    String(user?.employeeId || user?.staffId || '').toUpperCase() === 'TSMG025' ||
+    (user?.name || '').toLowerCase().includes('samaraj') ||
+    /\bsam\b/i.test(user?.name || '') ||
+    (user?.department || '').toLowerCase().includes('account') ||
+    (user?.department || '').toLowerCase().includes('audit') ||
+    (user?.designation || '').toLowerCase().includes('account') ||
+    (user?.designation || '').toLowerCase().includes('audit');
+
+  useEffect(() => {
+    if (!isEstAccountsNotifier) return;
+    let isMounted = true;
+    const fetchPendingEstimations = async () => {
+      try {
+        const res = await API.get('/estimations/pending-accounts', { headers: { 'x-skip-cache': 'true' } });
+        if (!isMounted) return;
+        const count = Number(res.data?.count) || 0;
+        const items = Array.isArray(res.data?.items) ? res.data.items : [];
+        if (prevPendingEstCountRef.current !== null && count > prevPendingEstCountRef.current) {
+          const newest = items[0];
+          toast.success(
+            newest
+              ? `New estimation pending: ${newest.estimationNumber} (${newest.company?.name || 'Estimation'})`
+              : `${count} estimation(s) ready for processing!`,
+            { duration: 6000 }
+          );
+        }
+        prevPendingEstCountRef.current = count;
+        setPendingEstAccounts({ count, items });
+      } catch {
+        // silent
+      }
+    };
+    fetchPendingEstimations();
+    const interval = setInterval(fetchPendingEstimations, 25000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [isEstAccountsNotifier, location.pathname]);
 
   useEffect(() => {
     if (!isLeadApprover) return;
@@ -381,6 +425,9 @@ const Layout = ({ children }) => {
             {isCollapsed && !isMobile && isLeadApprover && (link.path === '/admin/leads' || link.path === '/employee/leads') && pendingForwards.length > 0 && (
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-white" />
             )}
+            {isCollapsed && !isMobile && isEstAccountsNotifier && (link.path === '/admin/estimations' || link.path === '/employee/estimations') && pendingEstAccounts.count > 0 && (
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-blue-600 rounded-full border-2 border-white" />
+            )}
           </div>
           {(!isCollapsed || isMobile) && <span className="truncate">{link.name}</span>}
         </div>
@@ -398,6 +445,13 @@ const Layout = ({ children }) => {
                 isActive ? 'bg-white text-[#DC2C2B]' : 'bg-amber-500 text-slate-950 font-black'
               }`}>
                 {pendingForwards.length}
+              </span>
+            )}
+            {isEstAccountsNotifier && (link.path === '/admin/estimations' || link.path === '/employee/estimations') && pendingEstAccounts.count > 0 && (
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-tight ${
+                isActive ? 'bg-white text-[#DC2C2B]' : 'bg-blue-600 text-white'
+              }`}>
+                {pendingEstAccounts.count}
               </span>
             )}
             {link.path === '/admin/attendance' && pendingSummary.attendance > 0 && (
@@ -627,6 +681,29 @@ const Layout = ({ children }) => {
       <div className="flex-1 flex flex-col min-w-0 md:h-full overflow-hidden">
         <FestivalCelebrationPopup user={user} />
         <main className="flex-1 p-3.5 sm:p-5 md:p-6 overflow-y-auto overflow-x-hidden min-w-0 max-w-7xl mx-auto w-full md:h-full pb-20 md:pb-6">
+          {isEstAccountsNotifier && pendingEstAccounts.count > 0 && location.pathname !== '/admin/estimations' && location.pathname !== '/employee/estimations' && (
+            <div className="mb-4 px-4 py-2.5 rounded-xl bg-blue-50 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
+              <div className="flex items-center gap-2.5 text-xs text-blue-950">
+                <Bell className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>
+                  <strong>
+                    {pendingEstAccounts.count} Estimation{pendingEstAccounts.count > 1 ? 's' : ''} Pending for Accounts Processing:
+                  </strong>{' '}
+                  {pendingEstAccounts.items[0]?.estimationNumber}
+                  {pendingEstAccounts.items[0]?.company?.name ? ` · ${pendingEstAccounts.items[0].company.name}` : ''}
+                  {pendingEstAccounts.items[0]?.grandTotal !== undefined
+                    ? ` · ₹${(Number(pendingEstAccounts.items[0].grandTotal) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+                    : ''}
+                </span>
+              </div>
+              <Link
+                to={user?.role === 'admin' ? '/admin/estimations' : '/employee/estimations'}
+                className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0"
+              >
+                Process Now
+              </Link>
+            </div>
+          )}
           {isLeadApprover && pendingForwards.length > 0 && location.pathname !== '/admin/leads' && location.pathname !== '/employee/leads' && (
             <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
               <div className="flex items-center gap-2 text-xs text-amber-950">

@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   getNextEstimationNumber,
+  getPendingAccountsEstimations,
   createEstimation,
   getEstimations,
   getEstimationById,
@@ -18,6 +19,7 @@ const router = express.Router();
 router.use(protect);
 
 router.get('/next-number', getNextEstimationNumber);
+router.get('/pending-accounts', getPendingAccountsEstimations);
 router.route('/')
   .get(getEstimations)
   .post(createEstimation);

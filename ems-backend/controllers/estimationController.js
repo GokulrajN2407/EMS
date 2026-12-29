@@ -89,6 +89,25 @@ const buildEstimationNumber = async (companyDoc = null) => {
   return `${prefix}${String(seq).padStart(4, '0')}`;
 };
 
+// GET /api/estimations/pending-accounts
+export const getPendingAccountsEstimations = async (req, res) => {
+  try {
+    if (!isAccountantUser(req.user)) {
+      return res.json({ success: true, count: 0, items: [] });
+    }
+    const items = await Estimation.find({ status: 'pending_accounts' })
+      .populate('company', 'name')
+      .select('estimationNumber client.name grandTotal createdByName company updatedAt')
+      .sort({ updatedAt: -1 })
+      .limit(10)
+      .lean();
+    const count = await Estimation.countDocuments({ status: 'pending_accounts' });
+    res.json({ success: true, count, items });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const getNextEstimationNumber = async (req, res) => {
   try {
     const companyId = req.query.company || req.query.companyId || '';
