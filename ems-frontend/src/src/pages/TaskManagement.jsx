@@ -33,6 +33,10 @@ import {
 const TaskManagement = () => {
   const { user } = useAuth();
   const isMainAdmin = user?.role === 'admin';
+  const isDeepakUser =
+    !isMainAdmin &&
+    (String(user?.employeeId || user?.staffId || '').trim().toUpperCase() === 'TSMG018' ||
+      String(user?.name || '').toLowerCase().includes('deepak'));
   const [searchParams] = useSearchParams();
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -1328,7 +1332,9 @@ const TaskManagement = () => {
                     required
                   >
                     <option value="">Select Team / Department</option>
-                    {Array.from(new Set(employees.map((e) => e.department).filter(Boolean))).map((deptName) => (
+                    {Array.from(new Set(employees.map((e) => e.department).filter(Boolean)))
+                      .filter((deptName) => !isDeepakUser || !deptName.toLowerCase().includes('inventory'))
+                      .map((deptName) => (
                       <option key={deptName} value={deptName}>
                         {deptName}
                       </option>

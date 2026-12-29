@@ -135,6 +135,35 @@ export const createTask = async (req, res) => {
       return res.status(400).json({ message: 'Task title and assigned employee are required.' });
     }
 
+    // Restrict Deepak (TSMG018) from assigning tasks to Praveen (TSMG023) / Inventory Department
+    const actorEmpId = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
+    const actorNameLower = String(req.user?.name || '').trim().toLowerCase();
+    const isDeepakActor =
+      req.user?.role !== 'admin' &&
+      (actorEmpId === 'TSMG018' || actorNameLower.includes('deepak'));
+
+    if (isDeepakActor) {
+      const targetDeptLower = String(department || '').trim().toLowerCase();
+      if (targetDeptLower.includes('inventory')) {
+        return res.status(403).json({
+          message: 'You are not permitted to assign tasks to Praveen / Inventory Department.'
+        });
+      }
+      if (assignedTo) {
+        const targetEmp = await Employee.findById(assignedTo).select('name employeeId department').lean();
+        if (targetEmp) {
+          const tEmpId = String(targetEmp.employeeId || '').trim().toUpperCase();
+          const tName = String(targetEmp.name || '').trim().toLowerCase();
+          const tDept = String(targetEmp.department || '').trim().toLowerCase();
+          if (tEmpId === 'TSMG023' || tName.includes('praveen') || tDept.includes('inventory')) {
+            return res.status(403).json({
+              message: 'You are not permitted to assign tasks to Praveen / Inventory Department.'
+            });
+          }
+        }
+      }
+    }
+
     // 7:00 PM IST cutoff rule: tasks assigned at/after 19:00 IST must have due date >= tomorrow (IST)
     const nowUtcMs = Date.now();
     const istOffsetMs = 5.5 * 60 * 60 * 1000;
