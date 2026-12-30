@@ -20,6 +20,7 @@ const getBackendBaseUrl = () => {
 const CouriersPage = () => {
   const { companies: contextCompanies } = useCompany();
   const [orders, setOrders] = useState([]);
+  const [invoicesList, setInvoicesList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('ready'); // 'ready' | 'transit' | 'delivered'
   const [search, setSearch] = useState('');
@@ -68,7 +69,34 @@ const CouriersPage = () => {
     };
   }, [previewInvoice]);
 
+  const resolveLinkedInvoice = useCallback((ord) => {
+    if (!ord || !invoicesList.length) return null;
+    const invNo = String(ord.invoiceNumber || ord.orderNumber || '').trim().toUpperCase();
+    if (invNo) {
+      const byNo = invoicesList.find(
+        (inv) => String(inv.invoiceNumber || '').trim().toUpperCase() === invNo
+      );
+      if (byNo) return byNo;
+    }
+    const ordPhone = String(ord.phone || '').replace(/\D/g, '').slice(-10);
+    const ordName = String(ord.customerName || '').trim().toLowerCase();
+    if (ordPhone && ordName) {
+      const byCust = invoicesList.find((inv) => {
+        const p = String(inv.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const n = String(inv.customerName || '').trim().toLowerCase();
+        return p === ordPhone && (n === ordName || n.includes(ordName) || ordName.includes(n));
+      });
+      if (byCust) return byCust;
+    }
+    return null;
+  }, [invoicesList]);
+
   const handleOpenInvoicePreview = async (ord) => {
+    const directMatch = resolveLinkedInvoice(ord);
+    if (directMatch) {
+      setPreviewInvoice(directMatch);
+      return;
+    }
     const invNo = String(ord?.invoiceNumber || ord?.orderNumber || '').trim();
     if (!invNo) {
       toast.error('No invoice number linked to this order');
@@ -78,9 +106,15 @@ const CouriersPage = () => {
       setLoadingInvoice(true);
       const res = await api.get('/invoices?type=invoice');
       const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
-      const match = list.find(
-        (inv) => String(inv.invoiceNumber || '').trim().toUpperCase() === invNo.toUpperCase()
-      );
+      setInvoicesList(list);
+      const byNo = list.find((inv) => String(inv.invoiceNumber || '').trim().toUpperCase() === invNo.toUpperCase());
+      const ordPhone = String(ord?.phone || '').replace(/\D/g, '').slice(-10);
+      const ordName = String(ord?.customerName || '').trim().toLowerCase();
+      const match = byNo || (ordPhone && ordName ? list.find((inv) => {
+        const p = String(inv.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const n = String(inv.customerName || '').trim().toLowerCase();
+        return p === ordPhone && (n === ordName || n.includes(ordName) || ordName.includes(n));
+      }) : null);
       if (!match) {
         toast.error(`Invoice ${invNo} not found in Invoices`);
         return;
@@ -130,8 +164,13 @@ const CouriersPage = () => {
   const fetchCouriers = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get('/commerce/couriers');
-      setOrders(res.data?.orders || []);
+      const [courierRes, invRes] = await Promise.all([
+        api.get('/commerce/couriers'),
+        api.get('/invoices?type=invoice').catch(() => ({ data: [] }))
+      ]);
+      setOrders(courierRes.data?.orders || []);
+      const invList = Array.isArray(invRes.data) ? invRes.data : invRes.data?.data || [];
+      setInvoicesList(invList.filter((d) => (d.type || 'invoice') !== 'quotation'));
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to load couriers queue');
     } finally {
@@ -290,6 +329,8 @@ const CouriersPage = () => {
                 const labelUrls = rawLabels
                   .filter(Boolean)
                   .map((u) => (u.startsWith('http') ? u : `${backendBase}${u}`));
+                const linkedInv = resolveLinkedInvoice(ord);
+                const displayInvNo = ord.invoiceNumber || linkedInv?.invoiceNumber || '';
                 return (
                   <tr key={ord._id} className="hover:bg-slate-50/70">
                     <td className="p-3.5">
@@ -299,15 +340,15 @@ const CouriersPage = () => {
                         className="font-extrabold text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer block"
                         title="Click to preview invoice in same tab"
                       >
-                        {ord.invoiceNumber || ord.orderNumber}
+                        {displayInvNo || ord.orderNumber}
                       </button>
-                      {ord.invoiceNumber && (
+                      {displayInvNo && (
                         <button
                           type="button"
                           onClick={() => handleOpenInvoicePreview(ord)}
                           className="text-blue-700 font-bold hover:underline cursor-pointer"
                         >
-                          Inv: {ord.invoiceNumber}
+                          Inv: {displayInvNo}
                         </button>
                       )}
                       {ord.assignedStaffName && <p className="text-[11px] text-slate-500 mt-0.5">Staff: {ord.assignedStaffName}</p>}
