@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, forwardRef } from 'react';
+import { useState, useEffect, useRef, forwardRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   Plus, Trash2, FileText, Loader2, ArrowLeft, Download, Save, Eye, 
@@ -220,7 +220,15 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
       setListLoading(true);
       const url = isQuotation ? '/invoices?type=quotation' : '/invoices';
       const res = await api.get(url);
-      setDocumentsList(res.data || []);
+      const rawDocs = res.data;
+      const docsArray = Array.isArray(rawDocs)
+        ? rawDocs
+        : Array.isArray(rawDocs?.data)
+        ? rawDocs.data
+        : Array.isArray(rawDocs?.invoices)
+        ? rawDocs.invoices
+        : [];
+      setDocumentsList(docsArray);
     } catch {
       toast.error(`Failed to load ${isQuotation ? 'quotations' : 'invoices'} list`);
     } finally {
@@ -236,7 +244,17 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
       .catch(() => {})
       .finally(() => {
         api.get('/products')
-          .then(res => setAvailableProducts(res.data || []))
+          .then(res => {
+            const raw = res.data;
+            const prods = Array.isArray(raw)
+              ? raw
+              : Array.isArray(raw?.products)
+              ? raw.products
+              : Array.isArray(raw?.data)
+              ? raw.data
+              : [];
+            setAvailableProducts(prods);
+          })
           .catch(() => {});
       });
   }, [isQuotation]);
@@ -1426,7 +1444,7 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
                         placeholder="Select inventory product or type custom..."
                       />
                       <datalist id="inventory-products-list">
-                        {availableProducts.map(p => (
+                        {(Array.isArray(availableProducts) ? availableProducts : []).map(p => (
                           <option key={p._id} value={p.name}>
                             ₹{p.price} | Stock: {p.stock} units {p.barcode ? `(${p.barcode})` : ''}
                           </option>
