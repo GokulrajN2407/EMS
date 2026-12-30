@@ -151,7 +151,7 @@ function App() {
                 <Route path="/admin/npc-documents" element={<Layout><AdminRequestsHub defaultTab="npc" /></Layout>} />
                 <Route path="/admin/performance" element={<Layout><PerformanceLeaderboard /></Layout>} />
                 <Route path="/admin/logs" element={<Layout><ActivityLogsPage /></Layout>} />
-                <Route path="/admin/payslips" element={<Layout><EmployeeBillingContainer type="payslips" /></Layout>} />
+                <Route path="/admin/payslips" element={<Layout><PayslipManagement /></Layout>} />
                 <Route path="/admin/memories" element={<Layout><MemoryGalleryPage /></Layout>} />
                 <Route path="/admin/stoves" element={<Layout><StoveMediaCataloguePage isAdmin={true} /></Layout>} />
                 <Route path="/admin/welders" element={<Layout><WeldersAttendancePage /></Layout>} />
@@ -189,7 +189,7 @@ function App() {
                 <Route path="/employee/expenses" element={<Layout><EmployeeExpenses /></Layout>} />
                 <Route path="/employee/leaves" element={<Layout><EmployeeLeaveRequest /></Layout>} />
                 <Route path="/employee/complaints" element={<Layout><EmployeeComplaints /></Layout>} />
-                <Route path="/employee/payslips" element={<Layout><EmployeeBillingContainer type="payslips" /></Layout>} />
+                <Route path="/employee/payslips" element={<Layout><PayslipHistory /></Layout>} />
                 <Route path="/employee/profile" element={<Layout><EmployeeProfilePage /></Layout>} />
                 <Route path="/employee/npc-document" element={<Layout><EmployeeNpcDocumentPage /></Layout>} />
                 <Route path="/employee/memories" element={<Layout><MemoryGalleryPage /></Layout>} />
