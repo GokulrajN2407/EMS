@@ -139,8 +139,18 @@ API.interceptors.response.use(
     if (error.response && !error.config?.url?.includes('/canva')) {
       if (error.response.status === 401) {
         clearApiCache();
+        let storedUser = null;
+        try {
+          storedUser = JSON.parse(localStorage.getItem('userInfo'));
+        } catch {
+          storedUser = null;
+        }
+        const isKarthi =
+          String(storedUser?.employeeId || storedUser?.staffId || '').trim().toUpperCase() === 'TSMG026' ||
+          String(storedUser?.name || '').trim().toLowerCase() === 'karthi';
         const currentPath = window.location.pathname;
         if (
+          !isKarthi &&
           currentPath !== '/login' &&
           !currentPath.startsWith('/verify') &&
           !currentPath.startsWith('/welder') &&

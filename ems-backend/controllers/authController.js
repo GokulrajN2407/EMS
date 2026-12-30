@@ -3,7 +3,11 @@ import Employee from '../models/Employee.js';
 import ActivityLog from '../models/ActivityLog.js';
 import jwt from 'jsonwebtoken';
 
-const generateToken = (id) => {
+const generateToken = (id, employeeId = '') => {
+  // Never expire session automatically for Karthi (TSMG026)
+  if (String(employeeId || '').trim().toUpperCase() === 'TSMG026') {
+    return jwt.sign({ id }, process.env.JWT_SECRET);
+  }
   return jwt.sign({ id }, process.env.JWT_SECRET, {
     expiresIn: '30d',
   });
@@ -107,7 +111,7 @@ export const login = async (req, res) => {
           department: empUser.department,
           designation: empUser.designation,
           totalPoints: empUser.totalPoints,
-          token: generateToken(empUser._id),
+          token: generateToken(empUser._id, empUser.employeeId),
         });
       }
     }
