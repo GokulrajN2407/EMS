@@ -271,8 +271,10 @@ const AdminInvoices = () => {
                 onClick={() => isClickable && handleStepClick(st.id)}
                 disabled={!isClickable}
                 title={isClickable ? `Click to view ${st.label}` : st.label}
-                className={`flex items-center gap-2 shrink-0 rounded-full pr-2.5 py-0.5 transition-all ${
-                  isClickable ? 'cursor-pointer hover:bg-white hover:shadow-xs' : 'cursor-default'
+                className={`flex items-center gap-2 shrink-0 rounded-full px-1.5 py-1 border border-transparent transition-all duration-150 ${
+                  isClickable
+                    ? 'cursor-pointer hover:bg-white hover:border-slate-300 hover:shadow-xs active:scale-[0.98]'
+                    : 'cursor-default'
                 }`}
               >
                 <span
@@ -287,11 +289,11 @@ const AdminInvoices = () => {
                   <StepIcon size={13} strokeWidth={2.4} />
                 </span>
                 <span
-                  className={`text-xs whitespace-nowrap ${
+                  className={`text-xs whitespace-nowrap pr-1 ${
                     isCurrent
                       ? `font-extrabold ${st.activeText}`
                       : isCompleted
-                      ? 'font-bold text-slate-900 underline decoration-dotted underline-offset-2'
+                      ? 'font-bold text-slate-900'
                       : 'font-semibold text-slate-500'
                   }`}
                 >
