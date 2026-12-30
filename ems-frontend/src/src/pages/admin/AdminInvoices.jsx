@@ -47,8 +47,9 @@ const AdminInvoices = () => {
   const fetchInvoices = async () => {
     try {
       setLoading(true);
-      const res = await api.get('/invoices');
-      setInvoices(res.data);
+      const res = await api.get('/invoices?type=invoice');
+      const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+      setInvoices(list.filter((d) => (d.type || 'invoice') !== 'quotation'));
     } catch {
       toast.error('Failed to load invoices');
     } finally {
@@ -58,8 +59,8 @@ const AdminInvoices = () => {
 
   const fetchStaff = async () => {
     try {
-      const res = await api.get('/staff/all');
-      setEmployees(res.data);
+      const res = await api.get('/employees/all');
+      setEmployees(Array.isArray(res.data) ? res.data : res.data?.data || []);
     } catch {
       // ignore
     }

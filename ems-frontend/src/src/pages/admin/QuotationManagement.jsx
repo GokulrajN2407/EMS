@@ -46,7 +46,8 @@ const QuotationManagement = () => {
     try {
       setLoading(true);
       const res = await api.get('/invoices?type=quotation');
-      setQuotations(res.data);
+      const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+      setQuotations(list.filter((d) => d.type === 'quotation'));
     } catch {
       toast.error('Failed to load quotations');
     } finally {
@@ -56,8 +57,8 @@ const QuotationManagement = () => {
 
   const fetchStaff = async () => {
     try {
-      const res = await api.get('/staff/all');
-      setEmployees(res.data);
+      const res = await api.get('/employees/all');
+      setEmployees(Array.isArray(res.data) ? res.data : res.data?.data || []);
     } catch {
       // ignore
     }
