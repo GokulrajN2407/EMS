@@ -890,7 +890,7 @@ const AdminInvoices = () => {
           {isAdmin && (
             <button
               type="button"
-              onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
+              onClick={() => navigate(`/admin/invoices/edit/${inv._id}`)}
               className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
               title="Edit Invoice"
             >
@@ -943,7 +943,7 @@ const AdminInvoices = () => {
             <span>Export CSV</span>
           </button>
           <Link
-            to="/admin/create-invoice"
+            to="/admin/invoices/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl transition-all shadow-sm hover:shadow-md font-extrabold text-xs"
           >
             <Plus size={16} className="text-[#DC2C2B]" />

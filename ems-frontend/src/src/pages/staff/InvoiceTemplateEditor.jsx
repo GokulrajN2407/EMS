@@ -353,7 +353,7 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
     if (id) {
       if (!isAdmin) {
         toast.error('Only administrators are authorized to edit existing documents.');
-        navigate(isQuotation ? '/staff/quotation' : '/staff/invoice');
+        navigate(isQuotation ? '/employee/quotations' : '/employee/invoices');
         return;
       }
       loadDocumentForEdit(id);

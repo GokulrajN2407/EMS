@@ -397,7 +397,7 @@ const MyQuotations = ({ isStandalone = false }) => {
             Only authorized personnel (Sales And Marketing Department & Administrator) have permission to manage Quotations.
           </p>
           <button
-            onClick={() => navigate('/staff')}
+            onClick={() => navigate('/employee')}
             className="w-full bg-slate-800 text-white py-3 rounded-xl font-bold hover:bg-slate-900 transition-colors"
           >
             Return to Dashboard
@@ -454,7 +454,7 @@ const MyQuotations = ({ isStandalone = false }) => {
             </button>
 
             <Link 
-              to="/portal/create-quotation" 
+              to="/employee/quotations/new" 
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm shadow-red-600/20"
             >
               <Plus size={16} /> Create Quotation
@@ -471,7 +471,7 @@ const MyQuotations = ({ isStandalone = false }) => {
             >
               <Download size={18} /> Export CSV
             </button>
-            <Link to="/staff/create-quotation" className="bg-primary text-white px-4 py-2 rounded-lg flex items-center shadow-md hover:bg-blue-600 transition-all">
+            <Link to="/employee/quotations/new" className="bg-primary text-white px-4 py-2 rounded-lg flex items-center shadow-md hover:bg-blue-600 transition-all">
               <Plus size={18} className="mr-2" /> New Quotation
             </Link>
           </div>
@@ -574,7 +574,7 @@ const MyQuotations = ({ isStandalone = false }) => {
                 {isAdmin && (
                   <>
                     <button
-                      onClick={() => navigate(isStandalone ? `/portal/edit-quotation/${q._id}` : `/staff/edit-quotation/${q._id}`)}
+                      onClick={() => navigate(`/employee/quotations/edit/${q._id}`)}
                       className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
                       title="Edit Quotation"
                     >
@@ -671,7 +671,7 @@ const MyQuotations = ({ isStandalone = false }) => {
                       </button>
                       {isAdmin && (
                         <button 
-                          onClick={() => navigate(isStandalone ? `/portal/edit-quotation/${q._id}` : `/staff/edit-quotation/${q._id}`)}
+                          onClick={() => navigate(`/employee/quotations/edit/${q._id}`)}
                           className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                           title="Edit Quotation"
                         >

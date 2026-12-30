@@ -502,7 +502,7 @@ const QuotationManagement = () => {
         </>
       )}
       <button 
-        onClick={() => navigate(`/admin/edit-quotation/${q._id}`)}
+        onClick={() => navigate(`/admin/quotations/edit/${q._id}`)}
         className="text-blue-600 hover:text-blue-800 p-2" 
         title="Edit Quotation"
       >
@@ -563,7 +563,7 @@ const QuotationManagement = () => {
             <span>Export CSV</span>
           </button>
           <Link
-            to="/admin/create-quotation"
+            to="/admin/quotations/new"
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl transition-all shadow-sm hover:shadow-md font-extrabold text-xs"
           >
             <Plus size={16} className="text-[#DC2C2B]" />
