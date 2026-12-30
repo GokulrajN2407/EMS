@@ -55,7 +55,11 @@ router.post(
   upload.fields([{ name: 'proofMedia', maxCount: 10 }, { name: 'proofPhoto', maxCount: 10 }]),
   uploadProofStockPhoto
 );
-router.post('/orders/:id/shipping-label', upload.single('shippingLabel'), uploadShippingLabel);
+router.post(
+  '/orders/:id/shipping-label',
+  upload.fields([{ name: 'shippingLabels', maxCount: 10 }, { name: 'shippingLabel', maxCount: 10 }]),
+  uploadShippingLabel
+);
 router.post('/orders/:id/deliver', markOrderDelivered);
 
 // 5 Dedicated Stock Section Endpoints

@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { Fragment, useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Download, Filter, FileText, CheckCircle, Clock, XCircle, Loader2, Trash2, Edit2, Calendar, RotateCcw, Plus, Eye, Upload, Truck } from 'lucide-react';
+import { Search, Download, Filter, FileText, CheckCircle, Clock, XCircle, Loader2, Trash2, Edit2, Calendar, RotateCcw, Plus, Eye, Upload, Truck, PackageCheck, ExternalLink } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
@@ -8,6 +8,7 @@ import api from '../../services/api';
 import toast from 'react-hot-toast';
 import { socket } from '../../services/socket';
 import InvoiceA4Template, { buildInvoiceTemplateProps } from '../../components/InvoiceA4Template';
+import ProofMediaViewerModal from '../../components/ProofMediaViewerModal';
 import { companies as staticCompanies } from '../../data/companyConfig';
 import { useCompany } from '../../store/CompanyContext';
 import useAuthStore from '../../store/authStore';
@@ -92,6 +93,56 @@ const AdminInvoices = () => {
   const { user } = useAuthStore();
   const isAdmin = user?.role?.toLowerCase() === 'admin';
   const [reqStatuses, setReqStatuses] = useState({});
+  const [viewProofOrder, setViewProofOrder] = useState(null);
+
+  const fetchFulfillmentStatuses = async () => {
+    try {
+      const [reqRes, courierRes] = await Promise.all([
+        api.get('/commerce/my-requirements').catch(() => ({ data: { orders: [] } })),
+        api.get('/commerce/couriers').catch(() => ({ data: { orders: [] } }))
+      ]);
+      const allOrders = [
+        ...(reqRes.data?.orders || []),
+        ...(courierRes.data?.orders || [])
+      ];
+      const map = {};
+      allOrders.forEach((ord) => {
+        const key = String(ord.invoiceNumber || ord.orderNumber || '').trim();
+        if (!key) return;
+        const stage = ord.fulfillmentStage || (ord.orderStatus === 'Delivered' ? 'Delivered' : ord.orderStatus === 'Dispatched' ? 'InTransit' : 'Requirement');
+        const proofMedia = Array.isArray(ord.proofMedia) && ord.proofMedia.length > 0
+          ? ord.proofMedia
+          : (ord.proofStockPhoto ? [ord.proofStockPhoto] : []);
+        const labelUrls = Array.isArray(ord.shippingLabelUrls) && ord.shippingLabelUrls.length > 0
+          ? ord.shippingLabelUrls
+          : (ord.shippingLabelUrl ? [ord.shippingLabelUrl] : []);
+        const entry = {
+          stage,
+          order: ord,
+          customerName: ord.customerName || '',
+          customerPhone: ord.phone || '',
+          proofUrl: proofMedia[0] || '',
+          proofMedia,
+          labelUrls,
+          courierPartner: ord.packingDetails?.courierPartner || '',
+          awbNumber: ord.packingDetails?.awbNumber || ''
+        };
+        map[key] = entry;
+        if (ord.orderNumber && ord.orderNumber !== key) {
+          map[String(ord.orderNumber).trim()] = entry;
+        }
+      });
+      setReqStatuses(map);
+    } catch {
+      // silent
+    }
+  };
+
+  useEffect(() => {
+    fetchFulfillmentStatuses();
+    const interval = setInterval(fetchFulfillmentStatuses, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const findReqInfo = (inv, statusMap = reqStatuses) => {
     if (!inv || !statusMap) return null;
@@ -114,56 +165,148 @@ const AdminInvoices = () => {
     return null;
   };
 
-  useEffect(() => {
-    const onMsg = (e) => {
-      if (e?.data?.type === 'REQUIREMENT_STATUS_MAP' && e.data.statuses) {
-        setReqStatuses(e.data.statuses);
-        setInvoices(prev => prev.map(item => {
-          const remoteStage = findReqInfo(item, e.data.statuses)?.stage || '';
-          if (remoteStage && remoteStage !== (item.requirementStatus || '')) {
-            api.patch(`/invoices/${item._id}/requirement-status`, { requirementStatus: remoteStage }).catch(() => {});
-            return { ...item, requirementStatus: remoteStage };
-          }
-          return item;
-        }));
+  const handleRaiseRequirement = async (inv) => {
+    const items = Array.isArray(inv.items) && inv.items.length > 0 ? inv.items : [];
+    const firstItem = items[0] || {};
+    const toastId = toast.loading(`Raising requirement for ${inv.invoiceNumber || 'invoice'}...`);
+    try {
+      const payload = {
+        invoiceNumber: inv.invoiceNumber || inv.invoiceNo || '',
+        customerName: inv.customerName || inv.customer?.name || 'Customer',
+        phone: inv.customerPhone || inv.phone || inv.customer?.phone || '',
+        address: inv.customerAddress || inv.address || inv.customer?.address || '',
+        placeOfSupply: inv.placeOfSupply || 'Tamil Nadu',
+        productName: firstItem.name || firstItem.productName || 'Order Item',
+        sku: firstItem.sku || firstItem.barcode || '',
+        qty: Number(firstItem.qty || firstItem.quantity || 1),
+        unitPrice: Number(firstItem.rate || firstItem.price || firstItem.unitPrice || inv.grandTotal || 0),
+        items: items.map((it) => ({
+          productName: it.name || it.productName || 'Order Item',
+          sku: it.sku || it.barcode || '',
+          qty: Number(it.qty || it.quantity || 1),
+          unitPrice: Number(it.rate || it.price || it.unitPrice || 0)
+        }))
+      };
+      const res = await api.post('/commerce/orders/raise-requirement', payload);
+      if (inv._id) {
+        api.patch(`/invoices/${inv._id}/requirement-status`, { requirementStatus: 'Requirement' }).catch(() => {});
       }
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
-  }, []);
+      toast.success(res.data?.message || `Requirement raised for ${inv.invoiceNumber}!`, { id: toastId });
+      await fetchFulfillmentStatuses();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to raise requirement', { id: toastId });
+    }
+  };
 
-  const handleRaiseRequirement = (inv) => {
-    const firstItem = inv.items?.[0] || {};
-    window.parent.postMessage(
-      {
-        type: 'RAISE_REQUIREMENT',
-        invoice: {
-          invoiceNumber: inv.invoiceNumber || inv.invoiceNo || '',
-          customerName: inv.customerName || inv.customer?.name || '',
-          phone: inv.customerPhone || inv.phone || inv.customer?.phone || '',
-          address: inv.customerAddress || inv.address || inv.customer?.address || '',
-          placeOfSupply: inv.placeOfSupply || 'Tamil Nadu',
-          productName: firstItem.name || firstItem.productName || '',
-          sku: firstItem.sku || firstItem.barcode || '',
-          qty: Number(firstItem.qty || firstItem.quantity || 1),
-          unitPrice: Number(firstItem.rate || firstItem.price || firstItem.unitPrice || inv.grandTotal || 0),
-        },
-      },
-      '*'
+  const renderFulfillmentTracker = (inv) => {
+    const info = findReqInfo(inv);
+    const stage = info?.stage || inv.requirementStatus || '';
+    if (!stage) return null;
+
+    // 5 clear stages matching Request Support stepper style
+    const steps = [
+      { id: 'raised', label: 'Raised' },
+      { id: 'proof', label: 'Proof Uploaded' },
+      { id: 'courier', label: 'Ready for Courier' },
+      { id: 'transit', label: 'In Transit' },
+      { id: 'delivered', label: 'Delivered' }
+    ];
+
+    let activeIdx = 0; // 0 = Raised (waiting for proof)
+    if (stage === 'ProofUploaded' || stage === 'ReadyForPickup') activeIdx = 2; // Proof uploaded -> waiting for courier
+    else if (stage === 'InTransit') activeIdx = 3;
+    else if (stage === 'Delivered') activeIdx = 4;
+
+    const proofCount = info?.proofMedia?.length || (info?.proofUrl ? 1 : 0);
+    const labelUrls = (info?.labelUrls || []).map((u) => (u.startsWith('http') ? u : `${backendUrl}${u}`));
+
+    return (
+      <div className="bg-slate-50/90 border-t border-slate-100 px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-0.5">
+          {steps.map((st, idx) => {
+            const isCompleted = idx < activeIdx || (stage === 'Delivered' && idx === 4);
+            const isCurrent = idx === activeIdx && stage !== 'Delivered';
+            return (
+              <Fragment key={st.id}>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black border transition-all ${
+                      isCompleted
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : isCurrent
+                        ? 'bg-amber-500 text-white border-amber-500 ring-2 ring-amber-200'
+                        : 'bg-white text-slate-400 border-slate-300'
+                    }`}
+                  >
+                    {isCompleted ? '✓' : idx + 1}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold whitespace-nowrap ${
+                      isCompleted
+                        ? 'text-emerald-700'
+                        : isCurrent
+                        ? 'text-amber-700'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {st.label}
+                  </span>
+                </div>
+                {idx < steps.length - 1 && (
+                  <div
+                    className={`h-[2px] flex-1 min-w-[16px] max-w-[48px] mx-2 rounded-full ${
+                      idx < activeIdx ? 'bg-emerald-500' : 'bg-slate-200'
+                    }`}
+                  />
+                )}
+              </Fragment>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          {proofCount > 0 && info?.order && (
+            <button
+              type="button"
+              onClick={() => setViewProofOrder(info.order)}
+              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+            >
+              <PackageCheck size={12} />
+              <span>View Proof ({proofCount})</span>
+            </button>
+          )}
+          {info?.courierPartner && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200">
+              <Truck size={11} />
+              <span>{info.courierPartner}</span>
+            </span>
+          )}
+          {info?.awbNumber && /^https?:\/\//i.test(info.awbNumber) && (
+            <a
+              href={info.awbNumber}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-purple-600 text-white hover:bg-purple-700"
+            >
+              <span>Track</span>
+              <ExternalLink size={10} />
+            </a>
+          )}
+          {labelUrls.map((url, idx) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
+            >
+              <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'Label'}</span>
+              <ExternalLink size={10} />
+            </a>
+          ))}
+        </div>
+      </div>
     );
-    const invNo = inv.invoiceNumber || inv.invoiceNo || '';
-    if (invNo) {
-      setReqStatuses(prev => {
-        const next = { ...prev, [invNo]: { stage: 'Requirement' } };
-        try { localStorage.setItem('tsmg_req_statuses', JSON.stringify(next)); } catch {}
-        return next;
-      });
-    }
-    if (inv._id) {
-      setInvoices(prev => prev.map(item => item._id === inv._id ? { ...item, requirementStatus: 'Requirement' } : item));
-      api.patch(`/invoices/${inv._id}/requirement-status`, { requirementStatus: 'Requirement' }).catch(() => {});
-    }
-    toast.success(`Sent ${inv.invoiceNumber || 'invoice'} to Raise Requirement`);
   };
   const allCompaniesList = (contextCompanies && contextCompanies.length > 0) ? contextCompanies : Object.values(staticCompanies);
   const getCompanyConfig = (companyObjOrId) => {
@@ -669,7 +812,9 @@ const AdminInvoices = () => {
           <button
             type="button"
             onClick={() => {
-              if (proofUrl) {
+              if (reqInfo?.order && (reqInfo.proofMedia?.length || reqInfo.proofUrl)) {
+                setViewProofOrder(reqInfo.order);
+              } else if (proofUrl) {
                 const fullUrl = proofUrl.startsWith('http') || proofUrl.startsWith('data:')
                   ? proofUrl
                   : `${backendUrl}${proofUrl}`;
@@ -699,8 +844,8 @@ const AdminInvoices = () => {
               : stage === 'ReadyForPickup'
               ? 'Ready to Pickup'
               : stage === 'ProofUploaded'
-              ? 'Ready for Add Courier'
-              : 'Pending'}
+              ? 'Ready for Courier'
+              : 'Waiting Proof'}
           </button>
         ) : (
           <button
@@ -1093,6 +1238,7 @@ const AdminInvoices = () => {
               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-1">
                 {renderInvoiceActions(inv)}
               </div>
+              {renderFulfillmentTracker(inv)}
             </div>
           ))}
         </div>
@@ -1113,8 +1259,11 @@ const AdminInvoices = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr><td colSpan="6" className="p-12 text-center"><Loader2 size={32} className="animate-spin text-primary inline" /></td></tr>
-              ) : filteredInvoices.map((inv) => (
-                <tr key={inv._id} className="hover:bg-slate-50 transition-colors">
+              ) : filteredInvoices.map((inv) => {
+                const tracker = renderFulfillmentTracker(inv);
+                return (
+                <Fragment key={inv._id}>
+                <tr className="hover:bg-slate-50 transition-colors">
                   <td className="p-4">
                     <button 
                       onClick={() => handlePreview(inv)}
@@ -1170,7 +1319,16 @@ const AdminInvoices = () => {
                     {renderInvoiceActions(inv)}
                   </td>
                 </tr>
-              ))}
+                {tracker && (
+                  <tr>
+                    <td colSpan="6" className="p-0">
+                      {tracker}
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
+                );
+              })}
               {!loading && filteredInvoices.length === 0 && (
                 <tr><td colSpan="6" className="p-8 text-center text-slate-500">No invoices found.</td></tr>
               )}
@@ -1285,6 +1443,12 @@ const AdminInvoices = () => {
           </div>
         );
       })()}
+      <ProofMediaViewerModal
+        order={viewProofOrder}
+        isOpen={Boolean(viewProofOrder)}
+        onClose={() => setViewProofOrder(null)}
+        backendBase={backendUrl}
+      />
     </motion.div>
   );
 };

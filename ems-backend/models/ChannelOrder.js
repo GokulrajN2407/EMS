@@ -110,6 +110,9 @@ const channelOrderSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  shippingLabelUrls: [{
+    type: String
+  }],
   customerName: {
     type: String,
     required: true,

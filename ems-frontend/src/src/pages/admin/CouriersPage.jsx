@@ -1,47 +1,128 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 import Modal from '../../components/common/Modal';
 import ProofMediaViewerModal from '../../components/ProofMediaViewerModal';
-import { Truck, RefreshCw, CheckCircle2, ExternalLink, Search, Loader2, PackageCheck, UploadCloud, X, FileText } from 'lucide-react';
+import InvoiceA4Template, { buildInvoiceTemplateProps } from '../../components/InvoiceA4Template';
+import { companies as staticCompanies } from '../../data/companyConfig';
+import { useCompany } from '../../store/CompanyContext';
+import { Truck, RefreshCw, CheckCircle2, ExternalLink, Search, Loader2, PackageCheck, UploadCloud, X, FileText, Plus } from 'lucide-react';
 
 const COURIER_PARTNERS = ['EKart', 'Delhivery', 'BlueDart', 'DTDC', 'ST Courier', 'Professional Courier', 'Shiprocket', 'Other'];
 
 const getBackendBaseUrl = () => {
   if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-    return 'http://localhost:5004';
+    return 'http://localhost:5006';
   }
   return import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'https://api.thesmgroups.com';
 };
 
 const CouriersPage = () => {
+  const { companies: contextCompanies } = useCompany();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('ready'); // 'ready' | 'transit' | 'delivered'
   const [search, setSearch] = useState('');
 
-  // Add Shipment / Upload Label Modal
+  // In-Tab Invoice Preview Modal
+  const [previewInvoice, setPreviewInvoice] = useState(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
+  const [modalScale, setModalScale] = useState(1);
+  const modalPreviewRef = useRef(null);
+
+  // Add Shipment / Upload Multiple Labels Modal
   const [shipOrder, setShipOrder] = useState(null);
   const [courierPartner, setCourierPartner] = useState('EKart');
   const [awbNumber, setAwbNumber] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [labelFile, setLabelFile] = useState(null);
-  const [labelPreviewUrl, setLabelPreviewUrl] = useState('');
+  const [labelItems, setLabelItems] = useState([]); // [{ file, previewUrl, id }]
   const [isDraggingLabel, setIsDraggingLabel] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [viewProofOrder, setViewProofOrder] = useState(null);
 
-  const handleSelectLabelFile = (file) => {
-    if (!file) return;
-    if (labelPreviewUrl) URL.revokeObjectURL(labelPreviewUrl);
-    setLabelFile(file);
-    setLabelPreviewUrl(file.type.startsWith('image/') ? URL.createObjectURL(file) : '');
+  const allCompaniesList = (contextCompanies && contextCompanies.length > 0) ? contextCompanies : Object.values(staticCompanies);
+  const getCompanyConfig = (companyObjOrId) => {
+    const fallback = allCompaniesList[0] || staticCompanies.smgroups || {};
+    if (!companyObjOrId) return fallback;
+    const compName = typeof companyObjOrId === 'object' ? (companyObjOrId.name || '') : String(companyObjOrId);
+    const compId = typeof companyObjOrId === 'object' ? (companyObjOrId._id || companyObjOrId.id || '') : String(companyObjOrId);
+    const byName = allCompaniesList.find((c) => c.name?.toLowerCase() === compName.toLowerCase());
+    if (byName) return typeof companyObjOrId === 'object' ? { ...byName, ...companyObjOrId } : byName;
+    const byId = allCompaniesList.find((c) => String(c._id || c.id) === String(compId));
+    if (byId) return typeof companyObjOrId === 'object' ? { ...byId, ...companyObjOrId } : byId;
+    return typeof companyObjOrId === 'object' && companyObjOrId.name ? companyObjOrId : fallback;
   };
 
-  const clearLabelFile = () => {
-    if (labelPreviewUrl) URL.revokeObjectURL(labelPreviewUrl);
-    setLabelFile(null);
-    setLabelPreviewUrl('');
+  useEffect(() => {
+    if (!previewInvoice) return;
+    const updateScale = () => {
+      if (!modalPreviewRef.current) return;
+      const w = modalPreviewRef.current.clientWidth - 24;
+      setModalScale(w > 0 && w < 794 ? w / 794 : 1);
+    };
+    const t = setTimeout(updateScale, 40);
+    window.addEventListener('resize', updateScale);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', updateScale);
+    };
+  }, [previewInvoice]);
+
+  const handleOpenInvoicePreview = async (ord) => {
+    const invNo = String(ord?.invoiceNumber || ord?.orderNumber || '').trim();
+    if (!invNo) {
+      toast.error('No invoice number linked to this order');
+      return;
+    }
+    try {
+      setLoadingInvoice(true);
+      const res = await api.get('/invoices?type=invoice');
+      const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+      const match = list.find(
+        (inv) => String(inv.invoiceNumber || '').trim().toUpperCase() === invNo.toUpperCase()
+      );
+      if (!match) {
+        toast.error(`Invoice ${invNo} not found in Invoices`);
+        return;
+      }
+      setPreviewInvoice(match);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load invoice preview');
+    } finally {
+      setLoadingInvoice(false);
+    }
+  };
+
+  const handleAddLabelFiles = (fileList) => {
+    const incoming = Array.from(fileList || []).map((file) => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      file,
+      previewUrl: file.type?.startsWith('image/') ? URL.createObjectURL(file) : ''
+    }));
+    if (incoming.length === 0) return;
+    setLabelItems((prev) => {
+      const merged = [...prev, ...incoming];
+      if (merged.length > 10) {
+        toast.error('Maximum 10 shipping photos allowed');
+        merged.slice(10).forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
+      }
+      return merged.slice(0, 10);
+    });
+  };
+
+  const removeLabelItem = (id) => {
+    setLabelItems((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const clearAllLabelFiles = () => {
+    setLabelItems((prev) => {
+      prev.forEach((item) => item.previewUrl && URL.revokeObjectURL(item.previewUrl));
+      return [];
+    });
   };
 
   const backendBase = getBackendBaseUrl();
@@ -82,19 +163,20 @@ const CouriersPage = () => {
 
   const handlePlaceCourierShipment = async (e) => {
     e.preventDefault();
-    if (!shipOrder || !labelFile) {
-      toast.error('Please upload the shipping / product label');
+    if (!shipOrder || labelItems.length === 0) {
+      toast.error('Please upload at least one shipping / product label photo');
       return;
     }
     try {
       setSubmitting(true);
       const fd = new FormData();
-      fd.append('shippingLabel', labelFile);
+      labelItems.forEach((item) => fd.append('shippingLabels', item.file));
       fd.append('courierPartner', courierPartner);
       fd.append('awbNumber', awbNumber.trim());
       fd.append('remarks', remarks.trim());
       await api.post(`/commerce/orders/${shipOrder._id}/shipping-label`, fd);
-      toast.success(`Shipment added via ${courierPartner}! Moved to In Transit.`);
+      toast.success(`Shipment added via ${courierPartner} (${labelItems.length} file${labelItems.length > 1 ? 's' : ''})! Moved to In Transit.`);
+      clearAllLabelFiles();
       setShipOrder(null);
       fetchCouriers();
     } catch (err) {
@@ -202,14 +284,32 @@ const CouriersPage = () => {
                 const proofSrc = ord.proofStockPhoto
                   ? (ord.proofStockPhoto.startsWith('http') ? ord.proofStockPhoto : `${backendBase}${ord.proofStockPhoto}`)
                   : '';
-                const labelSrc = ord.shippingLabelUrl
-                  ? (ord.shippingLabelUrl.startsWith('http') ? ord.shippingLabelUrl : `${backendBase}${ord.shippingLabelUrl}`)
-                  : '';
+                const rawLabels = Array.isArray(ord.shippingLabelUrls) && ord.shippingLabelUrls.length > 0
+                  ? ord.shippingLabelUrls
+                  : (ord.shippingLabelUrl ? [ord.shippingLabelUrl] : []);
+                const labelUrls = rawLabels
+                  .filter(Boolean)
+                  .map((u) => (u.startsWith('http') ? u : `${backendBase}${u}`));
                 return (
                   <tr key={ord._id} className="hover:bg-slate-50/70">
                     <td className="p-3.5">
-                      <p className="font-extrabold text-slate-900">{ord.invoiceNumber || ord.orderNumber}</p>
-                      {ord.invoiceNumber && <span className="text-blue-700 font-bold">Inv: {ord.invoiceNumber}</span>}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenInvoicePreview(ord)}
+                        className="font-extrabold text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer block"
+                        title="Click to preview invoice in same tab"
+                      >
+                        {ord.invoiceNumber || ord.orderNumber}
+                      </button>
+                      {ord.invoiceNumber && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInvoicePreview(ord)}
+                          className="text-blue-700 font-bold hover:underline cursor-pointer"
+                        >
+                          Inv: {ord.invoiceNumber}
+                        </button>
+                      )}
                       {ord.assignedStaffName && <p className="text-[11px] text-slate-500 mt-0.5">Staff: {ord.assignedStaffName}</p>}
                     </td>
                     <td className="p-3.5">
@@ -241,11 +341,21 @@ const CouriersPage = () => {
                       ) : (
                         <p className="font-mono text-slate-500">{ord.packingDetails?.awbNumber || '-'}</p>
                       )}
-                      {labelSrc && (
-                        <a href={labelSrc} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-700 font-bold hover:underline mt-0.5">
-                          <span>View Label</span>
-                          <ExternalLink size={11} />
-                        </a>
+                      {labelUrls.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {labelUrls.map((url, idx) => (
+                            <a
+                              key={url}
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded font-bold hover:underline text-[10px]"
+                            >
+                              <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'View Label'}</span>
+                              <ExternalLink size={10} />
+                            </a>
+                          ))}
+                        </div>
                       )}
                     </td>
                     <td className="p-3.5 text-right whitespace-nowrap space-x-1.5">
@@ -257,7 +367,7 @@ const CouriersPage = () => {
                             setCourierPartner('EKart');
                             setAwbNumber('');
                             setRemarks('');
-                            clearLabelFile();
+                            clearAllLabelFiles();
                           }}
                           className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
                         >
@@ -307,70 +417,104 @@ const CouriersPage = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Upload Shipping / Product Label *</label>
-              {labelFile ? (
-                <div className="relative rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center gap-3">
-                  {labelPreviewUrl ? (
-                    <img src={labelPreviewUrl} alt="Label Preview" className="w-16 h-16 object-cover rounded-lg border border-slate-200 bg-white shrink-0" />
-                  ) : (
-                    <div className="w-16 h-16 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-purple-700 shrink-0">
-                      <FileText size={24} />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1 text-xs">
-                    <p className="font-bold text-slate-900 truncate">{labelFile.name}</p>
-                    <p className="text-slate-500">{(labelFile.size / 1024).toFixed(1)} KB</p>
-                  </div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  Upload Shipping / Product Photos * {labelItems.length > 0 && <span className="text-purple-700">({labelItems.length} selected)</span>}
+                </label>
+                {labelItems.length > 0 && (
                   <button
                     type="button"
-                    onClick={clearLabelFile}
-                    className="p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                    title="Remove file"
+                    onClick={clearAllLabelFiles}
+                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
-                    <X size={14} />
+                    Clear All
                   </button>
+                )}
+              </div>
+
+              {labelItems.length > 0 && (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-2.5">
+                  {labelItems.map((item) => (
+                    <div key={item.id} className="relative rounded-xl border border-slate-200 bg-slate-50 p-1.5 flex flex-col items-center">
+                      {item.previewUrl ? (
+                        <img src={item.previewUrl} alt={item.file.name} className="w-full h-16 object-cover rounded-lg border border-slate-200 bg-white" />
+                      ) : (
+                        <div className="w-full h-16 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-purple-700">
+                          <FileText size={22} />
+                        </div>
+                      )}
+                      <p className="text-[10px] font-semibold text-slate-700 truncate w-full text-center mt-1">{item.file.name}</p>
+                      <button
+                        type="button"
+                        onClick={() => removeLabelItem(item.id)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-sm hover:bg-rose-700 cursor-pointer"
+                        title="Remove file"
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ))}
+                  {labelItems.length < 10 && (
+                    <label className="rounded-xl border-2 border-dashed border-purple-300 bg-purple-50/50 hover:bg-purple-50 flex flex-col items-center justify-center h-[88px] cursor-pointer text-purple-700">
+                      <Plus size={18} />
+                      <span className="text-[10px] font-bold mt-0.5">Add More</span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*,.pdf"
+                        onChange={(e) => {
+                          handleAddLabelFiles(e.target.files);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
                 </div>
-              ) : (
-                <label
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setIsDraggingLabel(true);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setIsDraggingLabel(false);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setIsDraggingLabel(false);
-                    const file = e.dataTransfer?.files?.[0];
-                    if (file) handleSelectLabelFile(file);
-                  }}
-                  className={`flex flex-col items-center justify-center p-5 border-2 border-dashed rounded-xl cursor-pointer transition-all ${
-                    isDraggingLabel ? 'border-purple-500 bg-purple-50' : 'border-slate-300 bg-slate-50/70 hover:bg-slate-100/70'
-                  }`}
-                >
-                  <UploadCloud className="w-7 h-7 text-purple-600 mb-1.5" />
-                  <p className="text-xs font-bold text-slate-800">
-                    Drag &amp; Drop shipping label here, or <span className="text-purple-700 underline">Choose File</span>
-                  </p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">Supports Image (JPG, PNG) or PDF</p>
-                  <input
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={(e) => handleSelectLabelFile(e.target.files?.[0])}
-                    className="hidden"
-                  />
-                </label>
               )}
+
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingLabel(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingLabel(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingLabel(false);
+                  if (e.dataTransfer?.files?.length) handleAddLabelFiles(e.dataTransfer.files);
+                }}
+                className={`flex flex-col items-center justify-center p-4 border-2 border-dashed rounded-xl cursor-pointer transition-all ${
+                  isDraggingLabel ? 'border-purple-500 bg-purple-50' : 'border-slate-300 bg-slate-50/70 hover:bg-slate-100/70'
+                }`}
+              >
+                <UploadCloud className="w-6 h-6 text-purple-600 mb-1" />
+                <p className="text-xs font-bold text-slate-800">
+                  Drag &amp; Drop multiple photos here, or <span className="text-purple-700 underline">Choose Files</span>
+                </p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Supports multiple Images (JPG, PNG) or PDFs (up to 10)</p>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*,.pdf"
+                  onChange={(e) => {
+                    handleAddLabelFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
             </div>
             <input type="text" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Dispatch note (optional)" className="w-full p-2 text-sm border border-slate-200 rounded-lg" />
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShipOrder(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer">Cancel</button>
-              <button type="submit" disabled={submitting || !labelFile} className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+              <button type="submit" disabled={submitting || labelItems.length === 0} className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
                 {submitting ? 'Saving...' : 'Place Order & Move to Transit'}
               </button>
             </div>
@@ -383,6 +527,48 @@ const CouriersPage = () => {
         onClose={() => setViewProofOrder(null)}
         backendBase={backendBase}
       />
+
+      {/* Same-Tab Invoice Preview Modal */}
+      {loadingInvoice && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center">
+          <div className="bg-white rounded-2xl px-6 py-4 shadow-xl flex items-center gap-3 text-sm font-bold text-slate-800">
+            <Loader2 className="w-5 h-5 animate-spin text-[#DC2C2B]" />
+            <span>Loading invoice preview...</span>
+          </div>
+        </div>
+      )}
+
+      {previewInvoice && (() => {
+        const company = getCompanyConfig(previewInvoice.companyId);
+        const templateProps = buildInvoiceTemplateProps(previewInvoice, company);
+        return (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden border border-slate-200 flex flex-col max-h-[94vh]">
+              <div className="bg-slate-50 px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Invoice Preview — {previewInvoice.invoiceNumber}</h3>
+                  <p className="text-xs text-slate-500">{previewInvoice.customerName} • {previewInvoice.customerPhone}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewInvoice(null)}
+                  className="p-2 rounded-xl hover:bg-slate-200 text-slate-600 cursor-pointer"
+                  title="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div ref={modalPreviewRef} className="flex-1 overflow-y-auto bg-slate-100 p-3 flex justify-center">
+                <div style={{ width: `${794 * modalScale}px`, height: 'auto', transformOrigin: 'top center' }}>
+                  <div style={{ width: '794px', transform: `scale(${modalScale})`, transformOrigin: 'top left' }}>
+                    <InvoiceA4Template {...templateProps} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

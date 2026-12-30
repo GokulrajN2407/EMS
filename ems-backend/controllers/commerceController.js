@@ -652,9 +652,18 @@ export const uploadShippingLabel = async (req, res) => {
     const order = await ChannelOrder.findById(req.params.id);
     if (!order) return res.status(404).json({ message: 'Order not found.' });
 
-    const labelUrl = req.file ? `/uploads/fulfillment/${req.file.filename}` : (req.body.shippingLabelUrl || '');
+    const uploadedFiles = [
+      ...(Array.isArray(req.files?.shippingLabels) ? req.files.shippingLabels : []),
+      ...(Array.isArray(req.files?.shippingLabel) ? req.files.shippingLabel : []),
+      ...(req.file ? [req.file] : [])
+    ];
+    const uploadedUrls = uploadedFiles.map((f) => `/uploads/fulfillment/${f.filename}`);
+    if (uploadedUrls.length === 0 && req.body.shippingLabelUrl) {
+      uploadedUrls.push(req.body.shippingLabelUrl);
+    }
+    const labelUrl = uploadedUrls[0] || '';
     if (!labelUrl) {
-      return res.status(400).json({ message: 'Please upload the product / courier shipping label.' });
+      return res.status(400).json({ message: 'Please upload at least one shipping / product label photo.' });
     }
 
     if (!hasProofUploaded(order)) {
@@ -667,7 +676,12 @@ export const uploadShippingLabel = async (req, res) => {
     const prevStage = order.fulfillmentStage;
     const actorName = req.user?.name || req.user?.employeeId || 'Staff';
 
-    order.shippingLabelUrl = labelUrl;
+    const existingLabels = Array.isArray(order.shippingLabelUrls) && order.shippingLabelUrls.length > 0
+      ? order.shippingLabelUrls
+      : (order.shippingLabelUrl ? [order.shippingLabelUrl] : []);
+    const mergedLabels = Array.from(new Set([...existingLabels, ...uploadedUrls]));
+    order.shippingLabelUrl = mergedLabels[0] || labelUrl;
+    order.shippingLabelUrls = mergedLabels;
     order.fulfillmentStage = 'InTransit';
     order.orderStatus = 'Dispatched';
     order.packingDetails = {
