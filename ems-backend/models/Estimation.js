@@ -73,6 +73,15 @@ const estimationSchema = new mongoose.Schema({
   taxTotal: { type: Number, default: 0 },
   grandTotal: { type: Number, default: 0 },
   validUntil: { type: Date },
+  priority: {
+    type: String,
+    enum: ['Normal', 'Urgent'],
+    default: 'Normal'
+  },
+  requiredWithinDate: {
+    type: Date,
+    default: null
+  },
   notes: { type: String, default: '', trim: true },
   terms: { type: String, default: '', trim: true },
   status: {

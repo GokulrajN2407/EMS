@@ -66,6 +66,8 @@ export default function EstimationPage() {
 
   const [companyId, setCompanyId] = useState('');
   const [validUntil, setValidUntil] = useState('');
+  const [priority, setPriority] = useState('Normal');
+  const [requiredWithinDate, setRequiredWithinDate] = useState('');
   const [notes, setNotes] = useState('');
   const [terms, setTerms] = useState('1. Validity: 15 days from issue.\n2. Taxes as applicable.');
   const [client, setClient] = useState({
@@ -196,6 +198,8 @@ export default function EstimationPage() {
     setEditingId(null);
     setEditingNumber('');
     setValidUntil('');
+    setPriority('Normal');
+    setRequiredWithinDate('');
     setNotes('');
     setTerms('1. Validity: 15 days from issue.\n2. Taxes as applicable.');
     setClient({ name: '', company: '', email: '', phone: '', gst: '', address: '' });
@@ -216,6 +220,8 @@ export default function EstimationPage() {
     setEditingNumber(est.estimationNumber || '');
     setCompanyId(est.company?._id || est.company || '');
     setValidUntil(est.validUntil ? String(est.validUntil).slice(0, 10) : '');
+    setPriority(est.priority === 'Urgent' ? 'Urgent' : 'Normal');
+    setRequiredWithinDate(est.requiredWithinDate ? String(est.requiredWithinDate).slice(0, 10) : '');
     setNotes(est.notes || '');
     setTerms(est.terms || '1. Validity: 15 days from issue.\n2. Taxes as applicable.');
     setClient({
@@ -261,6 +267,8 @@ export default function EstimationPage() {
         client,
         items,
         validUntil: validUntil || undefined,
+        priority,
+        requiredWithinDate: requiredWithinDate || null,
         notes,
         terms
       };
@@ -390,7 +398,7 @@ export default function EstimationPage() {
               </button>
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
                 <Building2 className="w-3.5 h-3.5 inline mr-1" />
@@ -399,7 +407,7 @@ export default function EstimationPage() {
               <select
                 value={companyId}
                 onChange={(e) => setCompanyId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
                 required
               >
                 <option value="">Select Company</option>
@@ -409,12 +417,48 @@ export default function EstimationPage() {
               </select>
             </div>
             <div>
+              <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Priority</label>
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setPriority('Normal')}
+                  className={`py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    priority === 'Normal'
+                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPriority('Urgent')}
+                  className={`py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    priority === 'Urgent'
+                      ? 'bg-[#DC2C2B] text-white shadow-xs'
+                      : 'text-slate-500 hover:text-rose-700'
+                  }`}
+                >
+                  Urgent
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Required Within Date</label>
+              <input
+                type="date"
+                value={requiredWithinDate}
+                onChange={(e) => setRequiredWithinDate(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
+              />
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Valid Until</label>
               <input
                 type="date"
                 value={validUntil}
                 onChange={(e) => setValidUntil(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
               />
             </div>
           </div>
@@ -671,6 +715,21 @@ export default function EstimationPage() {
                         <FileText className="w-4 h-4 text-red-600 shrink-0" />
                         {est.estimationNumber}
                       </span>
+                      {(est.priority === 'Urgent' || est.requiredWithinDate) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {est.priority === 'Urgent' && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wide">
+                              Urgent
+                            </span>
+                          )}
+                          {est.requiredWithinDate && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                              <Calendar className="w-2.5 h-2.5" />
+                              Within: {formatShortDate(est.requiredWithinDate)}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-700">{est.company?.name || '-'}</td>
                     <td className="px-4 py-3 text-slate-700">{est.client?.name || '-'}</td>

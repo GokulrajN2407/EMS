@@ -97,7 +97,7 @@ export const getPendingAccountsEstimations = async (req, res) => {
     }
     const items = await Estimation.find({ status: 'pending_accounts' })
       .populate('company', 'name')
-      .select('estimationNumber client.name grandTotal createdByName company updatedAt')
+      .select('estimationNumber client.name grandTotal createdByName company updatedAt priority requiredWithinDate')
       .sort({ updatedAt: -1 })
       .limit(10)
       .lean();
@@ -121,7 +121,7 @@ export const getNextEstimationNumber = async (req, res) => {
 
 export const createEstimation = async (req, res) => {
   try {
-    const { company, client, items, validUntil, notes, terms } = req.body;
+    const { company, client, items, validUntil, priority, requiredWithinDate, notes, terms } = req.body;
 
     if (!company || !client?.name || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
@@ -151,6 +151,8 @@ export const createEstimation = async (req, res) => {
       taxTotal: totals.taxTotal,
       grandTotal: totals.grandTotal,
       validUntil,
+      priority: priority === 'Urgent' ? 'Urgent' : 'Normal',
+      requiredWithinDate: requiredWithinDate || null,
       notes,
       terms,
       status: initialStatus,
@@ -237,10 +239,12 @@ export const updateEstimation = async (req, res) => {
       });
     }
 
-    const { company, client, items, validUntil, notes, terms, status } = req.body;
+    const { company, client, items, validUntil, priority, requiredWithinDate, notes, terms, status } = req.body;
     if (company) estimation.company = company;
     if (client) estimation.client = client;
     if (validUntil !== undefined) estimation.validUntil = validUntil;
+    if (priority !== undefined) estimation.priority = priority === 'Urgent' ? 'Urgent' : 'Normal';
+    if (requiredWithinDate !== undefined) estimation.requiredWithinDate = requiredWithinDate || null;
     if (notes !== undefined) estimation.notes = notes;
     if (terms !== undefined) estimation.terms = terms;
     if (status && isAdmin) estimation.status = status;
