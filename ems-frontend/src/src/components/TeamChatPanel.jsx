@@ -57,6 +57,50 @@ const getAvatarColor = (name = '', role = '') => {
   return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
 };
 
+const BACKEND_ORIGIN = (API.defaults.baseURL || '').replace(/\/api\/?$/, '');
+
+const resolvePhotoUrl = (raw = '') => {
+  if (!raw || typeof raw !== 'string') return '';
+  if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
+    return raw;
+  }
+  return `${BACKEND_ORIGIN}${raw.startsWith('/') ? '' : '/'}${raw}`;
+};
+
+const ChatAvatar = ({ photo, name, role, sizeClass = 'w-9 h-9', textClass = 'text-[11px]', selected = false, title }) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const src = resolvePhotoUrl(photo);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [src]);
+
+  if (src && !imgFailed) {
+    return (
+      <img
+        src={src}
+        alt={name || 'User'}
+        title={title || name}
+        onError={() => setImgFailed(true)}
+        className={`${sizeClass} rounded-full object-cover shrink-0 border ${
+          selected ? 'border-white/50' : 'border-slate-200'
+        } bg-slate-100`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`${sizeClass} rounded-full flex items-center justify-center ${textClass} font-bold shrink-0 ${
+        selected ? 'bg-white/20 text-white' : getAvatarColor(name, role)
+      }`}
+      title={title || name}
+    >
+      {getInitials(name)}
+    </div>
+  );
+};
+
 const getRoomKeyForUi = (roomType, target, userId) => {
   if (roomType === 'team') return `team:${String(target || '').trim().toLowerCase()}`;
   if (roomType === 'direct' && target && userId) {
@@ -323,6 +367,12 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
     });
   }, [people, search, listFilter, summaries, userId]);
 
+  const peopleById = useMemo(() => {
+    const map = new Map();
+    people.forEach((p) => map.set(String(p._id), p));
+    return map;
+  }, [people]);
+
   const showGlobal =
     listFilter !== 'people' &&
     (!search.trim() || 'everyone common group'.includes(search.trim().toLowerCase()));
@@ -548,13 +598,12 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                         : 'border border-slate-200/70 bg-white/60 hover:bg-white hover:border-slate-300'
                     }`}
                   >
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
-                        selected ? 'bg-white/20 text-white' : getAvatarColor(p.name, p.role)
-                      }`}
-                    >
-                      {getInitials(p.name)}
-                    </div>
+                    <ChatAvatar
+                      photo={p.profilePhoto}
+                      name={p.name}
+                      role={p.role}
+                      selected={selected}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className={`text-[13px] font-semibold truncate ${selected ? 'text-white' : 'text-slate-900'}`}>{p.name}</span>
@@ -619,23 +668,28 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <div
-              className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                activeRoom.roomType === 'global'
-                  ? 'bg-blue-600 text-white'
-                  : activeRoom.roomType === 'team'
-                  ? 'bg-indigo-100 text-indigo-700'
-                  : getAvatarColor(activeRoom.name)
-              }`}
-            >
-              {activeRoom.roomType === 'global' ? (
-                <Users className="w-4 h-4" />
-              ) : activeRoom.roomType === 'team' ? (
-                <Building2 className="w-4 h-4" />
-              ) : (
-                getInitials(activeRoom.name)
-              )}
-            </div>
+            {activeRoom.roomType === 'direct' ? (
+              <ChatAvatar
+                photo={peopleById.get(String(activeRoom.target))?.profilePhoto}
+                name={activeRoom.name}
+                role={peopleById.get(String(activeRoom.target))?.role}
+                textClass="text-xs"
+              />
+            ) : (
+              <div
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                  activeRoom.roomType === 'global'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-indigo-100 text-indigo-700'
+                }`}
+              >
+                {activeRoom.roomType === 'global' ? (
+                  <Users className="w-4 h-4" />
+                ) : (
+                  <Building2 className="w-4 h-4" />
+                )}
+              </div>
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h3 className="text-[14px] font-bold text-slate-900 leading-tight truncate">
@@ -721,15 +775,14 @@ const TeamChatPanel = ({ compact = false, onClose }) => {
                     {!isMine && (
                       <div className="w-7 shrink-0">
                         {!isGrouped && (
-                          <div
-                            className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold ${getAvatarColor(
-                              msg.senderName,
-                              msg.senderRole
-                            )}`}
+                          <ChatAvatar
+                            photo={peopleById.get(String(msg.senderId))?.profilePhoto}
+                            name={msg.senderName}
+                            role={msg.senderRole}
+                            sizeClass="w-7 h-7"
+                            textClass="text-[10px]"
                             title={msg.senderName}
-                          >
-                            {getInitials(msg.senderName)}
-                          </div>
+                          />
                         )}
                       </div>
                     )}

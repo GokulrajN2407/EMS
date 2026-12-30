@@ -41,7 +41,7 @@ export const getContacts = async (req, res) => {
 
     const [employees, admins] = await Promise.all([
       Employee.find({ status: { $ne: 'Inactive' } })
-        .select('_id name employeeId department designation role')
+        .select('_id name employeeId department designation role profilePhoto')
         .sort({ name: 1 })
         .lean(),
       Admin.find({})
@@ -63,7 +63,8 @@ export const getContacts = async (req, res) => {
         employeeId: 'ADMIN',
         department: 'Admin',
         designation: 'Administrator',
-        role: 'admin'
+        role: 'admin',
+        profilePhoto: ''
       });
     }
 
@@ -81,7 +82,8 @@ export const getContacts = async (req, res) => {
         employeeId: e.employeeId || '',
         department: e.department || '',
         designation: e.designation || '',
-        role: e.role || 'employee'
+        role: e.role || 'employee',
+        profilePhoto: e.profilePhoto || ''
       });
     }
 
