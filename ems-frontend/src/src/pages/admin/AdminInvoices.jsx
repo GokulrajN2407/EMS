@@ -220,42 +220,79 @@ const AdminInvoices = () => {
     const proofCount = info?.proofMedia?.length || (info?.proofUrl ? 1 : 0);
     const labelUrls = (info?.labelUrls || []).map((u) => (u.startsWith('http') ? u : `${backendUrl}${u}`));
 
+    const handleStepClick = (stepId) => {
+      if (stepId === 'raised') {
+        handlePreview(inv);
+      } else if (stepId === 'proof') {
+        if (info?.order && proofCount > 0) {
+          setViewProofOrder(info.order);
+        } else {
+          toast('No proof photo uploaded yet');
+        }
+      } else if (stepId === 'courier') {
+        navigate('/admin/couriers');
+      } else if (stepId === 'transit') {
+        if (info?.awbNumber && /^https?:\/\//i.test(info.awbNumber)) {
+          window.open(info.awbNumber, '_blank');
+        } else if (labelUrls[0]) {
+          window.open(labelUrls[0], '_blank');
+        } else {
+          navigate('/admin/couriers');
+        }
+      } else if (stepId === 'delivered') {
+        if (info?.order && proofCount > 0) {
+          setViewProofOrder(info.order);
+        } else {
+          navigate('/admin/couriers');
+        }
+      }
+    };
+
     return (
-      <div className="bg-slate-50/80 border-t border-slate-100 px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="bg-slate-50/90 border-t border-slate-200 px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-0.5">
           {steps.map((st, idx) => {
             const StepIcon = st.Icon;
             const isCompleted = idx < activeIdx || (stage === 'Delivered' && idx === 4);
             const isCurrent = idx === activeIdx && stage !== 'Delivered';
+            const isClickable = isCompleted || isCurrent;
             return (
               <Fragment key={st.id}>
-                <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => isClickable && handleStepClick(st.id)}
+                  disabled={!isClickable}
+                  title={isClickable ? `Click to view ${st.label}` : st.label}
+                  className={`flex items-center gap-2 shrink-0 rounded-full pr-2.5 py-0.5 transition-all ${
+                    isClickable ? 'cursor-pointer hover:bg-white hover:shadow-xs' : 'cursor-default'
+                  }`}
+                >
                   <span
                     className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all ${
                       isCurrent
                         ? st.activeBg + ' shadow-xs'
                         : isCompleted
                         ? st.doneBg
-                        : 'bg-white text-slate-400 border-slate-200'
+                        : 'bg-white text-slate-400 border-slate-300'
                     }`}
                   >
-                    <StepIcon size={13} strokeWidth={2.2} />
+                    <StepIcon size={13} strokeWidth={2.4} />
                   </span>
                   <span
                     className={`text-xs whitespace-nowrap ${
                       isCurrent
-                        ? `font-bold ${st.activeText}`
+                        ? `font-extrabold ${st.activeText}`
                         : isCompleted
-                        ? 'font-semibold text-slate-700'
-                        : 'font-medium text-slate-400'
+                        ? 'font-bold text-slate-900 underline decoration-dotted underline-offset-2'
+                        : 'font-semibold text-slate-500'
                     }`}
                   >
                     {st.label}
                   </span>
-                </div>
+                </button>
                 {idx < steps.length - 1 && (
                   <div
-                    className={`h-[2px] flex-1 min-w-[16px] max-w-[48px] mx-2.5 rounded-full ${
+                    className={`h-[2px] flex-1 min-w-[16px] max-w-[44px] mx-2 rounded-full ${
                       idx < activeIdx ? st.line : 'bg-slate-200'
                     }`}
                   />
@@ -736,121 +773,124 @@ const AdminInvoices = () => {
     const proofUrl = reqInfo?.proofStockPhoto || reqInfo?.shippingLabelUrl || reqInfo?.proofPhoto || inv.approvalPhoto || '';
 
     return (
-      <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-        {!stage && (
-          <button
-            type="button"
-            onClick={() => handleRaiseRequirement(inv)}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-black cursor-pointer transition-colors"
-            title="Raise Requirement to Inventory"
-          >
-            Raise Req
-          </button>
-        )}
-
-        {/* Payment Action Group */}
-        {(inv.paymentStatus || 'pending').toLowerCase() === 'pending' && (
-          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white divide-x divide-slate-200 overflow-hidden">
-            <label
-              className="inline-flex items-center justify-center text-teal-600 hover:text-teal-800 hover:bg-teal-50 px-2 py-1.5 transition-colors cursor-pointer"
-              title="Upload Payment Proof & Mark Paid"
+      <div className="flex flex-col items-end gap-1.5">
+        {/* Top row: Primary actions with crisp labels */}
+        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+          {!stage && (
+            <button
+              type="button"
+              onClick={() => handleRaiseRequirement(inv)}
+              className="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-black cursor-pointer transition-colors shadow-xs"
+              title="Raise Requirement to Inventory"
             >
-              <Upload size={14} />
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  if (!file.type.startsWith('image/')) {
-                    toast.error('Please upload an image file (PNG, JPG, JPEG, WEBP)');
-                    return;
-                  }
-                  if (file.size > 5 * 1024 * 1024) {
-                    toast.error('Photo exceeds 5MB limit');
-                    return;
-                  }
-                  const formData = new FormData();
-                  formData.append('photo', file);
-                  const toastId = toast.loading(`Uploading proof & marking ${inv.invoiceNumber} as Paid...`);
-                  try {
-                    const res = await api.post('/invoices/upload-approval-photo', formData, {
-                      headers: { 'Content-Type': 'multipart/form-data' }
-                    });
-                    const photoPath = res.data.photoPath;
-                    await api.patch(`/invoices/${inv._id}/approval-photo`, { approvalPhoto: photoPath });
-                    await api.patch(`/invoices/${inv._id}/paid`);
-                    setInvoices(prev => prev.map(item =>
-                      item._id === inv._id ? { ...item, approvalPhoto: photoPath, paymentStatus: 'paid' } : item
-                    ));
-                    toast.success(`${inv.invoiceNumber} marked as Paid with proof!`, { id: toastId });
-                  } catch (err) {
-                    toast.error(err.response?.data?.message || 'Failed to upload proof & mark as Paid', { id: toastId });
-                  }
-                }}
-              />
-            </label>
-            {isAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleStatusUpdate(inv._id, 'paid')}
-                  className="text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 px-2 py-1.5 transition-colors cursor-pointer"
-                  title="Approve / Mark Paid"
-                >
-                  <CheckCircle size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleStatusUpdate(inv._id, 'cancel')}
-                  className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 px-2 py-1.5 transition-colors cursor-pointer"
-                  title="Cancel Invoice"
-                >
-                  <XCircle size={14} />
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Document Action Group */}
-        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white divide-x divide-slate-200 overflow-hidden">
+              Raise Req
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handlePreview(inv)}
-            className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 px-2 py-1.5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer transition-colors"
             title="View & Preview Invoice"
           >
-            <Eye size={14} />
+            <Eye size={13} />
+            <span>View</span>
           </button>
           <button
             type="button"
             onClick={() => handleDownload(inv)}
-            className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2 py-1.5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 cursor-pointer transition-colors"
             title="Download PDF"
           >
-            <Download size={14} />
+            <Download size={13} />
+            <span>PDF</span>
           </button>
+        </div>
+
+        {/* Bottom row: Secondary compact icon actions */}
+        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+          {(inv.paymentStatus || 'pending').toLowerCase() === 'pending' && (
+            <>
+              <label
+                className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 transition-colors cursor-pointer"
+                title="Upload Payment Proof & Mark Paid"
+              >
+                <Upload size={13} />
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    if (!file.type.startsWith('image/')) {
+                      toast.error('Please upload an image file (PNG, JPG, JPEG, WEBP)');
+                      return;
+                    }
+                    if (file.size > 5 * 1024 * 1024) {
+                      toast.error('Photo exceeds 5MB limit');
+                      return;
+                    }
+                    const formData = new FormData();
+                    formData.append('photo', file);
+                    const toastId = toast.loading(`Uploading proof & marking ${inv.invoiceNumber} as Paid...`);
+                    try {
+                      const res = await api.post('/invoices/upload-approval-photo', formData, {
+                        headers: { 'Content-Type': 'multipart/form-data' }
+                      });
+                      const photoPath = res.data.photoPath;
+                      await api.patch(`/invoices/${inv._id}/approval-photo`, { approvalPhoto: photoPath });
+                      await api.patch(`/invoices/${inv._id}/paid`);
+                      setInvoices(prev => prev.map(item =>
+                        item._id === inv._id ? { ...item, approvalPhoto: photoPath, paymentStatus: 'paid' } : item
+                      ));
+                      toast.success(`${inv.invoiceNumber} marked as Paid with proof!`, { id: toastId });
+                    } catch (err) {
+                      toast.error(err.response?.data?.message || 'Failed to upload proof & mark as Paid', { id: toastId });
+                    }
+                  }}
+                />
+              </label>
+              {isAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleStatusUpdate(inv._id, 'paid')}
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                    title="Approve / Mark Paid"
+                  >
+                    <CheckCircle size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStatusUpdate(inv._id, 'cancel')}
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer"
+                    title="Cancel Invoice"
+                  >
+                    <XCircle size={13} />
+                  </button>
+                </>
+              )}
+            </>
+          )}
           {isAdmin && (
             <button
               type="button"
               onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
-              className="text-amber-600 hover:text-amber-800 hover:bg-amber-50 px-2 py-1.5 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
               title="Edit Invoice"
             >
-              <Edit2 size={14} />
+              <Edit2 size={13} />
             </button>
           )}
           {isAdmin && (
             <button
               type="button"
               onClick={() => handleDelete(inv._id)}
-              className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 px-2 py-1.5 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer"
               title="Delete Invoice"
             >
-              <Trash2 size={14} />
+              <Trash2 size={13} />
             </button>
           )}
         </div>
