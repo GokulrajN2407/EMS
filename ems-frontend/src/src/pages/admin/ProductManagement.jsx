@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Plus, Package, Edit2, Trash2, Loader2, Boxes, ArrowRight, Search, X, Flame, Monitor, Layers, UploadCloud, RefreshCw, ArrowDownLeft, ArrowUpRight, History, ClipboardList } from 'lucide-react';
@@ -6,13 +6,15 @@ import api from '../../services/api';
 import toast from 'react-hot-toast';
 import Modal from '../../components/common/Modal';
 import ProofMediaUploadModal from '../../components/ProofMediaUploadModal';
+import InvoiceA4Template, { buildInvoiceTemplateProps } from '../../components/InvoiceA4Template';
+import { companies as staticCompanies } from '../../data/companyConfig';
 import { socket } from '../../services/socket';
 import useAuthStore from '../../store/authStore';
 import { useCompany } from '../../store/CompanyContext';
 
 const getBackendBaseUrl = () => {
   if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-    return 'http://localhost:5004';
+    return 'http://localhost:5006';
   }
   return import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'https://api.thesmgroups.com';
 };
@@ -52,7 +54,70 @@ const getStoveOrder = (codeOrName = '') => {
 
 const ProductManagement = () => {
   const { user } = useAuthStore();
-  const { selectedCompany } = useCompany();
+  const { selectedCompany, companies: contextCompanies } = useCompany();
+  const [invoicesList, setInvoicesList] = useState([]);
+  const [previewInvoice, setPreviewInvoice] = useState(null);
+  const [modalScale, setModalScale] = useState(1);
+  const modalPreviewRef = useRef(null);
+
+  const allCompaniesList = (contextCompanies && contextCompanies.length > 0) ? contextCompanies : Object.values(staticCompanies);
+  const getCompanyConfig = (companyObjOrId) => {
+    const fallback = allCompaniesList[0] || staticCompanies.smgroups || {};
+    if (!companyObjOrId) return fallback;
+    const compName = typeof companyObjOrId === 'object' ? (companyObjOrId.name || '') : String(companyObjOrId);
+    const compId = typeof companyObjOrId === 'object' ? (companyObjOrId._id || companyObjOrId.id || '') : String(companyObjOrId);
+    const byName = allCompaniesList.find((c) => c.name?.toLowerCase() === compName.toLowerCase());
+    if (byName) return typeof companyObjOrId === 'object' ? { ...byName, ...companyObjOrId } : byName;
+    const byId = allCompaniesList.find((c) => String(c._id || c.id) === String(compId));
+    if (byId) return typeof companyObjOrId === 'object' ? { ...byId, ...companyObjOrId } : byId;
+    return typeof companyObjOrId === 'object' && companyObjOrId.name ? companyObjOrId : fallback;
+  };
+
+  useEffect(() => {
+    api.get('/invoices?type=invoice')
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : res.data?.data || [];
+        setInvoicesList(list.filter((d) => (d.type || 'invoice') !== 'quotation'));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!previewInvoice) return;
+    const updateScale = () => {
+      if (!modalPreviewRef.current) return;
+      const w = modalPreviewRef.current.clientWidth - 24;
+      setModalScale(w > 0 && w < 794 ? w / 794 : 1);
+    };
+    const t = setTimeout(updateScale, 40);
+    window.addEventListener('resize', updateScale);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', updateScale);
+    };
+  }, [previewInvoice]);
+
+  const resolveLinkedInvoice = (ord) => {
+    if (!ord || !invoicesList.length) return null;
+    const invNo = String(ord.invoiceNumber || ord.orderNumber || '').trim().toUpperCase();
+    if (invNo) {
+      const byNo = invoicesList.find(
+        (inv) => String(inv.invoiceNumber || '').trim().toUpperCase() === invNo
+      );
+      if (byNo) return byNo;
+    }
+    const ordPhone = String(ord.phone || '').replace(/\D/g, '').slice(-10);
+    const ordName = String(ord.customerName || '').trim().toLowerCase();
+    if (ordPhone && ordName) {
+      const byCust = invoicesList.find((inv) => {
+        const p = String(inv.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const n = String(inv.customerName || '').trim().toLowerCase();
+        return p === ordPhone && (n === ordName || n.includes(ordName) || ordName.includes(n));
+      });
+      if (byCust) return byCust;
+    }
+    return null;
+  };
   const params = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -652,11 +717,32 @@ const ProductManagement = () => {
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {pendingOrders.map((ord) => (
+            {pendingOrders.map((ord) => {
+              const linkedInv = resolveLinkedInvoice(ord);
+              const displayInvNo = ord.invoiceNumber || linkedInv?.invoiceNumber || ord.orderNumber;
+              return (
               <div key={ord._id} className="bg-white rounded-xl border border-amber-200 p-3 flex items-center justify-between gap-3">
                 <div className="min-w-0 text-xs space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-slate-900">{ord.invoiceNumber || ord.orderNumber}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (linkedInv) {
+                          setPreviewInvoice(linkedInv);
+                        } else {
+                          toast.error(`Invoice ${displayInvNo} not found`);
+                        }
+                      }}
+                      className="font-extrabold text-slate-900 hover:text-[#DC2C2B] hover:underline cursor-pointer"
+                      title="Click to preview invoice in same tab"
+                    >
+                      {displayInvNo}
+                    </button>
+                    {linkedInv && !ord.invoiceNumber && (
+                      <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                        {ord.orderNumber}
+                      </span>
+                    )}
                     <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px]">{ord.platform}</span>
                     {ord.requirementDate && (
                       <span className="text-[11px] font-bold text-rose-700">
@@ -693,7 +779,8 @@ const ProductManagement = () => {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1409,6 +1496,39 @@ const ProductManagement = () => {
           </table>
         </div>
       </div>
+
+      {/* Same-Tab Invoice Preview Modal */}
+      {previewInvoice && (() => {
+        const company = getCompanyConfig(previewInvoice.companyId);
+        const templateProps = buildInvoiceTemplateProps(previewInvoice, company);
+        return (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-4">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden border border-slate-200 flex flex-col max-h-[94vh]">
+              <div className="bg-slate-50 px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-black text-slate-900 text-base">Invoice Preview — {previewInvoice.invoiceNumber}</h3>
+                  <p className="text-xs text-slate-500">{previewInvoice.customerName} • {previewInvoice.customerPhone}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewInvoice(null)}
+                  className="p-2 rounded-xl hover:bg-slate-200 text-slate-600 cursor-pointer"
+                  title="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div ref={modalPreviewRef} className="flex-1 overflow-y-auto bg-slate-100 p-3 flex justify-center">
+                <div style={{ width: `${794 * modalScale}px`, height: 'auto', transformOrigin: 'top center' }}>
+                  <div style={{ width: '794px', transform: `scale(${modalScale})`, transformOrigin: 'top left' }}>
+                    <InvoiceA4Template {...templateProps} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </motion.div>
   );
 };

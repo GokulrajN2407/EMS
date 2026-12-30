@@ -40,6 +40,7 @@ const CouriersPage = () => {
   const [isDraggingLabel, setIsDraggingLabel] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [viewProofOrder, setViewProofOrder] = useState(null);
+  const [previewLabel, setPreviewLabel] = useState(null); // { url, title }
 
   const allCompaniesList = (contextCompanies && contextCompanies.length > 0) ? contextCompanies : Object.values(staticCompanies);
   const getCompanyConfig = (companyObjOrId) => {
@@ -385,16 +386,14 @@ const CouriersPage = () => {
                       {labelUrls.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {labelUrls.map((url, idx) => (
-                            <a
+                            <button
                               key={url}
-                              href={url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded font-bold hover:underline text-[10px]"
+                              type="button"
+                              onClick={() => setPreviewLabel({ url, title: `${displayInvNo || ord.orderNumber} — ${labelUrls.length > 1 ? `Label ${idx + 1}` : 'Shipping Label'}` })}
+                              className="inline-flex items-center gap-1 text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded font-bold hover:bg-blue-100 text-[10px] cursor-pointer whitespace-nowrap"
                             >
                               <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'View Label'}</span>
-                              <ExternalLink size={10} />
-                            </a>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -568,6 +567,41 @@ const CouriersPage = () => {
         onClose={() => setViewProofOrder(null)}
         backendBase={backendBase}
       />
+
+      {/* Same-Tab Shipping Label Preview Modal */}
+      {previewLabel && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden border border-slate-200 flex flex-col max-h-[92vh]">
+            <div className="bg-slate-50 px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+              <h3 className="font-black text-slate-900 text-sm sm:text-base truncate">{previewLabel.title}</h3>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewLabel.url}
+                  download
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-bold"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewLabel(null)}
+                  className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600 cursor-pointer"
+                  title="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center">
+              {/\.pdf($|\?)/i.test(previewLabel.url) ? (
+                <iframe src={previewLabel.url} title={previewLabel.title} className="w-full h-[70vh] rounded-lg border border-slate-200 bg-white" />
+              ) : (
+                <img src={previewLabel.url} alt={previewLabel.title} className="max-h-[72vh] max-w-full object-contain rounded-lg border border-slate-200 bg-white shadow-xs" />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Same-Tab Invoice Preview Modal */}
       {loadingInvoice && (
