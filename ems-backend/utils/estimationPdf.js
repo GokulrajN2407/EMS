@@ -157,19 +157,14 @@ export function generateEstimationPdf(estimation, company, stream) {
   const headerH = isWideWordmarkLogo ? 128 : 104;
   drawBox(BX, y, BW, headerH, 1.05);
 
-  // Inset ESTIMATION / GSTIN Box on the right
+  // Inset ESTIMATION Box on the right (no GSTIN shown)
   const estBoxW = 138;
-  const estBoxH = 54;
+  const estBoxH = 44;
   const estBoxX = Math.round(BX + BW - estBoxW - 10);
   const estBoxY = Math.round(y + (headerH - estBoxH) / 2);
   doc.rect(estBoxX, estBoxY, estBoxW, estBoxH).lineWidth(1.05).strokeColor(borderCol).stroke();
   doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
-    .text('ESTIMATION', estBoxX + 4, estBoxY + 12, { width: estBoxW - 8, align: 'center' });
-  doc.font('Helvetica-Bold').fontSize(8.1).fillColor(bodyInk)
-    .text(company?.gst ? `GSTIN: ${company.gst}` : 'OFFICIAL QUOTATION', estBoxX + 4, estBoxY + 35, {
-      width: estBoxW - 8,
-      align: 'center'
-    });
+    .text('ESTIMATION', estBoxX + 4, estBoxY + 14, { width: estBoxW - 8, align: 'center' });
 
   // Left: Company Logo + Bold Details
   const leftAreaW = estBoxX - BX - 18;
