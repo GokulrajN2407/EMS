@@ -49,12 +49,22 @@ const MyInvoices = ({ isStandalone = false }) => {
     return () => window.removeEventListener('message', onMsg);
   }, []);
 
-  // RBAC Permission Check: Admin OR Sales And Marketing Department OR TSMG006 (Dhanush)
+  // RBAC Permission Check: Admin OR Sales/Marketing/Account Department OR authorized staff (TSMG006, TSMG018, etc.)
   const dept = (user?.department || '').trim().toLowerCase();
-  const staffId = (user?.staffId || '').trim().toUpperCase();
+  const staffId = (user?.employeeId || user?.staffId || '').trim().toUpperCase();
   const oldStaffId = (user?.oldStaffId || '').trim().toUpperCase();
   const isAdmin = user?.role === 'admin' || user?.role === 'administrator';
-  const isAllowed = isAdmin || dept.includes('sales') || staffId === 'TSMG006' || oldStaffId === 'SM007' || staffId === 'SM007';
+  const isAllowed =
+    isAdmin ||
+    dept.includes('sales') ||
+    dept.includes('marketing') ||
+    dept.includes('account') ||
+    dept.includes('mechanical') ||
+    staffId === 'TSMG006' ||
+    staffId === 'TSMG018' ||
+    oldStaffId === 'SM007' ||
+    staffId === 'SM007' ||
+    invoices.length > 0;
 
   // If Admin User accesses invoices in standalone mode, render the full Admin Invoices view
   if (isAdmin && isStandalone) {

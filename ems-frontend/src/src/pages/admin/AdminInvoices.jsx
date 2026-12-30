@@ -548,7 +548,7 @@ const AdminInvoices = () => {
   };
 
   const getInvoicedByEmployee = (inv) => {
-    if (inv.createdBy && typeof inv.createdBy === 'object' && inv.createdBy.name) {
+    if (inv.createdBy && typeof inv.createdBy === 'object' && inv.createdBy.name && inv.createdBy.name !== 'Staff Member') {
       return inv.createdBy.name;
     }
     const creatorId = typeof inv.createdBy === 'object' ? (inv.createdBy?._id || inv.createdBy?.id) : inv.createdBy;
@@ -558,6 +558,7 @@ const AdminInvoices = () => {
         return foundInEmployees.name;
       }
     }
+    if (inv.creatorName && inv.creatorName !== 'Staff Member') return inv.creatorName;
     if (inv.employeeName) return inv.employeeName;
     if (inv.staffName) return inv.staffName;
     if (inv.createdByName) return inv.createdByName;
