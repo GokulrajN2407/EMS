@@ -1443,7 +1443,7 @@ const AdminInvoices = () => {
                     setShowPreviewModal(false);
                     setSelectedInvoice(null);
                   }}
-                  className="px-4 py-2 bg-primary text-white rounded-xl text-sm font-medium hover:bg-blue-600 shadow-md shadow-primary/25 transition-colors flex items-center"
+                  className="px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-sm font-bold shadow-sm transition-colors flex items-center cursor-pointer"
                 >
                   <Download size={16} className="mr-1.5" /> Download PDF
                 </button>
