@@ -1373,19 +1373,19 @@ const AdminInvoices = () => {
                   </div>
 
                   {tracker && (
-                    <div className={`${tracker.stripTone} px-5 py-3 flex items-center`}>
+                    <div className={`${tracker.stripTone} h-[56px] px-5 flex items-center`}>
                       {tracker.stepsBar}
                     </div>
                   )}
                 </div>
 
                 {/* RIGHT COLUMN: Single straight full-height vertical line from TOP to BOTTOM */}
-                <div className="w-[320px] shrink-0 border-l-[1.5px] border-slate-300 flex flex-col justify-between">
+                <div className="w-[320px] shrink-0 border-l-[1.5px] border-slate-400 flex flex-col justify-between">
                   <div className="px-4 py-4 flex items-center justify-end flex-1">
                     {renderInvoiceActions(inv)}
                   </div>
                   {tracker && (
-                    <div className={`${tracker.stripTone} px-4 py-3 flex items-center justify-end`}>
+                    <div className={`${tracker.stripTone} h-[56px] px-4 flex items-center justify-end`}>
                       {tracker.actionChips}
                     </div>
                   )}
