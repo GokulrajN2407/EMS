@@ -739,10 +739,10 @@ const AdminInvoices = () => {
         {(inv.paymentStatus || 'pending').toLowerCase() === 'pending' && (
           <>
             <label
-              className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-800 p-2 cursor-pointer"
+              className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-lg transition-colors cursor-pointer"
               title="Upload Payment Proof & Mark Paid"
             >
-              <Upload size={17} />
+              <Upload size={15} />
               <input
                 type="file"
                 accept="image/*"
@@ -783,17 +783,17 @@ const AdminInvoices = () => {
               <>
                 <button
                   onClick={() => handleStatusUpdate(inv._id, 'paid')}
-                  className="text-green-600 hover:text-green-800 p-2"
+                  className="text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-lg transition-colors"
                   title="Approve / Mark Paid"
                 >
-                  <CheckCircle size={18} />
+                  <CheckCircle size={16} />
                 </button>
                 <button
                   onClick={() => handleStatusUpdate(inv._id, 'cancel')}
-                  className="text-red-500 hover:text-red-700 p-2"
+                  className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors"
                   title="Cancel Invoice"
                 >
-                  <XCircle size={18} />
+                  <XCircle size={16} />
                 </button>
               </>
             )}
@@ -802,56 +802,17 @@ const AdminInvoices = () => {
         {isAdmin && (
           <button
             onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
-            className="text-blue-600 hover:text-blue-800 p-2"
+            className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
             title="Edit Invoice"
           >
-            <Edit2 size={18} />
+            <Edit2 size={15} />
           </button>
         )}
-        {stage ? (
-          <button
-            type="button"
-            onClick={() => {
-              if (reqInfo?.order && (reqInfo.proofMedia?.length || reqInfo.proofUrl)) {
-                setViewProofOrder(reqInfo.order);
-              } else if (proofUrl) {
-                const fullUrl = proofUrl.startsWith('http') || proofUrl.startsWith('data:')
-                  ? proofUrl
-                  : `${backendUrl}${proofUrl}`;
-                window.open(fullUrl, '_blank');
-              } else {
-                handlePreview(inv);
-              }
-            }}
-            title={proofUrl ? 'Click to view attached proof' : 'Click to view invoice details'}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md mr-1 cursor-pointer transition-opacity hover:opacity-90 ${
-              stage === 'Delivered'
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                : stage === 'InTransit'
-                ? 'bg-violet-600 text-white'
-                : stage === 'ReadyForPickup'
-                ? 'bg-amber-600 text-white'
-                : stage === 'ProofUploaded'
-                ? 'bg-blue-600 text-white'
-                : 'bg-orange-500 text-white'
-            }`}
-          >
-            {(stage === 'InTransit' || stage === 'ReadyForPickup' || stage === 'ProofUploaded') && <Truck size={13} />}
-            {stage === 'Delivered'
-              ? 'Delivered'
-              : stage === 'InTransit'
-              ? 'In Transit'
-              : stage === 'ReadyForPickup'
-              ? 'Ready to Pickup'
-              : stage === 'ProofUploaded'
-              ? 'Ready for Courier'
-              : 'Waiting Proof'}
-          </button>
-        ) : (
+        {!stage && (
           <button
             type="button"
             onClick={() => handleRaiseRequirement(inv)}
-            className="px-2.5 py-1 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 mr-1 cursor-pointer"
+            className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 mr-1 cursor-pointer whitespace-nowrap"
             title="Raise Requirement to Inventory"
           >
             Raise Req
@@ -859,25 +820,25 @@ const AdminInvoices = () => {
         )}
         <button
           onClick={() => handleDownload(inv)}
-          className="text-primary hover:text-blue-700 p-2"
+          className="text-slate-600 hover:text-slate-900 hover:bg-slate-100 p-1.5 rounded-lg transition-colors"
           title="Download PDF"
         >
-          <Download size={18} />
+          <Download size={16} />
         </button>
         <button
           onClick={() => handlePreview(inv)}
-          className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-2 rounded-lg transition-colors inline-flex items-center"
+          className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-1.5 rounded-lg transition-colors inline-flex items-center"
           title="View & Preview Invoice"
         >
-          <Eye size={18} />
+          <Eye size={16} />
         </button>
         {isAdmin && (
           <button
             onClick={() => handleDelete(inv._id)}
-            className="text-red-500 hover:text-red-700 p-2"
+            className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors"
             title="Delete Invoice"
           >
-            <Trash2 size={18} />
+            <Trash2 size={16} />
           </button>
         )}
       </>
@@ -1243,97 +1204,103 @@ const AdminInvoices = () => {
           ))}
         </div>
 
-        {/* Desktop Table View (>= md) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full min-w-[780px] text-left">
-            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
-              <tr>
-                <th className="px-4 py-3 font-bold">Invoice No</th>
-                <th className="px-4 py-3 font-bold">Customer</th>
-                <th className="px-4 py-3 font-bold">Amount</th>
-                <th className="px-4 py-3 font-bold">Date</th>
-                <th className="px-4 py-3 font-bold">Status</th>
-                <th className="px-4 py-3 font-bold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr><td colSpan="6" className="p-12 text-center"><Loader2 size={32} className="animate-spin text-primary inline" /></td></tr>
-              ) : filteredInvoices.map((inv) => {
-                const tracker = renderFulfillmentTracker(inv);
-                return (
-                <Fragment key={inv._id}>
-                <tr className="hover:bg-slate-50 transition-colors">
-                  <td className="p-4">
-                    <button 
+        {/* Desktop Clean Card-Per-Invoice View (>= md) */}
+        <div className="hidden md:block bg-slate-50/60 p-3 space-y-3">
+          {loading ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+              <Loader2 size={32} className="animate-spin text-primary inline" />
+            </div>
+          ) : filteredInvoices.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm font-medium">
+              No invoices found.
+            </div>
+          ) : filteredInvoices.map((inv) => {
+            const tracker = renderFulfillmentTracker(inv);
+            const accentClass =
+              inv.paymentStatus === 'paid'
+                ? 'border-l-emerald-500'
+                : inv.paymentStatus === 'pending'
+                ? 'border-l-amber-400'
+                : 'border-l-rose-400';
+
+            return (
+              <div
+                key={inv._id}
+                className={`bg-white rounded-2xl border border-slate-200 border-l-4 ${accentClass} shadow-xs hover:border-slate-300 hover:shadow-sm transition-all overflow-hidden`}
+              >
+                {/* Main Invoice Row */}
+                <div className="px-4 py-3.5 grid grid-cols-12 items-center gap-3">
+                  {/* Col 1: Invoice No + Creator + Company */}
+                  <div className="col-span-2 min-w-0">
+                    <button
                       onClick={() => handlePreview(inv)}
-                      className="font-bold text-slate-800 hover:text-primary hover:underline text-left cursor-pointer transition-colors block"
-                      title="Click to view & preview invoice"
+                      className="font-black text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer transition-colors text-sm block"
+                      title="Click to preview invoice"
                     >
                       {inv.invoiceNumber}
                     </button>
-                    <p className="text-[10px] text-slate-500 font-normal">
-                      Created by: <span className="font-bold">{getInvoicedByEmployee(inv)}</span>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      By <span className="font-semibold text-slate-700">{getInvoicedByEmployee(inv)}</span>
                     </p>
                     {inv.companyId && (
-                      <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mt-1">
+                      <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mt-1 truncate max-w-full">
                         {typeof inv.companyId === 'object' ? inv.companyId.name : inv.companyId}
                       </span>
                     )}
-                  </td>
-                  <td className="p-4">
-                    <p className="text-sm font-semibold">{inv.customerName}</p>
-                    <p className="text-xs text-slate-500">{inv.customerPhone}</p>
-                  </td>
-                  <td className="p-4 font-bold text-slate-800">
-                    <div>₹{inv.grandTotal}</div>
+                  </div>
+
+                  {/* Col 2: Customer */}
+                  <div className="col-span-3 min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">{inv.customerName}</p>
+                    <p className="text-xs text-slate-500 truncate mt-0.5">{inv.customerPhone}</p>
+                  </div>
+
+                  {/* Col 3: Amount */}
+                  <div className="col-span-2 min-w-0">
+                    <div className="text-sm font-black text-slate-900 tabular-nums">₹{inv.grandTotal}</div>
                     {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
-                      <div className="text-[10px] font-semibold text-amber-700 mt-0.5">
-                        Adv: ₹{inv.advanceAmount || 0} | COD: ₹{inv.codAmount || 0}
+                      <div className="text-[10px] font-semibold text-amber-700 mt-0.5 truncate">
+                        Adv: ₹{inv.advanceAmount || 0} · COD: ₹{inv.codAmount || 0}
                       </div>
                     )}
-                  </td>
-                  <td className="p-4 text-sm text-slate-500">
-                    <p className="font-medium">
+                  </div>
+
+                  {/* Col 4: Date + Payment Status */}
+                  <div className="col-span-2 min-w-0 space-y-1">
+                    <p className="text-[11px] font-medium text-slate-500 leading-tight">
                       {new Date(inv.createdAt).toLocaleString('en-IN', {
                         day: '2-digit',
-                        month: '2-digit',
+                        month: 'short',
                         year: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit',
                         hour12: true
                       })}
                     </p>
-                  </td>
-                  <td className="p-4">
-                    <span className={`px-2 py-1 text-xs font-semibold rounded-full flex items-center w-fit ${
-                      inv.paymentStatus === 'paid' ? 'bg-green-100 text-green-700' : 
-                      inv.paymentStatus === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+                    <span className={`px-2 py-0.5 text-[11px] font-bold rounded-full inline-flex items-center capitalize ${
+                      inv.paymentStatus === 'paid'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : inv.paymentStatus === 'pending'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border border-rose-200'
                     }`}>
-                      {inv.paymentStatus === 'paid' ? <CheckCircle size={12} className="mr-1"/> : 
-                       inv.paymentStatus === 'pending' ? <Clock size={12} className="mr-1"/> : <XCircle size={12} className="mr-1"/>}
+                      {inv.paymentStatus === 'paid' ? <CheckCircle size={11} className="mr-1" /> :
+                       inv.paymentStatus === 'pending' ? <Clock size={11} className="mr-1" /> : <XCircle size={11} className="mr-1" />}
                       {inv.paymentStatus}
                     </span>
-                  </td>
-                  <td className="p-4 text-right">
+                  </div>
+
+                  {/* Col 5: Single-line Neat Actions */}
+                  <div className="col-span-3 flex items-center justify-end gap-0.5 whitespace-nowrap">
                     {renderInvoiceActions(inv)}
-                  </td>
-                </tr>
-                {tracker && (
-                  <tr>
-                    <td colSpan="6" className="p-0">
-                      {tracker}
-                    </td>
-                  </tr>
-                )}
-                </Fragment>
-                );
-              })}
-              {!loading && filteredInvoices.length === 0 && (
-                <tr><td colSpan="6" className="p-8 text-center text-slate-500">No invoices found.</td></tr>
-              )}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+
+                {/* Nested Fulfillment Tracker inside THIS invoice card */}
+                {tracker}
+              </div>
+            );
+          })}
         </div>
       </div>
 
