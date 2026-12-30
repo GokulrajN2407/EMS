@@ -33,7 +33,10 @@ import {
   Palmtree,
   PartyPopper,
   Cpu,
-  MonitorPlay
+  MonitorPlay,
+  AlertCircle,
+  CheckCircle2,
+  XCircle
 } from 'lucide-react';
 
 const AttendanceManagement = () => {
@@ -83,6 +86,8 @@ const AttendanceManagement = () => {
 
   const [records, setRecords] = useState([]);
   const [leavesList, setLeavesList] = useState([]);
+  const [pendingRequests, setPendingRequests] = useState([]);
+  const [reviewingReqId, setReviewingReqId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isWakingUp, setIsWakingUp] = useState(false);
@@ -156,9 +161,47 @@ const AttendanceManagement = () => {
     }
   };
 
+  const loadPendingRequests = async () => {
+    try {
+      const { data } = await API.get('/attendance/admin/regularization-requests?status=Pending', {
+        headers: { 'x-skip-cache': 'true' }
+      });
+      setPendingRequests(Array.isArray(data?.requests) ? data.requests : []);
+    } catch (err) {
+      console.warn('Failed to load pending attendance requests:', err.message);
+    }
+  };
+
+  const handleReviewRequest = async (reqObj, status) => {
+    const id = reqObj?._id;
+    if (!id) return;
+    const empName = reqObj.employee?.name || reqObj.employeeId || 'Employee';
+    const note = window.prompt(
+      status === 'Approved'
+        ? `Approve missed attendance request for ${empName} (${reqObj.date})?\nOptional admin remark:`
+        : `Reject missed attendance request for ${empName} (${reqObj.date})?\nOptional reason:`,
+      ''
+    );
+    if (note === null) return;
+    try {
+      setReviewingReqId(id);
+      await API.put(`/attendance/admin/regularization-requests/${id}`, {
+        status,
+        adminNotes: note.trim()
+      });
+      clearApiCache();
+      await Promise.all([loadPendingRequests(), fetchAdminAttendance(false)]);
+    } catch (err) {
+      alert(err.response?.data?.message || `Failed to ${status.toLowerCase()} request.`);
+    } finally {
+      setReviewingReqId(null);
+    }
+  };
+
   useEffect(() => {
     loadLeaves();
     loadHolidays();
+    loadPendingRequests();
   }, []);
 
   const handleSwitchViewMode = (mode) => {
@@ -497,6 +540,7 @@ const AttendanceManagement = () => {
               fetchAdminAttendance(false);
               loadLeaves();
               loadHolidays();
+              loadPendingRequests();
             }}
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#DC2C2B] hover:bg-[#C52221] active:bg-[#A31817] text-white text-xs font-bold rounded-xl shadow-xs border border-[#B91C1C] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#DC2C2B] outline-hidden"
             title="Refresh Attendance Data"
@@ -507,6 +551,89 @@ const AttendanceManagement = () => {
           </button>
         </div>
       </div>
+
+      {/* Pending Missed Attendance / Regularization Requests Notification Banner */}
+      {pendingRequests.length > 0 && (
+        <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-4 h-4 text-amber-700" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-amber-950 tracking-tight">
+                  {pendingRequests.length} Pending Attendance {pendingRequests.length === 1 ? 'Request' : 'Requests'}
+                </h3>
+                <p className="text-xs text-amber-800 font-medium">
+                  Missed attendance / regularization waiting for your approval
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/admin/requests"
+              className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 transition-colors"
+            >
+              Open Requests Hub
+            </Link>
+          </div>
+
+          <div className="space-y-2">
+            {pendingRequests.map((reqObj) => {
+              const isBusy = reviewingReqId === reqObj._id;
+              return (
+                <div
+                  key={reqObj._id}
+                  className="bg-white rounded-xl border border-amber-200/80 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        {reqObj.employee?.name || reqObj.employeeId || 'Employee'}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                        {reqObj.employee?.employeeId || reqObj.employeeId}
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
+                        Date: {reqObj.date}
+                      </span>
+                      {(reqObj.requestedCheckInTime || reqObj.requestedCheckOutTime) && (
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          {reqObj.requestedCheckInTime || '—'} → {reqObj.requestedCheckOutTime || '—'}
+                        </span>
+                      )}
+                    </div>
+                    {reqObj.reason && (
+                      <p className="text-xs text-slate-600 font-medium break-words">
+                        Reason: {reqObj.reason}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleReviewRequest(reqObj, 'Approved')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleReviewRequest(reqObj, 'Rejected')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Reject</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Company Holiday Notification Banner */}
       {summary.isHoliday && (
