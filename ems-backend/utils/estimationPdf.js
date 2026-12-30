@@ -157,14 +157,22 @@ export function generateEstimationPdf(estimation, company, stream) {
   const headerH = isWideWordmarkLogo ? 128 : 104;
   drawBox(BX, y, BW, headerH, 1.05);
 
-  // Inset ESTIMATION Box on the right (no GSTIN shown)
-  const estBoxW = 138;
+  // Inset ESTIMATION Stamp Box on the right (no GSTIN shown)
+  const estBoxW = 148;
   const estBoxH = 44;
   const estBoxX = Math.round(BX + BW - estBoxW - 10);
   const estBoxY = Math.round(y + (headerH - estBoxH) / 2);
-  doc.rect(estBoxX, estBoxY, estBoxW, estBoxH).lineWidth(1.05).strokeColor(borderCol).stroke();
-  doc.font('Helvetica-Bold').fontSize(16.5).fillColor(ink)
-    .text('ESTIMATION', estBoxX + 4, estBoxY + 14, { width: estBoxW - 8, align: 'center' });
+  doc.rect(estBoxX, estBoxY, estBoxW, estBoxH).fill('#000000');
+  doc.rect(estBoxX + 3, estBoxY + 3, estBoxW - 6, estBoxH - 6)
+    .lineWidth(0.6)
+    .strokeColor('#ffffff')
+    .stroke();
+  doc.font('Helvetica-Bold').fontSize(15).fillColor('#ffffff')
+    .text('ESTIMATION', estBoxX + 4, estBoxY + 15.5, {
+      width: estBoxW - 8,
+      align: 'center',
+      characterSpacing: 1.6
+    });
 
   // Left: Company Logo + Bold Details
   const leftAreaW = estBoxX - BX - 18;
