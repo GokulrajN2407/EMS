@@ -257,103 +257,105 @@ const AdminInvoices = () => {
         ? 'bg-amber-50/70 border-t border-amber-200'
         : 'bg-blue-50/65 border-t border-blue-200';
 
-    return (
-      <div className={`${stripTone} px-5 flex flex-col xl:flex-row xl:items-stretch justify-between gap-3`}>
-        <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-3">
-          {steps.map((st, idx) => {
-            const StepIcon = st.Icon;
-            const isCompleted = idx < activeIdx || (stage === 'Delivered' && idx === 4);
-            const isCurrent = idx === activeIdx && stage !== 'Delivered';
-            const isClickable = isCompleted || isCurrent;
-            return (
-              <Fragment key={st.id}>
-                <button
-                  type="button"
-                  onClick={() => isClickable && handleStepClick(st.id)}
-                  disabled={!isClickable}
-                  title={isClickable ? `Click to view ${st.label}` : st.label}
-                  className={`flex items-center gap-2 shrink-0 rounded-full pr-2.5 py-0.5 transition-all ${
-                    isClickable ? 'cursor-pointer hover:bg-white hover:shadow-xs' : 'cursor-default'
+    const stepsBar = (
+      <div className="flex items-center flex-1 min-w-0 overflow-x-auto">
+        {steps.map((st, idx) => {
+          const StepIcon = st.Icon;
+          const isCompleted = idx < activeIdx || (stage === 'Delivered' && idx === 4);
+          const isCurrent = idx === activeIdx && stage !== 'Delivered';
+          const isClickable = isCompleted || isCurrent;
+          return (
+            <Fragment key={st.id}>
+              <button
+                type="button"
+                onClick={() => isClickable && handleStepClick(st.id)}
+                disabled={!isClickable}
+                title={isClickable ? `Click to view ${st.label}` : st.label}
+                className={`flex items-center gap-2 shrink-0 rounded-full pr-2.5 py-0.5 transition-all ${
+                  isClickable ? 'cursor-pointer hover:bg-white hover:shadow-xs' : 'cursor-default'
+                }`}
+              >
+                <span
+                  className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all ${
+                    isCurrent
+                      ? st.activeBg + ' shadow-xs'
+                      : isCompleted
+                      ? st.doneBg
+                      : 'bg-white text-slate-400 border-slate-300'
                   }`}
                 >
-                  <span
-                    className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all ${
-                      isCurrent
-                        ? st.activeBg + ' shadow-xs'
-                        : isCompleted
-                        ? st.doneBg
-                        : 'bg-white text-slate-400 border-slate-300'
-                    }`}
-                  >
-                    <StepIcon size={13} strokeWidth={2.4} />
-                  </span>
-                  <span
-                    className={`text-xs whitespace-nowrap ${
-                      isCurrent
-                        ? `font-extrabold ${st.activeText}`
-                        : isCompleted
-                        ? 'font-bold text-slate-900 underline decoration-dotted underline-offset-2'
-                        : 'font-semibold text-slate-500'
-                    }`}
-                  >
-                    {st.label}
-                  </span>
-                </button>
-                {idx < steps.length - 1 && (
-                  <div
-                    className={`h-[2px] flex-1 min-w-[16px] max-w-[44px] mx-2 rounded-full ${
-                      idx < activeIdx ? st.line : 'bg-slate-200'
-                    }`}
-                  />
-                )}
-              </Fragment>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap shrink-0 py-3 xl:border-l-[1.5px] xl:border-slate-300 xl:pl-4">
-          {proofCount > 0 && info?.order && (
-            <button
-              type="button"
-              onClick={() => setViewProofOrder(info.order)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 cursor-pointer transition-colors"
-            >
-              <PackageCheck size={13} />
-              <span>View Proof ({proofCount})</span>
-            </button>
-          )}
-          {info?.courierPartner && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200">
-              <Truck size={12} />
-              <span>{info.courierPartner}</span>
-            </span>
-          )}
-          {info?.awbNumber && /^https?:\/\//i.test(info.awbNumber) && (
-            <a
-              href={info.awbNumber}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors"
-            >
-              <span>Track</span>
-              <ExternalLink size={11} />
-            </a>
-          )}
-          {labelUrls.map((url, idx) => (
-            <a
-              key={url}
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors"
-            >
-              <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'Label'}</span>
-              <ExternalLink size={11} />
-            </a>
-          ))}
-        </div>
+                  <StepIcon size={13} strokeWidth={2.4} />
+                </span>
+                <span
+                  className={`text-xs whitespace-nowrap ${
+                    isCurrent
+                      ? `font-extrabold ${st.activeText}`
+                      : isCompleted
+                      ? 'font-bold text-slate-900 underline decoration-dotted underline-offset-2'
+                      : 'font-semibold text-slate-500'
+                  }`}
+                >
+                  {st.label}
+                </span>
+              </button>
+              {idx < steps.length - 1 && (
+                <div
+                  className={`h-[2px] flex-1 min-w-[16px] max-w-[44px] mx-2 rounded-full ${
+                    idx < activeIdx ? st.line : 'bg-slate-200'
+                  }`}
+                />
+              )}
+            </Fragment>
+          );
+        })}
       </div>
     );
+
+    const actionChips = (
+      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+        {proofCount > 0 && info?.order && (
+          <button
+            type="button"
+            onClick={() => setViewProofOrder(info.order)}
+            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 cursor-pointer transition-colors"
+          >
+            <PackageCheck size={13} />
+            <span>View Proof ({proofCount})</span>
+          </button>
+        )}
+        {info?.courierPartner && (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200">
+            <Truck size={12} />
+            <span>{info.courierPartner}</span>
+          </span>
+        )}
+        {info?.awbNumber && /^https?:\/\//i.test(info.awbNumber) && (
+          <a
+            href={info.awbNumber}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors"
+          >
+            <span>Track</span>
+            <ExternalLink size={11} />
+          </a>
+        )}
+        {labelUrls.map((url, idx) => (
+          <a
+            key={url}
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors"
+          >
+            <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'Label'}</span>
+            <ExternalLink size={11} />
+          </a>
+        ))}
+      </div>
+    );
+
+    return { stripTone, stepsBar, actionChips };
   };
   const allCompaniesList = (contextCompanies && contextCompanies.length > 0) ? contextCompanies : Object.values(staticCompanies);
   const getCompanyConfig = (companyObjOrId) => {
@@ -1261,7 +1263,16 @@ const AdminInvoices = () => {
               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-1">
                 {renderInvoiceActions(inv)}
               </div>
-              {renderFulfillmentTracker(inv)}
+              {(() => {
+                const t = renderFulfillmentTracker(inv);
+                if (!t) return null;
+                return (
+                  <div className={`${t.stripTone} -mx-4 -mb-4 mt-2 px-4 py-3 space-y-2`}>
+                    {t.stepsBar}
+                    {t.actionChips}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>
@@ -1270,12 +1281,14 @@ const AdminInvoices = () => {
         <div className="hidden md:block bg-slate-100/75 p-4 space-y-3.5">
           {/* Subtle Column Header Strip */}
           {!loading && filteredInvoices.length > 0 && (
-            <div className="px-5 py-1 grid grid-cols-12 items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <div className="col-span-2">Invoice</div>
-              <div className="col-span-2">Customer</div>
-              <div className="col-span-2">Amount</div>
-              <div className="col-span-2">Date &amp; Status</div>
-              <div className="col-span-4 text-right">Actions</div>
+            <div className="flex items-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="flex-1 min-w-0 px-5 grid grid-cols-12 items-center gap-3">
+                <div className="col-span-3">Invoice</div>
+                <div className="col-span-3">Customer</div>
+                <div className="col-span-3">Amount</div>
+                <div className="col-span-3">Date &amp; Status</div>
+              </div>
+              <div className="w-[320px] shrink-0 px-4 text-right">Actions</div>
             </div>
           )}
 
@@ -1293,78 +1306,90 @@ const AdminInvoices = () => {
             return (
               <div
                 key={inv._id}
-                className="bg-white rounded-xl border-[1.5px] border-slate-300 shadow-sm hover:border-slate-400 hover:shadow transition-all overflow-hidden"
+                className="bg-white rounded-xl border-[1.5px] border-slate-300 shadow-sm hover:border-slate-400 hover:shadow transition-all overflow-hidden flex items-stretch"
               >
-                {/* Main Invoice Row */}
-                <div className="px-5 grid grid-cols-12 items-stretch gap-3">
-                  {/* Col 1: Invoice No + Creator + Company */}
-                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center">
-                    <button
-                      onClick={() => handlePreview(inv)}
-                      className="font-black text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer transition-colors text-[15px] block"
-                      title="Click to preview invoice"
-                    >
-                      {inv.invoiceNumber}
-                    </button>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">
-                      By <span className="font-semibold text-slate-700">{getInvoicedByEmployee(inv)}</span>
-                    </p>
-                    {inv.companyId && (
-                      <span className="inline-block text-[10.5px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mt-1 truncate max-w-full">
-                        {typeof inv.companyId === 'object' ? inv.companyId.name : inv.companyId}
+                {/* LEFT COLUMN: Invoice Details + Bottom Fulfillment Steps */}
+                <div className="flex-1 min-w-0 flex flex-col justify-between">
+                  <div className="px-5 py-4 grid grid-cols-12 items-center gap-3 flex-1">
+                    {/* Col 1: Invoice No + Creator + Company */}
+                    <div className="col-span-3 min-w-0">
+                      <button
+                        onClick={() => handlePreview(inv)}
+                        className="font-black text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer transition-colors text-[15px] block"
+                        title="Click to preview invoice"
+                      >
+                        {inv.invoiceNumber}
+                      </button>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">
+                        By <span className="font-semibold text-slate-700">{getInvoicedByEmployee(inv)}</span>
+                      </p>
+                      {inv.companyId && (
+                        <span className="inline-block text-[10.5px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mt-1 truncate max-w-full">
+                          {typeof inv.companyId === 'object' ? inv.companyId.name : inv.companyId}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Col 2: Customer */}
+                    <div className="col-span-3 min-w-0">
+                      <p className="text-[15px] font-bold text-slate-900 truncate">{inv.customerName}</p>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{inv.customerPhone}</p>
+                    </div>
+
+                    {/* Col 3: Amount */}
+                    <div className="col-span-3 min-w-0">
+                      <div className="text-[15px] font-black text-slate-900 tabular-nums">₹{inv.grandTotal}</div>
+                      {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
+                        <div className="text-xs font-semibold text-amber-700 mt-0.5 truncate">
+                          Adv: ₹{inv.advanceAmount || 0} · COD: ₹{inv.codAmount || 0}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Col 4: Date + Payment Status */}
+                    <div className="col-span-3 min-w-0 space-y-1.5">
+                      <p className="text-xs font-medium text-slate-500 leading-tight">
+                        {new Date(inv.createdAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: true
+                        })}
+                      </p>
+                      <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full inline-flex items-center capitalize ${
+                        inv.paymentStatus === 'paid'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : inv.paymentStatus === 'pending'
+                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}>
+                        {inv.paymentStatus === 'paid' ? <CheckCircle size={12} className="mr-1" /> :
+                         inv.paymentStatus === 'pending' ? <Clock size={12} className="mr-1" /> : <XCircle size={12} className="mr-1" />}
+                        {inv.paymentStatus}
                       </span>
-                    )}
+                    </div>
                   </div>
 
-                  {/* Col 2: Customer */}
-                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center">
-                    <p className="text-[15px] font-bold text-slate-900 truncate">{inv.customerName}</p>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">{inv.customerPhone}</p>
-                  </div>
-
-                  {/* Col 3: Amount */}
-                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center">
-                    <div className="text-[15px] font-black text-slate-900 tabular-nums">₹{inv.grandTotal}</div>
-                    {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
-                      <div className="text-xs font-semibold text-amber-700 mt-0.5 truncate">
-                        Adv: ₹{inv.advanceAmount || 0} · COD: ₹{inv.codAmount || 0}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Col 4: Date + Payment Status */}
-                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center space-y-1.5">
-                    <p className="text-xs font-medium text-slate-500 leading-tight">
-                      {new Date(inv.createdAt).toLocaleString('en-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        hour12: true
-                      })}
-                    </p>
-                    <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full inline-flex items-center capitalize ${
-                      inv.paymentStatus === 'paid'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : inv.paymentStatus === 'pending'
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-rose-50 text-rose-700 border border-rose-200'
-                    }`}>
-                      {inv.paymentStatus === 'paid' ? <CheckCircle size={12} className="mr-1" /> :
-                       inv.paymentStatus === 'pending' ? <Clock size={12} className="mr-1" /> : <XCircle size={12} className="mr-1" />}
-                      {inv.paymentStatus}
-                    </span>
-                  </div>
-
-                  {/* Col 5: Actions panel with full-height vertical divider */}
-                  <div className="col-span-4 py-4 border-l-[1.5px] border-slate-200 pl-4 flex items-center justify-end gap-1.5 whitespace-nowrap">
-                    {renderInvoiceActions(inv)}
-                  </div>
+                  {tracker && (
+                    <div className={`${tracker.stripTone} px-5 py-3 flex items-center`}>
+                      {tracker.stepsBar}
+                    </div>
+                  )}
                 </div>
 
-                {/* Nested Fulfillment Tracker inside THIS invoice card */}
-                {tracker}
+                {/* RIGHT COLUMN: Single straight full-height vertical line from TOP to BOTTOM */}
+                <div className="w-[320px] shrink-0 border-l-[1.5px] border-slate-300 flex flex-col justify-between">
+                  <div className="px-4 py-4 flex items-center justify-end flex-1">
+                    {renderInvoiceActions(inv)}
+                  </div>
+                  {tracker && (
+                    <div className={`${tracker.stripTone} px-4 py-3 flex items-center justify-end`}>
+                      {tracker.actionChips}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}
