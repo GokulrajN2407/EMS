@@ -90,17 +90,54 @@ const decorateTasksForRole = async (tasks, isAdmin) => {
   });
 };
 
-// @desc    Get all tasks (Admin)
+// Helper: COI sub-branch leader scope (Training & Implementation vs Placement, Internship & Hackathon)
+const getCoiBranchForActor = (user) => {
+  if (!user || user.role === 'admin' || user.role === 'superadmin') return null;
+  const empId = String(user.employeeId || user.staffId || '').trim().toUpperCase();
+  const nameLower = String(user.name || '').trim().toLowerCase();
+  if (empId === 'TSMG016' || nameLower.includes('srimathi')) {
+    return {
+      branchName: 'COI - Training & Implementation',
+      shortName: 'Training & Implementation',
+      memberEmpIds: ['TSMG032'],
+      memberNameKeywords: ['chandru']
+    };
+  }
+  if (empId === 'TSMG031' || nameLower.includes('gayathri')) {
+    return {
+      branchName: 'COI - Placement, Internship & Hackathon',
+      shortName: 'Placement, Internship & Hackathon',
+      memberEmpIds: ['TSMG033'],
+      memberNameKeywords: ['baalsuriya', 'baalsuriyaa', 'balasuriya']
+    };
+  }
+  return null;
+};
+
+// @desc    Get all tasks (Admin / Team Head / COI Branch Leader)
 // @route   GET /api/tasks
 // @access  Private/Admin
 export const getTasks = async (req, res) => {
   try {
+    const coiBranch = getCoiBranchForActor(req.user);
     const tasks = await Task.find({})
       .sort({ createdAt: -1 })
       .populate('assignedTo', 'name employeeId department designation')
       .lean();
+    const filtered = coiBranch
+      ? tasks.filter((t) => {
+          const isMine = String(t.createdBy || '') === String(req.user?._id || '');
+          const assigneeEmpId = String(t.assignedTo?.employeeId || '').trim().toUpperCase();
+          const assigneeName = String(t.assignedTo?.name || '').trim().toLowerCase();
+          const isMyMember =
+            coiBranch.memberEmpIds.includes(assigneeEmpId) ||
+            coiBranch.memberNameKeywords.some((kw) => assigneeName.includes(kw));
+          const isMyBranchDept = String(t.department || '').toLowerCase().includes(coiBranch.shortName.toLowerCase());
+          return isMine || isMyMember || isMyBranchDept;
+        })
+      : tasks;
     const isAdmin = req.user?.role === 'admin';
-    const result = await decorateTasksForRole(tasks, isAdmin);
+    const result = await decorateTasksForRole(filtered, isAdmin);
     res.json(result);
   } catch (error) {
     console.error('Get Tasks Error:', error);
@@ -133,6 +170,32 @@ export const createTask = async (req, res) => {
 
     if (!title || !title.trim() || (!assignedTo && !department)) {
       return res.status(400).json({ message: 'Task title and assigned employee are required.' });
+    }
+
+    // COI Branch Leaders: Srimathi (Training & Implementation -> Chandru) and Gayathri (Placement, Internship & Hackathon -> Baalasuriya)
+    const coiBranch = getCoiBranchForActor(req.user);
+    let resolvedDepartment = department || '';
+    if (coiBranch) {
+      if (!assignedTo) {
+        return res.status(400).json({
+          message: `Please select a team member from ${coiBranch.shortName}.`
+        });
+      }
+      const targetEmp = await Employee.findById(assignedTo).select('name employeeId department').lean();
+      if (!targetEmp) {
+        return res.status(404).json({ message: 'Assigned employee not found.' });
+      }
+      const tEmpId = String(targetEmp.employeeId || '').trim().toUpperCase();
+      const tName = String(targetEmp.name || '').trim().toLowerCase();
+      const isAllowedMember =
+        coiBranch.memberEmpIds.includes(tEmpId) ||
+        coiBranch.memberNameKeywords.some((kw) => tName.includes(kw));
+      if (!isAllowedMember) {
+        return res.status(403).json({
+          message: `You can only assign tasks to members of ${coiBranch.shortName}.`
+        });
+      }
+      resolvedDepartment = coiBranch.branchName;
     }
 
     // Deepak (TSMG018) may only assign tasks to Marketing or Inventory Department
@@ -210,7 +273,7 @@ export const createTask = async (req, res) => {
       title: title.trim(),
       description: description ? description.trim() : '',
       assignedTo: assignedTo || undefined,
-      department: department || '',
+      department: resolvedDepartment,
       points: points ? Number(points) : 20,
       priority: priority || 'Medium',
       dueDate: new Date(`${normalizedDueDateStr}T00:00:00.000Z`),

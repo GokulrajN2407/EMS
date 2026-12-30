@@ -38,6 +38,36 @@ const TaskManagement = () => {
     !isMainAdmin &&
     (String(user?.employeeId || user?.staffId || '').trim().toUpperCase() === 'TSMG018' ||
       String(user?.name || '').toLowerCase().includes('deepak'));
+
+  const actorEmpId = String(user?.employeeId || user?.staffId || '').trim().toUpperCase();
+  const actorNameLower = String(user?.name || '').trim().toLowerCase();
+  const coiBranchLeader = !isMainAdmin
+    ? actorEmpId === 'TSMG016' || actorNameLower.includes('srimathi')
+      ? {
+          branchName: 'COI - Training & Implementation',
+          shortName: 'Training & Implementation',
+          memberEmpIds: ['TSMG032'],
+          memberNameKeywords: ['chandru']
+        }
+      : actorEmpId === 'TSMG031' || actorNameLower.includes('gayathri')
+      ? {
+          branchName: 'COI - Placement, Internship & Hackathon',
+          shortName: 'Placement, Internship & Hackathon',
+          memberEmpIds: ['TSMG033'],
+          memberNameKeywords: ['baalsuriya', 'baalsuriyaa', 'balasuriya']
+        }
+      : null
+    : null;
+
+  const isAllowedCoiMember = (emp) => {
+    if (!coiBranchLeader || !emp) return false;
+    const eid = String(emp.employeeId || '').trim().toUpperCase();
+    const nm = String(emp.name || '').trim().toLowerCase();
+    return (
+      coiBranchLeader.memberEmpIds.includes(eid) ||
+      coiBranchLeader.memberNameKeywords.some((kw) => nm.includes(kw))
+    );
+  };
   const [searchParams] = useSearchParams();
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -262,7 +292,21 @@ const TaskManagement = () => {
       setTasks(tasksRes.data);
       const activeEmps = empRes.data.filter(e => e.status === 'Active');
       setEmployees(activeEmps);
-      if (activeEmps.length > 0 && !formData.assignedTo) {
+      if (coiBranchLeader) {
+        const myMember = activeEmps.find((e) => {
+          const eid = String(e.employeeId || '').trim().toUpperCase();
+          const nm = String(e.name || '').trim().toLowerCase();
+          return (
+            coiBranchLeader.memberEmpIds.includes(eid) ||
+            coiBranchLeader.memberNameKeywords.some((kw) => nm.includes(kw))
+          );
+        });
+        setFormData((prev) => ({
+          ...prev,
+          department: coiBranchLeader.branchName,
+          assignedTo: myMember?._id || prev.assignedTo || ''
+        }));
+      } else if (activeEmps.length > 0 && !formData.assignedTo) {
         setFormData(prev => ({ ...prev, assignedTo: activeEmps[0]._id }));
       }
     } catch (err) {
@@ -410,10 +454,12 @@ const TaskManagement = () => {
   };
 
   const resetForm = () => {
+    const defaultMember = coiBranchLeader ? employees.find(isAllowedCoiMember) : employees[0];
     setFormData({
       title: '',
       description: '',
-      assignedTo: employees[0]?._id || '',
+      department: coiBranchLeader ? coiBranchLeader.branchName : '',
+      assignedTo: defaultMember?._id || '',
       points: 20,
       priority: 'Medium',
       dueDate: getMinTaskDueDate(),
@@ -1582,28 +1628,55 @@ const TaskManagement = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="min-w-0">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Assign Team / Department</label>
-                  <select
-                    value={formData.department || ''}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value, assignedTo: '' })}
-                    className="input-saas text-sm w-full truncate font-medium"
-                    required
-                  >
-                    <option value="">Select Team / Department</option>
-                    {Array.from(new Set(employees.map((e) => e.department).filter(Boolean)))
-                      .filter((deptName) => {
-                        if (!isDeepakUser) return true;
-                        const d = deptName.toLowerCase();
-                        return d.includes('marketing') || d.includes('inventory');
-                      })
-                      .map((deptName) => (
-                      <option key={deptName} value={deptName}>
-                        {deptName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {coiBranchLeader ? (
+                  <div className="min-w-0">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Assign To Team Member ({coiBranchLeader.shortName})
+                    </label>
+                    <select
+                      value={formData.assignedTo || ''}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          department: coiBranchLeader.branchName,
+                          assignedTo: e.target.value
+                        })
+                      }
+                      className="input-saas text-sm w-full truncate font-medium"
+                      required
+                    >
+                      <option value="">Select Team Member</option>
+                      {employees.filter(isAllowedCoiMember).map((emp) => (
+                        <option key={emp._id} value={emp._id}>
+                          {emp.name} {emp.employeeId ? `(${emp.employeeId})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="min-w-0">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Assign Team / Department</label>
+                    <select
+                      value={formData.department || ''}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value, assignedTo: '' })}
+                      className="input-saas text-sm w-full truncate font-medium"
+                      required
+                    >
+                      <option value="">Select Team / Department</option>
+                      {Array.from(new Set(employees.map((e) => e.department).filter(Boolean)))
+                        .filter((deptName) => {
+                          if (!isDeepakUser) return true;
+                          const d = deptName.toLowerCase();
+                          return d.includes('marketing') || d.includes('inventory');
+                        })
+                        .map((deptName) => (
+                        <option key={deptName} value={deptName}>
+                          {deptName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="min-w-0">
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Points</label>

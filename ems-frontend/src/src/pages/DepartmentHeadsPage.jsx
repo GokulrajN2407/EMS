@@ -13,8 +13,30 @@ const DEFAULT_HEAD_MAP = {
 };
 
 const DEFAULT_TEAM_LEADER_MAP = {
-  'coi (center of information)': 'Srimathi',
-  coi: 'Srimathi'
+  'coi (center of information)': 'Srimathi Ravichandran & Gayathri.P',
+  coi: 'Srimathi Ravichandran & Gayathri.P'
+};
+
+const COI_BRANCHES = [
+  {
+    name: 'Training & Implementation',
+    leaderRole: 'Team Leader',
+    leaderName: 'Srimathi Ravichandran',
+    leaderEmpId: 'TSMG016',
+    members: [{ name: 'Chandru S M', empId: 'TSMG032' }]
+  },
+  {
+    name: 'Placement, Internship & Hackathon',
+    leaderRole: 'Team Head / Leader',
+    leaderName: 'Gayathri.P',
+    leaderEmpId: 'TSMG031',
+    members: [{ name: 'BAALSURIYAA T.R.S', empId: 'TSMG033' }]
+  }
+];
+
+const isCoiDeptName = (name = '') => {
+  const n = String(name).trim().toLowerCase();
+  return n === 'coi' || n.includes('center of information') || n.startsWith('coi ');
 };
 
 const norm = (s = '') => String(s).trim().toLowerCase();
@@ -197,13 +219,32 @@ export default function DepartmentHeadsPage() {
                   <div className="min-w-0">
                     <div className="text-[11px] font-semibold uppercase text-gray-400">Team Head</div>
                     <div className="text-sm font-bold text-gray-900 truncate">{headName}</div>
-                    {teamLeaderName && (
+                    {teamLeaderName && !isCoiDeptName(dept.name) && (
                       <div className="text-xs text-emerald-700 font-semibold truncate">
                         Team Leader: {teamLeaderName}
                       </div>
                     )}
                   </div>
                 </div>
+
+                {isCoiDeptName(dept.name) && (
+                  <div className="space-y-2 pt-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                      Branches & Leaders (2)
+                    </div>
+                    {COI_BRANCHES.map((b) => (
+                      <div key={b.name} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+                        <div className="text-xs font-bold text-slate-900">{b.name}</div>
+                        <div className="text-[11px] text-emerald-700 font-semibold">
+                          {b.leaderRole}: {b.leaderName} ({b.leaderEmpId})
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          Member: {b.members.map((m) => `${m.name} (${m.empId})`).join(', ')}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {headEmp && (
                   <div className="text-xs text-gray-500 space-y-1 pt-1">
@@ -264,6 +305,25 @@ export default function DepartmentHeadsPage() {
                 {savingLeader ? 'Saving...' : 'Save Leader'}
               </button>
             </div>
+
+            {isCoiDeptName(viewDeptMembers.dept.name) && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase text-gray-500">COI Branches (2 Teams)</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {COI_BRANCHES.map((b) => (
+                    <div key={b.name} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                      <div className="text-sm font-bold text-slate-900">{b.name}</div>
+                      <div className="text-xs font-semibold text-emerald-700">
+                        {b.leaderRole}: {b.leaderName} ({b.leaderEmpId})
+                      </div>
+                      <div className="text-xs text-slate-600">
+                        Member: <span className="font-semibold text-slate-800">{b.members.map((m) => `${m.name} (${m.empId})`).join(', ')}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <h4 className="text-xs font-bold uppercase text-gray-500 mb-2">Active Team Members</h4>

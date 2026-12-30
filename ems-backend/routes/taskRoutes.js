@@ -24,12 +24,15 @@ const DEFAULT_HEAD_NAMES = new Set([
   'gokulnath r d'
 ]);
 
+const COI_LEADER_EMP_IDS = new Set(['TSMG016', 'TSMG031']);
+
 const adminOrTeamHead = async (req, res, next) => {
   try {
     if (req.user?.role === 'admin' || req.user?.role === 'superadmin') return next();
     const empId = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
     const userName = String(req.user?.name || '').trim().toLowerCase();
     if (empId === 'TSMG018' || userName.includes('deepak')) return next();
+    if (COI_LEADER_EMP_IDS.has(empId) || userName.includes('srimathi') || userName.includes('gayathri')) return next();
     if (userName && DEFAULT_HEAD_NAMES.has(userName)) return next();
     if (userName) {
       const escaped = req.user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
