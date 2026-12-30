@@ -311,7 +311,7 @@ const AdminInvoices = () => {
           })}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 xl:border-l xl:border-slate-300/90 xl:pl-4">
           {proofCount > 0 && info?.order && (
             <button
               type="button"
