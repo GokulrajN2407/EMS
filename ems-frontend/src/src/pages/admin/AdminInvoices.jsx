@@ -203,11 +203,11 @@ const AdminInvoices = () => {
     const stage = info?.stage || inv.requirementStatus || '';
     if (!stage) return null;
 
-    // 5 clear stages matching Request Support stepper style
+    // 5 clear sequential stages — one clean indicator per state
     const steps = [
       { id: 'raised', label: 'Raised' },
       { id: 'proof', label: 'Proof Uploaded' },
-      { id: 'courier', label: 'Ready for Courier' },
+      { id: 'courier', label: 'Waiting for Courier' },
       { id: 'transit', label: 'In Transit' },
       { id: 'delivered', label: 'Delivered' }
     ];
@@ -221,8 +221,8 @@ const AdminInvoices = () => {
     const labelUrls = (info?.labelUrls || []).map((u) => (u.startsWith('http') ? u : `${backendUrl}${u}`));
 
     return (
-      <div className="bg-slate-50/90 border-t border-slate-100 px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-0.5">
+      <div className="bg-slate-50/70 border-t border-slate-100 px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center flex-1 min-w-0 overflow-x-auto">
           {steps.map((st, idx) => {
             const isCompleted = idx < activeIdx || (stage === 'Delivered' && idx === 4);
             const isCurrent = idx === activeIdx && stage !== 'Delivered';
@@ -230,23 +230,23 @@ const AdminInvoices = () => {
               <Fragment key={st.id}>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black border transition-all ${
+                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold border ${
                       isCompleted
-                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        ? 'bg-slate-900 text-white border-slate-900'
                         : isCurrent
-                        ? 'bg-amber-500 text-white border-amber-500 ring-2 ring-amber-200'
+                        ? 'bg-white text-slate-900 border-slate-900 border-2'
                         : 'bg-white text-slate-400 border-slate-300'
                     }`}
                   >
-                    {isCompleted ? '✓' : idx + 1}
+                    {isCompleted ? '✓' : ''}
                   </span>
                   <span
-                    className={`text-[11px] font-bold whitespace-nowrap ${
+                    className={`text-[11px] whitespace-nowrap ${
                       isCompleted
-                        ? 'text-emerald-700'
+                        ? 'font-semibold text-slate-800'
                         : isCurrent
-                        ? 'text-amber-700'
-                        : 'text-slate-400'
+                        ? 'font-bold text-slate-900'
+                        : 'font-medium text-slate-400'
                     }`}
                   >
                     {st.label}
@@ -254,8 +254,8 @@ const AdminInvoices = () => {
                 </div>
                 {idx < steps.length - 1 && (
                   <div
-                    className={`h-[2px] flex-1 min-w-[16px] max-w-[48px] mx-2 rounded-full ${
-                      idx < activeIdx ? 'bg-emerald-500' : 'bg-slate-200'
+                    className={`h-[1.5px] flex-1 min-w-[18px] max-w-[52px] mx-2.5 ${
+                      idx < activeIdx ? 'bg-slate-900' : 'bg-slate-200'
                     }`}
                   />
                 )}
@@ -269,15 +269,15 @@ const AdminInvoices = () => {
             <button
               type="button"
               onClick={() => setViewProofOrder(info.order)}
-              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer transition-colors"
             >
-              <PackageCheck size={12} />
+              <PackageCheck size={12} className="text-slate-500" />
               <span>View Proof ({proofCount})</span>
             </button>
           )}
           {info?.courierPartner && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200">
-              <Truck size={11} />
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-200">
+              <Truck size={11} className="text-slate-500" />
               <span>{info.courierPartner}</span>
             </span>
           )}
@@ -286,7 +286,7 @@ const AdminInvoices = () => {
               href={info.awbNumber}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-purple-600 text-white hover:bg-purple-700"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-900 text-white hover:bg-black transition-colors"
             >
               <span>Track</span>
               <ExternalLink size={10} />
@@ -298,10 +298,10 @@ const AdminInvoices = () => {
               href={url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-colors"
             >
               <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'Label'}</span>
-              <ExternalLink size={10} />
+              <ExternalLink size={10} className="text-slate-500" />
             </a>
           ))}
         </div>
@@ -735,14 +735,26 @@ const AdminInvoices = () => {
     const proofUrl = reqInfo?.proofStockPhoto || reqInfo?.shippingLabelUrl || reqInfo?.proofPhoto || inv.approvalPhoto || '';
 
     return (
-      <>
+      <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+        {!stage && (
+          <button
+            type="button"
+            onClick={() => handleRaiseRequirement(inv)}
+            className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-slate-900 text-white hover:bg-black cursor-pointer transition-colors"
+            title="Raise Requirement to Inventory"
+          >
+            Raise Req
+          </button>
+        )}
+
+        {/* Payment Action Group */}
         {(inv.paymentStatus || 'pending').toLowerCase() === 'pending' && (
-          <>
+          <div className="inline-flex items-center rounded-md border border-slate-200 bg-white divide-x divide-slate-200 overflow-hidden">
             <label
-              className="inline-flex items-center justify-center text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center text-slate-600 hover:text-emerald-700 hover:bg-slate-50 px-2 py-1.5 transition-colors cursor-pointer"
               title="Upload Payment Proof & Mark Paid"
             >
-              <Upload size={15} />
+              <Upload size={14} />
               <input
                 type="file"
                 accept="image/*"
@@ -782,66 +794,66 @@ const AdminInvoices = () => {
             {isAdmin && (
               <>
                 <button
+                  type="button"
                   onClick={() => handleStatusUpdate(inv._id, 'paid')}
-                  className="text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 p-1.5 rounded-lg transition-colors"
+                  className="text-slate-600 hover:text-emerald-700 hover:bg-slate-50 px-2 py-1.5 transition-colors cursor-pointer"
                   title="Approve / Mark Paid"
                 >
-                  <CheckCircle size={16} />
+                  <CheckCircle size={14} />
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleStatusUpdate(inv._id, 'cancel')}
-                  className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors"
+                  className="text-slate-600 hover:text-rose-600 hover:bg-rose-50 px-2 py-1.5 transition-colors cursor-pointer"
                   title="Cancel Invoice"
                 >
-                  <XCircle size={16} />
+                  <XCircle size={14} />
                 </button>
               </>
             )}
-          </>
+          </div>
         )}
-        {isAdmin && (
-          <button
-            onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
-            className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
-            title="Edit Invoice"
-          >
-            <Edit2 size={15} />
-          </button>
-        )}
-        {!stage && (
+
+        {/* Document Action Group */}
+        <div className="inline-flex items-center rounded-md border border-slate-200 bg-white divide-x divide-slate-200 overflow-hidden">
           <button
             type="button"
-            onClick={() => handleRaiseRequirement(inv)}
-            className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 mr-1 cursor-pointer whitespace-nowrap"
-            title="Raise Requirement to Inventory"
+            onClick={() => handlePreview(inv)}
+            className="text-slate-600 hover:text-slate-900 hover:bg-slate-50 px-2 py-1.5 transition-colors cursor-pointer"
+            title="View & Preview Invoice"
           >
-            Raise Req
+            <Eye size={14} />
           </button>
-        )}
-        <button
-          onClick={() => handleDownload(inv)}
-          className="text-slate-600 hover:text-slate-900 hover:bg-slate-100 p-1.5 rounded-lg transition-colors"
-          title="Download PDF"
-        >
-          <Download size={16} />
-        </button>
-        <button
-          onClick={() => handlePreview(inv)}
-          className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-1.5 rounded-lg transition-colors inline-flex items-center"
-          title="View & Preview Invoice"
-        >
-          <Eye size={16} />
-        </button>
-        {isAdmin && (
           <button
-            onClick={() => handleDelete(inv._id)}
-            className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors"
-            title="Delete Invoice"
+            type="button"
+            onClick={() => handleDownload(inv)}
+            className="text-slate-600 hover:text-slate-900 hover:bg-slate-50 px-2 py-1.5 transition-colors cursor-pointer"
+            title="Download PDF"
           >
-            <Trash2 size={16} />
+            <Download size={14} />
           </button>
-        )}
-      </>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate(`/admin/edit-invoice/${inv._id}`)}
+              className="text-slate-600 hover:text-slate-900 hover:bg-slate-50 px-2 py-1.5 transition-colors cursor-pointer"
+              title="Edit Invoice"
+            >
+              <Edit2 size={14} />
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleDelete(inv._id)}
+              className="text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-2 py-1.5 transition-colors cursor-pointer"
+              title="Delete Invoice"
+            >
+              <Trash2 size={14} />
+            </button>
+          )}
+        </div>
+      </div>
     );
   };
 
@@ -1205,28 +1217,22 @@ const AdminInvoices = () => {
         </div>
 
         {/* Desktop Clean Card-Per-Invoice View (>= md) */}
-        <div className="hidden md:block bg-slate-50/60 p-3 space-y-3">
+        <div className="hidden md:block bg-slate-50/50 p-3 space-y-2.5">
           {loading ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-              <Loader2 size={32} className="animate-spin text-primary inline" />
+            <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+              <Loader2 size={32} className="animate-spin text-slate-500 inline" />
             </div>
           ) : filteredInvoices.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500 text-sm font-medium">
+            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500 text-sm font-medium">
               No invoices found.
             </div>
           ) : filteredInvoices.map((inv) => {
             const tracker = renderFulfillmentTracker(inv);
-            const accentClass =
-              inv.paymentStatus === 'paid'
-                ? 'border-l-emerald-500'
-                : inv.paymentStatus === 'pending'
-                ? 'border-l-amber-400'
-                : 'border-l-rose-400';
 
             return (
               <div
                 key={inv._id}
-                className={`bg-white rounded-2xl border border-slate-200 border-l-4 ${accentClass} shadow-xs hover:border-slate-300 hover:shadow-sm transition-all overflow-hidden`}
+                className="bg-white rounded-xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden"
               >
                 {/* Main Invoice Row */}
                 <div className="px-4 py-3.5 grid grid-cols-12 items-center gap-3">
