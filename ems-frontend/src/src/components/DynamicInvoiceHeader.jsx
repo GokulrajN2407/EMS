@@ -29,11 +29,17 @@ const DynamicInvoiceHeader = ({ company, companyPhone }) => {
     ? company.logo 
     : (fallbackConfig ? fallbackConfig.logo : '');
 
-  const logoSrc = imageFailed 
-    ? (fallbackConfig?.logo ? getLogoSrc(fallbackConfig.logo) : '') 
-    : getLogoSrc(initialLogo);
+  const upperCompName = (company.name || '').trim().toUpperCase();
+  const isSmGroupsCompany =
+    (upperCompName.includes('SM GROUP') && !upperCompName.includes('TSMG'));
 
-  const isCrossOrigin = logoSrc.startsWith('http://') || logoSrc.startsWith('https://') || logoSrc.includes(':5004');
+  const logoSrc = isSmGroupsCompany
+    ? '/sm-groups-hd-logo.png'
+    : (imageFailed
+        ? (fallbackConfig?.logo ? getLogoSrc(fallbackConfig.logo) : '')
+        : getLogoSrc(initialLogo));
+
+  const isCrossOrigin = logoSrc.startsWith('http://') || logoSrc.startsWith('https://') || logoSrc.includes(':5006');
 
   const renderCompanyName = () => {
     const rawName = (company.name || '').trim();
