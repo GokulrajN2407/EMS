@@ -258,8 +258,8 @@ const AdminInvoices = () => {
         : 'bg-blue-50/65 border-t border-blue-200';
 
     return (
-      <div className={`${stripTone} px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3`}>
-        <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-0.5">
+      <div className={`${stripTone} px-5 flex flex-col xl:flex-row xl:items-stretch justify-between gap-3`}>
+        <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-3">
           {steps.map((st, idx) => {
             const StepIcon = st.Icon;
             const isCompleted = idx < activeIdx || (stage === 'Delivered' && idx === 4);
@@ -311,7 +311,7 @@ const AdminInvoices = () => {
           })}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0 xl:border-l xl:border-slate-300/90 xl:pl-4">
+        <div className="flex items-center gap-2 flex-wrap shrink-0 py-3 xl:border-l-[1.5px] xl:border-slate-300 xl:pl-4">
           {proofCount > 0 && info?.order && (
             <button
               type="button"
