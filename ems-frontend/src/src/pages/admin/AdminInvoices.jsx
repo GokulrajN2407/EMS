@@ -1296,9 +1296,9 @@ const AdminInvoices = () => {
                 className="bg-white rounded-xl border-[1.5px] border-slate-300 shadow-sm hover:border-slate-400 hover:shadow transition-all overflow-hidden"
               >
                 {/* Main Invoice Row */}
-                <div className="px-5 py-4 grid grid-cols-12 items-center gap-3">
+                <div className="px-5 grid grid-cols-12 items-stretch gap-3">
                   {/* Col 1: Invoice No + Creator + Company */}
-                  <div className="col-span-2 min-w-0">
+                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center">
                     <button
                       onClick={() => handlePreview(inv)}
                       className="font-black text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer transition-colors text-[15px] block"
@@ -1317,13 +1317,13 @@ const AdminInvoices = () => {
                   </div>
 
                   {/* Col 2: Customer */}
-                  <div className="col-span-2 min-w-0">
+                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center">
                     <p className="text-[15px] font-bold text-slate-900 truncate">{inv.customerName}</p>
                     <p className="text-xs text-slate-500 truncate mt-0.5">{inv.customerPhone}</p>
                   </div>
 
                   {/* Col 3: Amount */}
-                  <div className="col-span-2 min-w-0">
+                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center">
                     <div className="text-[15px] font-black text-slate-900 tabular-nums">₹{inv.grandTotal}</div>
                     {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
                       <div className="text-xs font-semibold text-amber-700 mt-0.5 truncate">
@@ -1333,7 +1333,7 @@ const AdminInvoices = () => {
                   </div>
 
                   {/* Col 4: Date + Payment Status */}
-                  <div className="col-span-2 min-w-0 space-y-1.5">
+                  <div className="col-span-2 min-w-0 py-4 flex flex-col justify-center space-y-1.5">
                     <p className="text-xs font-medium text-slate-500 leading-tight">
                       {new Date(inv.createdAt).toLocaleString('en-IN', {
                         day: '2-digit',
@@ -1357,8 +1357,8 @@ const AdminInvoices = () => {
                     </span>
                   </div>
 
-                  {/* Col 5: Single-line Neat Actions */}
-                  <div className="col-span-4 flex items-center justify-end gap-1.5 whitespace-nowrap">
+                  {/* Col 5: Actions panel with full-height vertical divider */}
+                  <div className="col-span-4 py-4 border-l-[1.5px] border-slate-200 pl-4 flex items-center justify-end gap-1.5 whitespace-nowrap">
                     {renderInvoiceActions(inv)}
                   </div>
                 </div>
