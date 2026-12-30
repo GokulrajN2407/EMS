@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Download, Filter, FileText, CheckCircle, Clock, XCircle, Loader2, Trash2, Edit2, Calendar, RotateCcw, Plus, Eye, Upload, Truck } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -749,151 +749,144 @@ const AdminInvoices = () => {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-        <h1 className="text-2xl font-bold text-slate-800">All Invoices</h1>
-        <div className="flex items-center gap-2 flex-wrap">
-            <select
-              value={paymentTypeFilter}
-              onChange={(e) => setPaymentTypeFilter(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 bg-white outline-none"
-            >
-              <option value="all">All Payments</option>
-              <option value="prepaid">Prepaid (Paid)</option>
-              <option value="cod">COD</option>
-              <option value="unpaid">Unpaid (Pending)</option>
-              <option value="gst">GST Bill</option>
-              <option value="non_gst">Non-GST Bill</option>
-            </select>
-          <div className="relative flex-1 min-w-[180px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              type="text" 
-              placeholder="Search by Invoice #, customer, phone, state, address, stove..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-primary focus:border-primary outline-none"
-            />
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200/80 text-[11px] font-bold uppercase tracking-wider text-[#DC2C2B]">
+            <FileText size={12} />
+            <span>Billing &amp; Sales</span>
           </div>
-          <button className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 flex-shrink-0">
-            <Filter size={18} />
-          </button>
-          <button 
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Invoices</h1>
+          <p className="text-xs sm:text-sm text-slate-600 font-medium">
+            Track tax invoices, payment status, and inventory dispatch in one place.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
             onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-all shadow-xs font-bold text-xs cursor-pointer"
           >
-            <Download size={18} /> Export CSV
+            <Download size={15} className="text-emerald-600" />
+            <span>Export CSV</span>
           </button>
           <Link
             to="/admin/create-invoice"
-            className="flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 transition-colors shadow-sm font-semibold text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl transition-all shadow-sm hover:shadow-md font-extrabold text-xs"
           >
-            <Plus size={18} /> New Invoice
+            <Plus size={16} className="text-[#DC2C2B]" />
+            <span>New Invoice</span>
           </Link>
         </div>
       </div>
 
-      {/* Summary Cards with Dynamic Paid & Pending Totals */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="glass p-5 rounded-2xl border border-blue-100/80 bg-gradient-to-br from-blue-50/50 to-indigo-50/30 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">Total Revenue</p>
-            <span className="text-[11px] font-semibold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full">
-              {filteredInvoices.length} {filteredInvoices.length === 1 ? 'Invoice' : 'Invoices'}
+      {/* Summary Cards — Clickable Filter Cards (Native EMS Hierarchy) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button
+          type="button"
+          onClick={() => setPaymentTypeFilter('all')}
+          className={`text-left bg-white rounded-2xl p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            paymentTypeFilter === 'all'
+              ? 'border-slate-400 ring-2 ring-slate-200 shadow-sm'
+              : 'border-slate-200 hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wide truncate">Total Revenue</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600">
+              <span>{filteredInvoices.length}</span>
+              <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
             </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-slate-800 mt-2">
-            ₹{totalInvoicedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1 font-medium truncate">
-            {selectedEmployee ? `Created by ${selectedEmployee.name}` : 'Across all invoices'}
-          </p>
-        </div>
+          <div className="mt-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums leading-none">
+              ₹{totalInvoicedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <p className="text-[11px] font-medium text-slate-500 mt-1.5 truncate">
+              {selectedEmployee ? `Created by ${selectedEmployee.name}` : `Across ${filteredInvoices.length} invoices`}
+            </p>
+          </div>
+        </button>
 
-        <div className="glass p-5 rounded-2xl border border-emerald-100/80 bg-gradient-to-br from-emerald-50/50 to-green-50/30 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">Total Amount Paid</p>
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-              {paidInvoices.length} Paid
+        <button
+          type="button"
+          onClick={() => setPaymentTypeFilter('prepaid')}
+          className={`text-left bg-emerald-50/40 rounded-2xl p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            paymentTypeFilter === 'prepaid'
+              ? 'border-emerald-400 ring-2 ring-emerald-100 shadow-sm'
+              : 'border-emerald-200 hover:border-emerald-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide truncate">Amount Paid</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+              <span>{paidInvoices.length}</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
             </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-emerald-600 mt-2">
-            ₹{totalPaidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1 font-medium truncate">
-            {paidInvoices.length > 0 
-              ? `${((totalPaidAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% settled` 
-              : 'No settled invoices'}
-          </p>
-        </div>
+          <div className="mt-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums leading-none">
+              ₹{totalPaidAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <p className="text-[11px] font-medium text-emerald-700/80 mt-1.5 truncate">
+              {paidInvoices.length > 0
+                ? `${((totalPaidAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% settled`
+                : 'No settled invoices'}
+            </p>
+          </div>
+        </button>
 
-        <div className="glass p-5 rounded-2xl border border-amber-100/80 bg-gradient-to-br from-amber-50/50 to-orange-50/30 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">Total Amount Pending</p>
-            <span className="text-[11px] font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full">
-              {pendingInvoices.length} Pending
+        <button
+          type="button"
+          onClick={() => setPaymentTypeFilter('unpaid')}
+          className={`text-left bg-amber-50/40 rounded-2xl p-4 border transition-all shadow-xs hover:shadow-sm flex flex-col justify-between min-w-0 cursor-pointer ${
+            paymentTypeFilter === 'unpaid'
+              ? 'border-amber-400 ring-2 ring-amber-100 shadow-sm'
+              : 'border-amber-200 hover:border-amber-300'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-amber-800 uppercase tracking-wide truncate">Amount Pending</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-700">
+              <span>{pendingInvoices.length}</span>
+              <span className={`w-2 h-2 rounded-full bg-amber-500 shrink-0 ${pendingInvoices.length > 0 ? 'animate-pulse' : ''}`} />
             </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-black text-amber-600 mt-2">
-            ₹{totalPendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1 font-medium truncate">
-            {pendingInvoices.length > 0 
-              ? `${((totalPendingAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% pending approval` 
-              : 'All invoices settled'}
-          </p>
-        </div>
+          <div className="mt-2">
+            <span className="text-2xl sm:text-3xl font-extrabold text-amber-700 tabular-nums leading-none">
+              ₹{totalPendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <p className="text-[11px] font-medium text-amber-700/80 mt-1.5 truncate">
+              {pendingInvoices.length > 0
+                ? `${((totalPendingAmount / (totalInvoicedAmount || 1)) * 100).toFixed(1)}% pending approval`
+                : 'All invoices settled'}
+            </p>
+          </div>
+        </button>
       </div>
 
-      {/* Date & Employee Filter Section */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        {/* Date Filters Header & Quick Buttons */}
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <div className="flex items-center gap-2">
-              <Calendar size={16} className="text-primary" />
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Filter by Date / Period:</span>
-              <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md">
-                {getDateFilterLabel()}
-              </span>
-            </div>
-            {(dateFilter !== 'all' || selectedEmployeeId || searchTerm) && (
-              <button
-                onClick={() => {
-                  setDateFilter('all');
-                  setSelectedEmployeeId('');
-                  setSearchTerm('');
-                  setCustomDate('');
-                  setCustomWeek('');
-                  setCustomMonth('');
-                  setCustomStartDate('');
-                  setCustomEndDate('');
-                }}
-                className="text-xs text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1 hover:underline transition-colors"
-              >
-                <RotateCcw size={12} /> Reset All Filters
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5 items-center">
+      {/* Period Tabs + Search & Dropdown Filters (Compact EMS Bar) */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { id: 'all', label: 'All Time' },
               { id: 'today', label: 'Today' },
               { id: 'yesterday', label: 'Yesterday' },
               { id: 'this_week', label: 'This Week' },
               { id: 'this_month', label: 'This Month' },
-              { id: 'previous_month', label: 'Previous Month' },
-              { id: 'custom_date', label: 'Select Date' },
-              { id: 'custom_week', label: 'Select Week' },
-              { id: 'custom_month', label: 'Select Month' },
-              { id: 'custom_range', label: 'Custom Range' }
+              { id: 'previous_month', label: 'Prev Month' },
+              { id: 'custom_date', label: 'Date' },
+              { id: 'custom_week', label: 'Week' },
+              { id: 'custom_month', label: 'Month' },
+              { id: 'custom_range', label: 'Range' }
             ].map((item) => (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => setDateFilter(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                   dateFilter === item.id
-                    ? 'bg-primary text-white shadow-sm shadow-primary/20'
+                    ? 'bg-slate-900 text-white shadow-sm'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -902,124 +895,141 @@ const AdminInvoices = () => {
             ))}
           </div>
 
-          {/* Conditional Date Pickers */}
-          {dateFilter === 'custom_date' && (
-            <div className="flex items-center gap-2 pt-1">
-              <span className="text-xs font-medium text-slate-600">Choose Specific Date:</span>
-              <input
-                type="date"
-                value={customDate}
-                onChange={(e) => setCustomDate(e.target.value)}
-                className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-primary/20 text-slate-800 font-medium bg-slate-50"
-              />
-              {customDate && (
-                <button
-                  onClick={() => setCustomDate('')}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-medium"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          )}
-
-          {dateFilter === 'custom_week' && (
-            <div className="flex items-center gap-2 pt-1">
-              <span className="text-xs font-medium text-slate-600">Choose Specific Week:</span>
-              <input
-                type="week"
-                value={customWeek}
-                onChange={(e) => setCustomWeek(e.target.value)}
-                className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-primary/20 text-slate-800 font-medium bg-slate-50"
-              />
-              {customWeek && (
-                <button
-                  onClick={() => setCustomWeek('')}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-medium"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          )}
-
-          {dateFilter === 'custom_month' && (
-            <div className="flex items-center gap-2 pt-1">
-              <span className="text-xs font-medium text-slate-600">Choose Specific Month:</span>
-              <input
-                type="month"
-                value={customMonth}
-                onChange={(e) => setCustomMonth(e.target.value)}
-                className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-primary/20 text-slate-800 font-medium bg-slate-50"
-              />
-              {customMonth && (
-                <button
-                  onClick={() => setCustomMonth('')}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-medium"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          )}
-
-          {dateFilter === 'custom_range' && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-medium text-slate-600">From:</span>
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={(e) => setCustomStartDate(e.target.value)}
-                className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-primary/20 text-slate-800 font-medium bg-slate-50"
-              />
-              <span className="text-xs font-medium text-slate-600">To:</span>
-              <input
-                type="date"
-                value={customEndDate}
-                onChange={(e) => setCustomEndDate(e.target.value)}
-                className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-primary/20 text-slate-800 font-medium bg-slate-50"
-              />
-              {(customStartDate || customEndDate) && (
-                <button
-                  onClick={() => {
-                    setCustomStartDate('');
-                    setCustomEndDate('');
-                  }}
-                  className="text-xs text-slate-400 hover:text-slate-600 font-medium"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
+          {(dateFilter !== 'all' || selectedEmployeeId || searchTerm || paymentTypeFilter !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilter('all');
+                setSelectedEmployeeId('');
+                setPaymentTypeFilter('all');
+                setSearchTerm('');
+                setCustomDate('');
+                setCustomWeek('');
+                setCustomMonth('');
+                setCustomStartDate('');
+                setCustomEndDate('');
+              }}
+              className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 hover:underline transition-colors cursor-pointer"
+            >
+              <RotateCcw size={12} /> Reset
+            </button>
           )}
         </div>
 
-        {/* Employee Filter Header */}
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2 items-center">
-          <span className="text-xs font-bold text-slate-700 uppercase tracking-wider mr-1">Filter by Employee:</span>
-          <button
-            onClick={() => setSelectedEmployeeId('')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              !selectedEmployeeId ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+        {/* Conditional Date Pickers */}
+        {dateFilter === 'custom_date' && (
+          <div className="flex items-center gap-2">
+            <Calendar size={14} className="text-slate-400" />
+            <span className="text-xs font-semibold text-slate-600">Date:</span>
+            <input
+              type="date"
+              value={customDate}
+              onChange={(e) => setCustomDate(e.target.value)}
+              className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-slate-200 text-slate-800 font-medium bg-slate-50"
+            />
+            {customDate && (
+              <button onClick={() => setCustomDate('')} className="text-xs text-slate-400 hover:text-slate-600 font-medium">Clear</button>
+            )}
+          </div>
+        )}
+
+        {dateFilter === 'custom_week' && (
+          <div className="flex items-center gap-2">
+            <Calendar size={14} className="text-slate-400" />
+            <span className="text-xs font-semibold text-slate-600">Week:</span>
+            <input
+              type="week"
+              value={customWeek}
+              onChange={(e) => setCustomWeek(e.target.value)}
+              className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-slate-200 text-slate-800 font-medium bg-slate-50"
+            />
+            {customWeek && (
+              <button onClick={() => setCustomWeek('')} className="text-xs text-slate-400 hover:text-slate-600 font-medium">Clear</button>
+            )}
+          </div>
+        )}
+
+        {dateFilter === 'custom_month' && (
+          <div className="flex items-center gap-2">
+            <Calendar size={14} className="text-slate-400" />
+            <span className="text-xs font-semibold text-slate-600">Month:</span>
+            <input
+              type="month"
+              value={customMonth}
+              onChange={(e) => setCustomMonth(e.target.value)}
+              className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-slate-200 text-slate-800 font-medium bg-slate-50"
+            />
+            {customMonth && (
+              <button onClick={() => setCustomMonth('')} className="text-xs text-slate-400 hover:text-slate-600 font-medium">Clear</button>
+            )}
+          </div>
+        )}
+
+        {dateFilter === 'custom_range' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Calendar size={14} className="text-slate-400" />
+            <span className="text-xs font-semibold text-slate-600">From:</span>
+            <input
+              type="date"
+              value={customStartDate}
+              onChange={(e) => setCustomStartDate(e.target.value)}
+              className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-slate-200 text-slate-800 font-medium bg-slate-50"
+            />
+            <span className="text-xs font-semibold text-slate-600">To:</span>
+            <input
+              type="date"
+              value={customEndDate}
+              onChange={(e) => setCustomEndDate(e.target.value)}
+              className="p-1.5 px-3 text-xs border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-slate-200 text-slate-800 font-medium bg-slate-50"
+            />
+            {(customStartDate || customEndDate) && (
+              <button
+                onClick={() => { setCustomStartDate(''); setCustomEndDate(''); }}
+                className="text-xs text-slate-400 hover:text-slate-600 font-medium"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="sm:col-span-2 relative">
+            <Search size={15} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search invoice #, customer, phone, state, or item..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="input-saas w-full pl-9 text-sm py-2"
+            />
+          </div>
+          <select
+            value={selectedEmployeeId}
+            onChange={(e) => setSelectedEmployeeId(e.target.value)}
+            className="input-saas w-full text-sm py-2 font-medium"
           >
-            All Employees
-          </button>
-          {employees.map(emp => (
-            <button
-              key={emp._id}
-              onClick={() => setSelectedEmployeeId(emp._id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                selectedEmployeeId === emp._id ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {emp.name}
-            </button>
-          ))}
+            <option value="">All Employees</option>
+            {employees.map((emp) => (
+              <option key={emp._id} value={emp._id}>{emp.name}</option>
+            ))}
+          </select>
+          <select
+            value={paymentTypeFilter}
+            onChange={(e) => setPaymentTypeFilter(e.target.value)}
+            className="input-saas w-full text-sm py-2 font-medium"
+          >
+            <option value="all">All Payments</option>
+            <option value="prepaid">Prepaid (Paid)</option>
+            <option value="cod">COD</option>
+            <option value="unpaid">Unpaid (Pending)</option>
+            <option value="gst">GST Bill</option>
+            <option value="non_gst">Non-GST Bill</option>
+          </select>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {/* Mobile Card View (< md) */}
         <div className="md:hidden divide-y divide-slate-100">
           {loading ? (
@@ -1090,14 +1100,14 @@ const AdminInvoices = () => {
         {/* Desktop Table View (>= md) */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full min-w-[780px] text-left">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
               <tr>
-                <th className="p-4 font-medium">Invoice No</th>
-                <th className="p-4 font-medium">Customer</th>
-                <th className="p-4 font-medium">Amount</th>
-                <th className="p-4 font-medium">Date</th>
-                <th className="p-4 font-medium">Status</th>
-                <th className="p-4 font-medium text-right">Actions</th>
+                <th className="px-4 py-3 font-bold">Invoice No</th>
+                <th className="px-4 py-3 font-bold">Customer</th>
+                <th className="px-4 py-3 font-bold">Amount</th>
+                <th className="px-4 py-3 font-bold">Date</th>
+                <th className="px-4 py-3 font-bold">Status</th>
+                <th className="px-4 py-3 font-bold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
