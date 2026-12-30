@@ -221,7 +221,7 @@ const AdminInvoices = () => {
     const labelUrls = (info?.labelUrls || []).map((u) => (u.startsWith('http') ? u : `${backendUrl}${u}`));
 
     return (
-      <div className="bg-slate-50/80 border-t border-slate-100 px-4 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="bg-slate-50/80 border-t border-slate-100 px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-0.5">
           {steps.map((st, idx) => {
             const StepIcon = st.Icon;
@@ -229,9 +229,9 @@ const AdminInvoices = () => {
             const isCurrent = idx === activeIdx && stage !== 'Delivered';
             return (
               <Fragment key={st.id}>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all ${
+                    className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all ${
                       isCurrent
                         ? st.activeBg + ' shadow-xs'
                         : isCompleted
@@ -239,10 +239,10 @@ const AdminInvoices = () => {
                         : 'bg-white text-slate-400 border-slate-200'
                     }`}
                   >
-                    <StepIcon size={12} strokeWidth={2.2} />
+                    <StepIcon size={13} strokeWidth={2.2} />
                   </span>
                   <span
-                    className={`text-[11px] whitespace-nowrap ${
+                    className={`text-xs whitespace-nowrap ${
                       isCurrent
                         ? `font-bold ${st.activeText}`
                         : isCompleted
@@ -255,7 +255,7 @@ const AdminInvoices = () => {
                 </div>
                 {idx < steps.length - 1 && (
                   <div
-                    className={`h-[2px] flex-1 min-w-[14px] max-w-[44px] mx-2 rounded-full ${
+                    className={`h-[2px] flex-1 min-w-[16px] max-w-[48px] mx-2.5 rounded-full ${
                       idx < activeIdx ? st.line : 'bg-slate-200'
                     }`}
                   />
@@ -265,20 +265,20 @@ const AdminInvoices = () => {
           })}
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {proofCount > 0 && info?.order && (
             <button
               type="button"
               onClick={() => setViewProofOrder(info.order)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 cursor-pointer transition-colors"
             >
-              <PackageCheck size={12} />
+              <PackageCheck size={13} />
               <span>View Proof ({proofCount})</span>
             </button>
           )}
           {info?.courierPartner && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200">
-              <Truck size={11} />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200">
+              <Truck size={12} />
               <span>{info.courierPartner}</span>
             </span>
           )}
@@ -287,10 +287,10 @@ const AdminInvoices = () => {
               href={info.awbNumber}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition-colors"
             >
               <span>Track</span>
-              <ExternalLink size={10} />
+              <ExternalLink size={11} />
             </a>
           )}
           {labelUrls.map((url, idx) => (
@@ -299,10 +299,10 @@ const AdminInvoices = () => {
               href={url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors"
             >
               <span>{labelUrls.length > 1 ? `Label ${idx + 1}` : 'Label'}</span>
-              <ExternalLink size={10} />
+              <ExternalLink size={11} />
             </a>
           ))}
         </div>
@@ -741,7 +741,7 @@ const AdminInvoices = () => {
           <button
             type="button"
             onClick={() => handleRaiseRequirement(inv)}
-            className="px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-slate-900 text-white hover:bg-black cursor-pointer transition-colors"
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-black cursor-pointer transition-colors"
             title="Raise Requirement to Inventory"
           >
             Raise Req
@@ -1218,7 +1218,18 @@ const AdminInvoices = () => {
         </div>
 
         {/* Desktop Clean Card-Per-Invoice View (>= md) */}
-        <div className="hidden md:block bg-slate-50/50 p-3 space-y-2.5">
+        <div className="hidden md:block bg-slate-50/50 p-3.5 space-y-3">
+          {/* Subtle Column Header Strip */}
+          {!loading && filteredInvoices.length > 0 && (
+            <div className="px-5 py-1 grid grid-cols-12 items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="col-span-2">Invoice</div>
+              <div className="col-span-2">Customer</div>
+              <div className="col-span-2">Amount</div>
+              <div className="col-span-2">Date &amp; Status</div>
+              <div className="col-span-4 text-right">Actions</div>
+            </div>
+          )}
+
           {loading ? (
             <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
               <Loader2 size={32} className="animate-spin text-slate-500 inline" />
@@ -1233,24 +1244,24 @@ const AdminInvoices = () => {
             return (
               <div
                 key={inv._id}
-                className="bg-white rounded-xl border border-slate-200 hover:border-slate-300 transition-colors overflow-hidden"
+                className="bg-white rounded-xl border border-slate-200 hover:border-slate-300 hover:shadow-xs transition-all overflow-hidden"
               >
                 {/* Main Invoice Row */}
-                <div className="px-4 py-3.5 grid grid-cols-12 items-center gap-3">
+                <div className="px-5 py-4 grid grid-cols-12 items-center gap-3">
                   {/* Col 1: Invoice No + Creator + Company */}
                   <div className="col-span-2 min-w-0">
                     <button
                       onClick={() => handlePreview(inv)}
-                      className="font-black text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer transition-colors text-sm block"
+                      className="font-black text-slate-900 hover:text-[#DC2C2B] hover:underline text-left cursor-pointer transition-colors text-[15px] block"
                       title="Click to preview invoice"
                     >
                       {inv.invoiceNumber}
                     </button>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    <p className="text-xs text-slate-500 truncate mt-0.5">
                       By <span className="font-semibold text-slate-700">{getInvoicedByEmployee(inv)}</span>
                     </p>
                     {inv.companyId && (
-                      <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mt-1 truncate max-w-full">
+                      <span className="inline-block text-[10.5px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mt-1 truncate max-w-full">
                         {typeof inv.companyId === 'object' ? inv.companyId.name : inv.companyId}
                       </span>
                     )}
@@ -1258,23 +1269,23 @@ const AdminInvoices = () => {
 
                   {/* Col 2: Customer */}
                   <div className="col-span-2 min-w-0">
-                    <p className="text-sm font-bold text-slate-900 truncate">{inv.customerName}</p>
+                    <p className="text-[15px] font-bold text-slate-900 truncate">{inv.customerName}</p>
                     <p className="text-xs text-slate-500 truncate mt-0.5">{inv.customerPhone}</p>
                   </div>
 
                   {/* Col 3: Amount */}
                   <div className="col-span-2 min-w-0">
-                    <div className="text-sm font-black text-slate-900 tabular-nums">₹{inv.grandTotal}</div>
+                    <div className="text-[15px] font-black text-slate-900 tabular-nums">₹{inv.grandTotal}</div>
                     {(Number(inv.advanceAmount || 0) > 0 || Number(inv.codAmount || 0) > 0) && (
-                      <div className="text-[10px] font-semibold text-amber-700 mt-0.5 truncate">
+                      <div className="text-xs font-semibold text-amber-700 mt-0.5 truncate">
                         Adv: ₹{inv.advanceAmount || 0} · COD: ₹{inv.codAmount || 0}
                       </div>
                     )}
                   </div>
 
                   {/* Col 4: Date + Payment Status */}
-                  <div className="col-span-2 min-w-0 space-y-1">
-                    <p className="text-[11px] font-medium text-slate-500 leading-tight">
+                  <div className="col-span-2 min-w-0 space-y-1.5">
+                    <p className="text-xs font-medium text-slate-500 leading-tight">
                       {new Date(inv.createdAt).toLocaleString('en-IN', {
                         day: '2-digit',
                         month: 'short',
@@ -1284,15 +1295,15 @@ const AdminInvoices = () => {
                         hour12: true
                       })}
                     </p>
-                    <span className={`px-2 py-0.5 text-[11px] font-bold rounded-full inline-flex items-center capitalize ${
+                    <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full inline-flex items-center capitalize ${
                       inv.paymentStatus === 'paid'
                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : inv.paymentStatus === 'pending'
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
                         : 'bg-rose-50 text-rose-700 border border-rose-200'
                     }`}>
-                      {inv.paymentStatus === 'paid' ? <CheckCircle size={11} className="mr-1" /> :
-                       inv.paymentStatus === 'pending' ? <Clock size={11} className="mr-1" /> : <XCircle size={11} className="mr-1" />}
+                      {inv.paymentStatus === 'paid' ? <CheckCircle size={12} className="mr-1" /> :
+                       inv.paymentStatus === 'pending' ? <Clock size={12} className="mr-1" /> : <XCircle size={12} className="mr-1" />}
                       {inv.paymentStatus}
                     </span>
                   </div>
