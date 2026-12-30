@@ -1218,10 +1218,10 @@ const AdminInvoices = () => {
         </div>
 
         {/* Desktop Clean Card-Per-Invoice View (>= md) */}
-        <div className="hidden md:block bg-slate-50/50 p-3.5 space-y-3">
+        <div className="hidden md:block bg-slate-100/75 p-4 space-y-3.5">
           {/* Subtle Column Header Strip */}
           {!loading && filteredInvoices.length > 0 && (
-            <div className="px-5 py-1 grid grid-cols-12 items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="px-5 py-1 grid grid-cols-12 items-center gap-3 text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <div className="col-span-2">Invoice</div>
               <div className="col-span-2">Customer</div>
               <div className="col-span-2">Amount</div>
@@ -1231,11 +1231,11 @@ const AdminInvoices = () => {
           )}
 
           {loading ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
+            <div className="bg-white rounded-xl border border-slate-300 p-12 text-center shadow-sm">
               <Loader2 size={32} className="animate-spin text-slate-500 inline" />
             </div>
           ) : filteredInvoices.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500 text-sm font-medium">
+            <div className="bg-white rounded-xl border border-slate-300 p-10 text-center text-slate-500 text-sm font-medium shadow-sm">
               No invoices found.
             </div>
           ) : filteredInvoices.map((inv) => {
@@ -1244,7 +1244,7 @@ const AdminInvoices = () => {
             return (
               <div
                 key={inv._id}
-                className="bg-white rounded-xl border border-slate-200 hover:border-slate-300 hover:shadow-xs transition-all overflow-hidden"
+                className="bg-white rounded-xl border-[1.5px] border-slate-300 shadow-sm hover:border-slate-400 hover:shadow transition-all overflow-hidden"
               >
                 {/* Main Invoice Row */}
                 <div className="px-5 py-4 grid grid-cols-12 items-center gap-3">
