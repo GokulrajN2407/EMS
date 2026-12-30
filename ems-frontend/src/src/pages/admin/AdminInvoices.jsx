@@ -248,8 +248,17 @@ const AdminInvoices = () => {
       }
     };
 
+    const stripTone =
+      stage === 'Delivered'
+        ? 'bg-emerald-50/75 border-t border-emerald-200'
+        : stage === 'InTransit'
+        ? 'bg-violet-50/75 border-t border-violet-200'
+        : stage === 'ProofUploaded' || stage === 'ReadyForPickup'
+        ? 'bg-amber-50/70 border-t border-amber-200'
+        : 'bg-blue-50/65 border-t border-blue-200';
+
     return (
-      <div className="bg-slate-50/90 border-t border-slate-200 px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className={`${stripTone} px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3`}>
         <div className="flex items-center flex-1 min-w-0 overflow-x-auto py-0.5">
           {steps.map((st, idx) => {
             const StepIcon = st.Icon;
