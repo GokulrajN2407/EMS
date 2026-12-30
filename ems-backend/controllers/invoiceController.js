@@ -345,12 +345,29 @@ export const getInvoices = async (req, res) => {
       return inv;
     });
 
-    // Scope non-admin (employees) to ONLY invoices/quotations created by them
+    // Admin, superadmin, administrator, Deepak (TSMG018), and Accountant/Samaraj (TSMG025) see ALL invoices & quotations.
+    // Other employees see ONLY invoices/quotations created by them.
+    const reqRoleLower = String(req.user?.role || '').trim().toLowerCase();
+    const reqStaffCode = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
+    const reqNameLower = String(req.user?.name || '').trim().toLowerCase();
+    const reqDeptLower = String(req.user?.department || '').trim().toLowerCase();
+    const reqDesigLower = String(req.user?.designation || '').trim().toLowerCase();
+    const canViewAllDocs =
+      reqRoleLower === 'admin' ||
+      reqRoleLower === 'superadmin' ||
+      reqRoleLower === 'administrator' ||
+      reqStaffCode === 'TSMG018' ||
+      reqNameLower.includes('deepak') ||
+      reqStaffCode === 'TSMG025' ||
+      reqNameLower.includes('samaraj') ||
+      reqDeptLower.includes('account') ||
+      reqDesigLower.includes('account');
+
     let visibleDocs = enriched;
-    if (req.user?.role !== 'admin') {
+    if (!canViewAllDocs) {
       const reqUserId = String(req.user?._id || req.user?.id || '');
-      const reqStaffId = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
-      const reqUserName = String(req.user?.name || '').trim().toLowerCase();
+      const reqStaffId = reqStaffCode;
+      const reqUserName = reqNameLower;
 
       visibleDocs = enriched.filter((inv) => {
         const resolvedId = inv.resolvedEmployeeId ? String(inv.resolvedEmployeeId) : '';
