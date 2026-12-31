@@ -904,9 +904,9 @@ export default function SupportRequestPage() {
                   {/* Title & Description */}
                   <div className="space-y-1">
                     <h3 className="text-[15px] font-bold text-slate-900 leading-snug">{req.title}</h3>
-                    <p className="text-[13px] text-slate-800 leading-relaxed">{req.description}</p>
+                    <p className="text-[13px] text-slate-800 leading-relaxed whitespace-pre-wrap break-words">{req.description}</p>
                     {req.referenceData && (
-                      <p className="text-xs text-slate-800 pt-0.5">
+                      <p className="text-xs text-slate-800 pt-0.5 whitespace-pre-wrap break-words">
                         <span className="font-semibold text-slate-900">Reference Note:</span> {req.referenceData}
                       </p>
                     )}
