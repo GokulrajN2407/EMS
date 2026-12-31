@@ -181,8 +181,12 @@ export const getSupportRequests = async (req, res) => {
       }
 
       if (userDept) {
+        const userDeptRegex = new RegExp(`^${req.user.department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+        // Show all requests raised by anyone in the same team (at every status)
+        orConditions.push({ requesterDepartment: userDeptRegex });
+        // Also show requests targeting this team once approved for members
         orConditions.push({
-          department: new RegExp(`^${req.user.department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
+          department: userDeptRegex,
           status: {
             $in: [
               'approved_for_member',
