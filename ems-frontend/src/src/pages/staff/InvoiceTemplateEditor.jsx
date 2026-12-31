@@ -428,17 +428,21 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
     return Number((total - taxable).toFixed(2));
   };
 
-  const totalTaxableAmount = Number(items.reduce((sum, item) => sum + calculateItemTaxableValue(item), 0).toFixed(2));
-  const totalGSTAmount = Number(items.reduce((sum, item) => sum + calculateItemGST(item), 0).toFixed(2));
-  const halfGST = Number((totalGSTAmount / 2).toFixed(2));
-  
   const discountValParsed = parseFloat(discountInput) || 0;
   const itemsTotal = items.reduce((sum, item) => sum + calculateItemTotal(item), 0);
   const discountAmount = discountType === 'percentage'
     ? (itemsTotal * discountValParsed / 100)
     : discountValParsed;
 
-  const grandTotal = Math.max(0, itemsTotal - discountAmount);
+  const grandTotal = Number(Math.max(0, itemsTotal - discountAmount).toFixed(2));
+  const netRatio = itemsTotal > 0 ? (grandTotal / itemsTotal) : 0;
+  const totalTaxableAmount = Number(items.reduce((sum, item) => {
+    const lineNet = calculateItemTotal(item) * netRatio;
+    const gstRate = Number(item.gstPercent) || 0;
+    return sum + (gstRate > 0 ? (lineNet / (1 + gstRate / 100)) : lineNet);
+  }, 0).toFixed(2));
+  const totalGSTAmount = Number((grandTotal - totalTaxableAmount).toFixed(2));
+  const halfGST = Number((totalGSTAmount / 2).toFixed(2));
   const isInterState = Boolean(placeOfSupply && placeOfSupply.trim().toLowerCase() !== 'tamil nadu');
   const advanceAmount = Math.min(grandTotal, Math.max(0, parseFloat(advanceInput) || 0));
   const codAmount = Math.max(0, grandTotal - advanceAmount);
@@ -566,7 +570,9 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
           category: 'General',
           price: Number(item.rate),
           rate: Number(item.rate),
-          qty: Number(item.qty)
+          qty: Number(item.qty),
+          hsnCode: item.hsnCode || '7321',
+          gstPercent: Number(item.gstPercent) || 0
         })),
         hsnCode: items[0]?.hsnCode || '7321',
         taxRate: Number(items[0]?.gstPercent) || 0,
@@ -672,7 +678,9 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
           category: 'General',
           price: Number(item.rate),
           rate: Number(item.rate),
-          qty: Number(item.qty)
+          qty: Number(item.qty),
+          hsnCode: item.hsnCode || '7321',
+          gstPercent: Number(item.gstPercent) || 0
         })),
         hsnCode: items[0]?.hsnCode || '7321',
         taxRate: Number(items[0]?.gstPercent) || 0,

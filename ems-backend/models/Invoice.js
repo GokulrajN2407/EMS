@@ -28,6 +28,10 @@ const invoiceItemSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  gstPercent: {
+    type: Number,
+    default: 0
+  },
   unit: {
     type: String,
     default: 'pcs'

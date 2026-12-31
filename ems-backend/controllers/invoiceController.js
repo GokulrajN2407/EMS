@@ -436,6 +436,37 @@ export const getInvoiceById = async (req, res) => {
 };
 
 /**
+ * Compute GST-Inclusive totals (entered price already includes GST).
+ * Example: ₹20,000 @ 18% GST -> taxableValue = ₹16,949.15, tax = ₹3,050.85, grandTotal = ₹20,000.00.
+ */
+const computeGstInclusiveTotals = (sanitizedItems, parsedDiscount = 0, fallbackTaxRate = 0, placeOfSupply = '') => {
+  const subtotal = Math.round(sanitizedItems.reduce((sum, it) => sum + (Number(it.total) || 0), 0) * 100) / 100;
+  const grandTotal = Math.round(Math.max(0, subtotal - (Number(parsedDiscount) || 0)) * 100) / 100;
+  const ratio = subtotal > 0 ? (grandTotal / subtotal) : 0;
+
+  let taxableSum = 0;
+  for (const it of sanitizedItems) {
+    const rate = it.gstPercent !== undefined && it.gstPercent !== null && it.gstPercent !== ''
+      ? (parseFloat(it.gstPercent) || 0)
+      : (parseFloat(fallbackTaxRate) || 0);
+    const lineNetInclusive = (Number(it.total) || 0) * ratio;
+    const lineTaxable = rate > 0 ? (lineNetInclusive / (1 + rate / 100)) : lineNetInclusive;
+    taxableSum += lineTaxable;
+  }
+
+  const taxableValue = Math.round(taxableSum * 100) / 100;
+  const tax = Math.round((grandTotal - taxableValue) * 100) / 100;
+  const pos = String(placeOfSupply || '').trim().toLowerCase();
+  const isInterState = Boolean(pos && pos !== 'tamil nadu');
+
+  const cgst = (!isInterState && tax > 0) ? Math.round((tax / 2) * 100) / 100 : 0;
+  const sgst = (!isInterState && tax > 0) ? Math.round((tax - cgst) * 100) / 100 : 0;
+  const igst = (isInterState && tax > 0) ? tax : 0;
+
+  return { subtotal, taxableValue, tax, cgst, sgst, igst, grandTotal };
+};
+
+/**
  * @desc Create new Invoice or Quotation
  * @route POST /api/invoices
  */
@@ -449,10 +480,14 @@ export const createInvoice = async (req, res) => {
       customerEmail,
       customerAddress,
       customerGst,
+      customerIdNumber,
+      placeOfSupply,
       items = [],
       hsnCode = '7321',
       taxRate = 0,
       discount = 0,
+      advanceAmount = 0,
+      codAmount,
       companyId,
       invoiceDate,
       validUntil,
@@ -475,31 +510,32 @@ export const createInvoice = async (req, res) => {
       ? customNumber.trim()
       : await generateSequenceNumber(type);
 
-    // Calculate totals
-    let subtotal = 0;
+    // Sanitize items (entered price/total is GST-inclusive)
+    const parsedTaxRate = parseFloat(taxRate) || 0;
     const sanitizedItems = items.map(item => {
-      const price = parseFloat(item.price) || 0;
+      const price = parseFloat(item.price ?? item.rate) || 0;
       const qty = parseFloat(item.qty) || 1;
       const total = item.total ? parseFloat(item.total) : (price * qty);
-      subtotal += total;
+      const itemGst = (item.gstPercent !== undefined && item.gstPercent !== null && item.gstPercent !== '')
+        ? (parseFloat(item.gstPercent) || 0)
+        : parsedTaxRate;
       return {
         productId: item.productId && mongoose.Types.ObjectId.isValid(item.productId) ? item.productId : undefined,
-        name: item.name || 'Product',
+        name: item.name || item.productName || 'Product',
         price,
         qty,
         total,
-        hsn: item.hsn || hsnCode,
+        hsn: item.hsn || item.hsnCode || hsnCode,
+        gstPercent: itemGst,
         unit: item.unit || 'pcs'
       };
     });
 
     const parsedDiscount = parseFloat(discount) || 0;
-    const taxableValue = Math.max(0, subtotal - parsedDiscount);
-    const parsedTaxRate = parseFloat(taxRate) || 0;
-    const tax = Math.round((taxableValue * (parsedTaxRate / 100)) * 100) / 100;
-    const cgst = parsedTaxRate > 0 ? Math.round((tax / 2) * 100) / 100 : 0;
-    const sgst = parsedTaxRate > 0 ? Math.round((tax / 2) * 100) / 100 : 0;
-    const grandTotal = Math.round((taxableValue + tax) * 100) / 100;
+    const { subtotal, taxableValue, tax, cgst, sgst, igst, grandTotal } =
+      computeGstInclusiveTotals(sanitizedItems, parsedDiscount, parsedTaxRate, placeOfSupply);
+    const parsedAdvance = Math.min(grandTotal, Math.max(0, parseFloat(advanceAmount) || 0));
+    const parsedCod = codAmount !== undefined ? Math.max(0, parseFloat(codAmount) || 0) : Math.max(0, grandTotal - parsedAdvance);
 
     // Retrieve company snapshot
     let companyData = null;
@@ -522,6 +558,8 @@ export const createInvoice = async (req, res) => {
       customerEmail: customerEmail ? customerEmail.trim() : '',
       customerAddress: customerAddress ? customerAddress.trim() : '',
       customerGst: customerGst ? customerGst.trim() : '',
+      customerIdNumber: customerIdNumber ? String(customerIdNumber).trim() : '',
+      placeOfSupply: placeOfSupply ? String(placeOfSupply).trim() : '',
       items: sanitizedItems,
       subtotal,
       taxableValue,
@@ -530,9 +568,11 @@ export const createInvoice = async (req, res) => {
       tax,
       cgst,
       sgst,
-      igst: 0,
+      igst,
       discount: parsedDiscount,
       grandTotal,
+      advanceAmount: parsedAdvance,
+      codAmount: parsedCod,
       paymentStatus,
       type: type.toLowerCase() === 'quotation' ? 'quotation' : 'invoice',
       companyId: validCompanyId,
@@ -583,10 +623,14 @@ export const updateInvoice = async (req, res) => {
       customerEmail,
       customerAddress,
       customerGst,
+      customerIdNumber,
+      placeOfSupply,
       items,
       hsnCode,
       taxRate,
       discount,
+      advanceAmount,
+      codAmount,
       paymentStatus,
       companyId,
       invoiceDate,
@@ -610,6 +654,8 @@ export const updateInvoice = async (req, res) => {
     if (customerEmail !== undefined) existing.customerEmail = customerEmail.trim();
     if (customerAddress !== undefined) existing.customerAddress = customerAddress.trim();
     if (customerGst !== undefined) existing.customerGst = customerGst.trim();
+    if (customerIdNumber !== undefined) existing.customerIdNumber = String(customerIdNumber).trim();
+    if (placeOfSupply !== undefined) existing.placeOfSupply = String(placeOfSupply).trim();
     if (paymentStatus) existing.paymentStatus = paymentStatus;
     if (notes !== undefined) existing.notes = notes;
     if (terms !== undefined) existing.terms = terms;
@@ -623,37 +669,53 @@ export const updateInvoice = async (req, res) => {
       existing.company = await Company.findById(companyId).lean();
     }
 
-    // Re-calculate totals if items or rates updated
-    if (items && Array.isArray(items)) {
-      let subtotal = 0;
-      existing.items = items.map(item => {
-        const price = parseFloat(item.price) || 0;
-        const qty = parseFloat(item.qty) || 1;
-        const total = item.total ? parseFloat(item.total) : (price * qty);
-        subtotal += total;
-        return {
-          productId: item.productId && mongoose.Types.ObjectId.isValid(item.productId) ? item.productId : undefined,
-          name: item.name || 'Product',
-          price,
-          qty,
-          total,
-          hsn: item.hsn || existing.hsnCode,
-          unit: item.unit || 'pcs'
-        };
-      });
-      existing.subtotal = subtotal;
-    }
-
     if (hsnCode !== undefined) existing.hsnCode = hsnCode;
     if (taxRate !== undefined) existing.taxRate = parseFloat(taxRate) || 0;
     if (discount !== undefined) existing.discount = parseFloat(discount) || 0;
 
-    const taxableValue = Math.max(0, existing.subtotal - existing.discount);
-    existing.taxableValue = taxableValue;
-    existing.tax = Math.round((taxableValue * (existing.taxRate / 100)) * 100) / 100;
-    existing.cgst = existing.taxRate > 0 ? Math.round((existing.tax / 2) * 100) / 100 : 0;
-    existing.sgst = existing.taxRate > 0 ? Math.round((existing.tax / 2) * 100) / 100 : 0;
-    existing.grandTotal = Math.round((taxableValue + existing.tax) * 100) / 100;
+    // Re-calculate GST-inclusive totals (entered price already includes GST)
+    if (items && Array.isArray(items)) {
+      existing.items = items.map(item => {
+        const price = parseFloat(item.price ?? item.rate) || 0;
+        const qty = parseFloat(item.qty) || 1;
+        const total = item.total ? parseFloat(item.total) : (price * qty);
+        const itemGst = (item.gstPercent !== undefined && item.gstPercent !== null && item.gstPercent !== '')
+          ? (parseFloat(item.gstPercent) || 0)
+          : (parseFloat(existing.taxRate) || 0);
+        return {
+          productId: item.productId && mongoose.Types.ObjectId.isValid(item.productId) ? item.productId : undefined,
+          name: item.name || item.productName || 'Product',
+          price,
+          qty,
+          total,
+          hsn: item.hsn || item.hsnCode || existing.hsnCode,
+          gstPercent: itemGst,
+          unit: item.unit || 'pcs'
+        };
+      });
+    }
+
+    const totals = computeGstInclusiveTotals(
+      existing.items,
+      existing.discount,
+      existing.taxRate,
+      existing.placeOfSupply
+    );
+    existing.subtotal = totals.subtotal;
+    existing.taxableValue = totals.taxableValue;
+    existing.tax = totals.tax;
+    existing.cgst = totals.cgst;
+    existing.sgst = totals.sgst;
+    existing.igst = totals.igst;
+    existing.grandTotal = totals.grandTotal;
+    if (advanceAmount !== undefined) {
+      existing.advanceAmount = Math.min(totals.grandTotal, Math.max(0, parseFloat(advanceAmount) || 0));
+    }
+    if (codAmount !== undefined) {
+      existing.codAmount = Math.max(0, parseFloat(codAmount) || 0);
+    } else if (advanceAmount !== undefined) {
+      existing.codAmount = Math.max(0, totals.grandTotal - existing.advanceAmount);
+    }
 
     await existing.save();
 

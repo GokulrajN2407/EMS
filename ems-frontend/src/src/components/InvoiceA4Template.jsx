@@ -397,7 +397,10 @@ const InvoiceA4Template = forwardRef(({
 
         <div className="p-0">
           {(() => {
-            const rawSum = Number(totalTaxableAmount || 0) + Number(totalGSTAmount || 0) - Number(discountAmount || 0);
+            const sumTaxAndBase = Number(totalTaxableAmount || 0) + Number(totalGSTAmount || 0);
+            const rawSum = (Number(discountAmount || 0) > 0 && Math.abs(sumTaxAndBase - Number(grandTotal || 0)) > 1)
+              ? sumTaxAndBase - Number(discountAmount || 0)
+              : sumTaxAndBase;
             const roundedTotal = Math.round(Number(grandTotal || 0));
             const roundOff = Number((roundedTotal - rawSum).toFixed(2));
             return (
