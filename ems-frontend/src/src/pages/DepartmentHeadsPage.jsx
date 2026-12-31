@@ -20,6 +20,9 @@ const DEFAULT_TEAM_LEADER_MAP = {
 const COI_BRANCHES = [
   {
     name: 'Training & Implementation',
+    effectiveFrom: '',
+    headName: '',
+    headEmpId: '',
     leaderRole: 'Team Leader',
     leaderName: 'Srimathi Ravichandran',
     leaderEmpId: 'TSMG016',
@@ -27,10 +30,13 @@ const COI_BRANCHES = [
   },
   {
     name: 'Placement, Internship & Hackathon',
-    leaderRole: 'Team Head / Leader',
+    effectiveFrom: 'From Jan 1, 2027',
+    headName: 'Sankarganesh Rathinavel',
+    headEmpId: 'TSMG001',
+    leaderRole: 'Team Leader',
     leaderName: 'Gayathri.P',
     leaderEmpId: 'TSMG031',
-    members: [{ name: 'BAALSURIYAA T.R.S', empId: 'TSMG033' }]
+    members: [{ name: 'BAALASURIYAA T.R.S', empId: 'TSMG033' }]
   }
 ];
 
@@ -234,7 +240,19 @@ export default function DepartmentHeadsPage() {
                     </div>
                     {COI_BRANCHES.map((b) => (
                       <div key={b.name} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                        <div className="text-xs font-bold text-slate-900">{b.name}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <div className="text-xs font-bold text-slate-900">{b.name}</div>
+                          {b.effectiveFrom && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                              {b.effectiveFrom}
+                            </span>
+                          )}
+                        </div>
+                        {b.headName && (
+                          <div className="text-[11px] text-red-700 font-bold">
+                            Head: {b.headName} ({b.headEmpId})
+                          </div>
+                        )}
                         <div className="text-[11px] text-emerald-700 font-semibold">
                           {b.leaderRole}: {b.leaderName} ({b.leaderEmpId})
                         </div>
@@ -312,7 +330,19 @@ export default function DepartmentHeadsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {COI_BRANCHES.map((b) => (
                     <div key={b.name} className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                      <div className="text-sm font-bold text-slate-900">{b.name}</div>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <div className="text-sm font-bold text-slate-900">{b.name}</div>
+                        {b.effectiveFrom && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                            {b.effectiveFrom}
+                          </span>
+                        )}
+                      </div>
+                      {b.headName && (
+                        <div className="text-xs font-bold text-red-700">
+                          Head: {b.headName} ({b.headEmpId})
+                        </div>
+                      )}
                       <div className="text-xs font-semibold text-emerald-700">
                         {b.leaderRole}: {b.leaderName} ({b.leaderEmpId})
                       </div>

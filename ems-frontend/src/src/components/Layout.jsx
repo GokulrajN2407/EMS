@@ -49,6 +49,7 @@ import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
 import EmsAssistantWidget from './EmsAssistantWidget';
 import SupportAlertPopup from './SupportAlertPopup';
+import TeamAnnouncementPopup from './TeamAnnouncementPopup';
 import MandatoryTaskReviewModal from './MandatoryTaskReviewModal';
 import MandatoryDataRemarkModal from './MandatoryDataRemarkModal';
 import FloatingTeamChat from './FloatingTeamChat';
@@ -865,6 +866,9 @@ const Layout = ({ children }) => {
 
       {/* Support Request Login Alert Popup */}
       <SupportAlertPopup />
+
+      {/* Targeted Team Announcement Popup */}
+      <TeamAnnouncementPopup />
 
       {/* Floating WhatsApp-style Team Chat Widget */}
       <FloatingTeamChat />
