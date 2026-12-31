@@ -30,30 +30,17 @@ const TeamAnnouncementPopup = () => {
     userDept.includes('coi') ||
     userDept.includes('center of information');
 
-  const isEligible = Boolean(user && userKey && (isCoiMember || isSankarganesh));
-  const storageKey = `ems_announcement_seen_${ANNOUNCEMENT_ID}_${userKey}`;
+  const isEligible = Boolean(user && (isCoiMember || isSankarganesh));
 
   useEffect(() => {
     if (!isEligible) {
       setVisible(false);
       return;
     }
-    try {
-      const seen = localStorage.getItem(storageKey);
-      if (!seen) {
-        setVisible(true);
-      }
-    } catch {
-      setVisible(true);
-    }
-  }, [isEligible, storageKey]);
+    setVisible(true);
+  }, [isEligible, userKey]);
 
   const handleAcknowledge = () => {
-    try {
-      localStorage.setItem(storageKey, new Date().toISOString());
-    } catch {
-      // ignore storage errors
-    }
     setVisible(false);
   };
 
