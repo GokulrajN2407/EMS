@@ -7,6 +7,11 @@ const welderSchema = new mongoose.Schema({
     trim: true,
     index: true
   },
+  nameTamil: {
+    type: String,
+    default: '',
+    trim: true
+  },
   phone: {
     type: String,
     default: '',

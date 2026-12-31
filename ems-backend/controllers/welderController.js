@@ -103,6 +103,7 @@ export const welderLogin = async (req, res) => {
       welder: {
         _id: welder._id,
         name: welder.name,
+        nameTamil: welder.nameTamil || '',
         phone: welder.phone,
         loginId: welder.loginId,
         defaultDailyWage: welder.defaultDailyWage

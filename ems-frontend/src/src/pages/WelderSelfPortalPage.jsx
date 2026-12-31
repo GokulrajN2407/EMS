@@ -187,7 +187,7 @@ const WelderSelfPortalPage = () => {
       setToken(res.data.token);
       setWelder(res.data.welder);
       setPasswordInput('');
-      toast.success(`Welcome, ${res.data.welder.name}!`);
+      toast.success(`வணக்கம், ${res.data.welder.nameTamil || res.data.welder.name}!`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Login failed');
     } finally {
@@ -356,7 +356,7 @@ const WelderSelfPortalPage = () => {
       <header className="bg-slate-900 text-white sticky top-0 z-20 border-b border-slate-800">
         <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-sm font-bold truncate">{welder?.name || 'Welder'}</h1>
+            <h1 className="text-sm font-bold truncate">{welder?.nameTamil || welder?.name || 'Welder'}</h1>
             <p className="text-[11px] text-slate-300">{welder?.phone || welder?.loginId}</p>
           </div>
           <div className="flex items-center gap-2">
