@@ -14,7 +14,10 @@ const DEFAULT_HEAD_MAP = {
 
 const DEFAULT_TEAM_LEADER_MAP = {
   'coi (center of information)': 'Srimathi Ravichandran & Gayathri.P',
-  coi: 'Srimathi Ravichandran & Gayathri.P'
+  coi: 'Srimathi Ravichandran & Gayathri.P',
+  'sales and marketing': 'Deepak K',
+  'market and account': 'Deepak K',
+  marketing: 'Deepak K'
 };
 
 const COI_BRANCHES = [
