@@ -609,9 +609,17 @@ export const getMyTasks = async (req, res) => {
       if (emp) empId = emp._id;
     }
 
-    const deptFilter = req.user?.department
-      ? [{ department: new RegExp(`^${req.user.department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }]
-      : [];
+    const empCode = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
+    const nameLower = String(req.user?.name || '').trim().toLowerCase();
+    const isDeepak = empCode === 'TSMG018' || nameLower.includes('deepak');
+
+    const deptFilter = [];
+    if (req.user?.department) {
+      deptFilter.push({ department: new RegExp(`^${req.user.department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
+    }
+    if (isDeepak) {
+      deptFilter.push({ department: /(sales\s*(and|&)\s*marketing|marketing|mechanical)/i });
+    }
     const tasks = await Task.find({ $or: [{ assignedTo: empId }, ...deptFilter] })
       .sort({ createdAt: -1 })
       .populate('assignedTo', 'name employeeId department designation')
