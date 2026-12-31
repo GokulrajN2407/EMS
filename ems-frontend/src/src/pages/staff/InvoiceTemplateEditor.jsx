@@ -299,7 +299,10 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
     try {
       setLoading(true);
       const res = await api.get(`/invoices/${docId}`);
-      const inv = res.data;
+      const inv = res.data?.data || res.data?.invoice || res.data;
+      if (!inv || (!inv._id && !inv.invoiceNumber)) {
+        throw new Error('Invalid invoice payload');
+      }
       setEditingDocId(docId);
       setDocumentType(inv.type || (isQuotation ? 'quotation' : 'invoice'));
       setCustomerName(inv.customerName || '');
@@ -349,10 +352,10 @@ const InvoiceTemplateEditor = ({ isQuotation = false }) => {
       if (inv.items?.length > 0) {
         setItems(inv.items.map(item => ({
           productName: item.name || item.productName || '',
-          hsnCode: inv.hsnCode || '7321',
+          hsnCode: item.hsnCode || inv.hsnCode || '7321',
           qty: item.qty || 1,
           rate: item.price || item.rate || 0,
-          gstPercent: inv.taxRate || 0
+          gstPercent: item.gstPercent ?? inv.taxRate ?? 0
         })));
       }
 

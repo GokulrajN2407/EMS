@@ -99,40 +99,36 @@ const normalizeNameTokens = (name) => {
 };
 
 /**
- * Generate next sequence number for Invoice or Quotation
+ * Generate next sequence number for Invoice (INV142...) or Quotation (QT71...)
+ * Follows the latest created document matching the active prefix so numbers continue cleanly.
  */
 const generateSequenceNumber = async (type = 'invoice') => {
-  const currentYear = new Date().getFullYear();
-  const prefix = type === 'quotation' ? `QUO-${currentYear}-` : `INV-${currentYear}-`;
-  
-  // Find highest existing invoice number with prefix
-  const latestDoc = await Invoice.findOne({
-    invoiceNumber: { $regex: new RegExp(`^${prefix}`, 'i') }
-  }).sort({ createdAt: -1, invoiceNumber: -1 }).lean();
+  const prefix = type === 'quotation' ? 'QT' : 'INV';
+  const latestDocs = await Invoice.find({
+    type: type === 'quotation' ? 'quotation' : { $ne: 'quotation' },
+    invoiceNumber: { $regex: new RegExp(`^${prefix}\\d+$`, 'i') }
+  })
+    .sort({ createdAt: -1 })
+    .limit(5)
+    .select('invoiceNumber createdAt')
+    .lean();
 
-  let nextSeq = 1001;
-  if (latestDoc && latestDoc.invoiceNumber) {
-    const parts = latestDoc.invoiceNumber.split('-');
-    const lastNum = parseInt(parts[parts.length - 1], 10);
-    if (!isNaN(lastNum)) {
-      nextSeq = lastNum + 1;
-    }
-  } else {
-    // If no year-based prefix found, check legacy format like INV1001
-    const legacyPrefix = type === 'quotation' ? 'QUO' : 'INV';
-    const legacyDoc = await Invoice.findOne({
-      invoiceNumber: { $regex: new RegExp(`^${legacyPrefix}\\d+`, 'i') }
-    }).sort({ invoiceNumber: -1 }).lean();
-
-    if (legacyDoc && legacyDoc.invoiceNumber) {
-      const match = legacyDoc.invoiceNumber.match(/\d+/);
-      if (match) {
-        nextSeq = parseInt(match[0], 10) + 1;
-      }
+  let nextSeq = 1;
+  if (latestDocs.length > 0) {
+    const match = String(latestDocs[0].invoiceNumber || '').match(/(\d+)$/);
+    if (match) {
+      nextSeq = parseInt(match[1], 10) + 1;
     }
   }
 
-  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
+  // Ensure uniqueness in case a document with that number already exists
+  let candidate = `${prefix}${nextSeq}`;
+  while (await Invoice.exists({ invoiceNumber: new RegExp(`^${candidate}$`, 'i') })) {
+    nextSeq += 1;
+    candidate = `${prefix}${nextSeq}`;
+  }
+
+  return candidate;
 };
 
 /**
