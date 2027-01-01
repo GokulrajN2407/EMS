@@ -889,7 +889,7 @@ export const getWeeklySummary = async (req, res) => {
 
     const { weekStart, weekEnd, days } = getWeekDates(req.query.weekEnd || getTodayIST(), cycle);
 
-    const [welders, attendanceList, advancesList, bigAdvAll] = await Promise.all([
+    const [welders, attendanceList, advancesList, bigAdvAll, bigAdvRepayWeek] = await Promise.all([
       Welder.find().sort({ isActive: -1, name: 1 }).lean(),
       WelderAttendance.find({ date: { $gte: weekStart, $lte: weekEnd } }).lean(),
       WelderAdvance.find({
@@ -898,6 +898,10 @@ export const getWeeklySummary = async (req, res) => {
       }).sort({ date: -1 }).lean(),
       WelderAdvance.find({
         entryType: { $in: ['big_advance', 'opening_balance', 'big_advance_repayment'] }
+      }).lean(),
+      WelderAdvance.find({
+        date: { $gte: weekStart, $lte: weekEnd },
+        entryType: 'big_advance_repayment'
       }).lean()
     ]);
 
@@ -924,6 +928,12 @@ export const getWeeklySummary = async (req, res) => {
       bigAdvByWelder[k] = (bigAdvByWelder[k] || 0) + getSignedAdvanceAmount(b);
     }
 
+    const bigAdvDeductWeekByWelder = {};
+    for (const r of bigAdvRepayWeek) {
+      const k = String(r.welderId);
+      bigAdvDeductWeekByWelder[k] = (bigAdvDeductWeekByWelder[k] || 0) + Number(r.amount || 0);
+    }
+
     const summary = [];
     const totals = {
       activeWelders: 0,
@@ -932,6 +942,7 @@ export const getWeeklySummary = async (req, res) => {
       totalExtraHours: 0,
       totalExtraAmount: 0,
       totalAdvances: 0,
+      totalBigAdvDeducted: 0,
       netPayable: 0,
       carryForward: 0,
       totalBigAdvanceBalance: 0
@@ -941,7 +952,8 @@ export const getWeeklySummary = async (req, res) => {
       const wKey = String(w._id);
       const wAtt = attByWelder[wKey] || {};
       const wAdv = advByWelder[wKey] || [];
-      const hasActivity = Object.keys(wAtt).length > 0 || wAdv.length > 0;
+      const bigAdvDeducted = Number(bigAdvDeductWeekByWelder[wKey] || 0);
+      const hasActivity = Object.keys(wAtt).length > 0 || wAdv.length > 0 || bigAdvDeducted > 0;
       if (!w.isActive && !hasActivity) continue;
 
       let presentCount = 0;
@@ -998,8 +1010,9 @@ export const getWeeklySummary = async (req, res) => {
       const totalAdvances = wAdv.reduce((s, a) => s + Number(a.amount || 0), 0);
       const bigAdvanceBalance = Math.max(0, Number(bigAdvByWelder[wKey] || 0));
       const undeductedAdvCount = wAdv.filter((a) => !a.isDeducted).length;
-      const netPayable = Math.max(0, grossEarned - totalAdvances);
-      const carryForward = Math.max(0, totalAdvances - grossEarned);
+      const totalDeductions = totalAdvances + bigAdvDeducted;
+      const netPayable = Math.max(0, grossEarned - totalDeductions);
+      const carryForward = Math.max(0, totalDeductions - grossEarned);
       const isPaid = hasActivity && unpaidAttCount === 0 && undeductedAdvCount === 0;
 
       totals.activeWelders += 1;
@@ -1008,6 +1021,7 @@ export const getWeeklySummary = async (req, res) => {
       totals.totalExtraHours += totalExtraHours;
       totals.totalExtraAmount += totalExtraAmount;
       totals.totalAdvances += totalAdvances;
+      totals.totalBigAdvDeducted += bigAdvDeducted;
       totals.netPayable += netPayable;
       totals.carryForward += carryForward;
       totals.totalBigAdvanceBalance += bigAdvanceBalance;
@@ -1023,6 +1037,7 @@ export const getWeeklySummary = async (req, res) => {
         totalExtraAmount,
         totalWorkingMinutes,
         totalAdvances,
+        bigAdvDeducted,
         bigAdvanceBalance,
         advances: wAdv,
         netPayable,

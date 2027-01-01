@@ -1689,6 +1689,11 @@ const WeldersAttendancePage = () => {
                           <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-400 text-amber-900 font-bold tabular-nums">
                             Allow + Adv: <strong>{formatINR(item.totalAdvances)}</strong>
                           </span>
+                          {Number(item.bigAdvDeducted || 0) > 0 && (
+                            <span className="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-400 text-purple-900 font-bold tabular-nums">
+                              Big Adv Deduct: <strong>−{formatINR(item.bigAdvDeducted)}</strong>
+                            </span>
+                          )}
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-400 text-emerald-800 font-semibold tabular-nums">
                             Payable: <strong>{formatINR(item.netPayable)}</strong>
                           </span>
