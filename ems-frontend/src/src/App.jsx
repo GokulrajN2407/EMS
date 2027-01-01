@@ -194,6 +194,7 @@ function App() {
                 <Route path="/employee/id-card" element={<Layout><IDCardsPage /></Layout>} />
                 <Route path="/employee/tasks" element={<Layout><EmployeeMyTasks /></Layout>} />
                 <Route path="/employee/expenses" element={<Layout><EmployeeExpenses /></Layout>} />
+                <Route path="/employee/all-expenses" element={<Layout><AdminRequestsHub expensesOnly={true} /></Layout>} />
                 <Route path="/employee/leaves" element={<Layout><EmployeeLeaveRequest /></Layout>} />
                 <Route path="/employee/complaints" element={<Layout><EmployeeComplaints /></Layout>} />
                 <Route path="/employee/payslips" element={<Layout><PayslipHistory /></Layout>} />

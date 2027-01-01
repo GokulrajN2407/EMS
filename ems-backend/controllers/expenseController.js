@@ -412,7 +412,7 @@ export const updateExpenseStatus = async (req, res) => {
 
     ActivityLog.create({
       action: `EXPENSE_${status.toUpperCase()}`,
-      performedBy: `Admin: ${req.user.name}`,
+      performedBy: `${req.user.role === 'admin' ? 'Admin' : 'Accounts'}: ${req.user.name}`,
       employeeId: expense.employee?._id,
       description: `Marked ${expense.category} "₹${expense.amount} - ${expense.title}" as ${status}.${adminRemarks ? ` Remarks: ${adminRemarks}` : ''}`
     }).catch((logErr) => console.error('Activity Log Error:', logErr));

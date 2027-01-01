@@ -25,19 +25,27 @@ import {
   FileText
 } from 'lucide-react';
 
-const AdminRequestsHub = () => {
+const AdminRequestsHub = ({ expensesOnly = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(
-    queryTab && ['expenses', 'leaves', 'complaints', 'npc', 'attendance'].includes(queryTab) ? queryTab : 'expenses'
+    expensesOnly
+      ? 'expenses'
+      : queryTab && ['expenses', 'leaves', 'complaints', 'npc', 'attendance'].includes(queryTab)
+      ? queryTab
+      : 'expenses'
   );
 
   useEffect(() => {
+    if (expensesOnly) {
+      setActiveTab('expenses');
+      return;
+    }
     const tab = searchParams.get('tab');
     if (tab && ['expenses', 'leaves', 'complaints', 'npc', 'attendance'].includes(tab)) {
       setActiveTab(tab);
     }
-  }, [searchParams]);
+  }, [searchParams, expensesOnly]);
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -76,10 +84,16 @@ const AdminRequestsHub = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [previewMedia, setPreviewMedia] = useState(null);
 
-  // Load all 5 streams
+  // Load all 5 streams (or expenses only for Accounts / Accountant view)
   const fetchAllData = async (showLoading = true) => {
     try {
       if (showLoading) setLoading(true);
+      if (expensesOnly) {
+        const expRes = await API.get('/expenses', { headers: { 'x-skip-cache': 'true' } });
+        setExpenses(expRes.data.expenses || []);
+        setExpenseSummary(expRes.data.summary || null);
+        return;
+      }
       const [expRes, leaveRes, compRes, npcRes, npcStatsRes, attRes] = await Promise.all([
         API.get('/expenses', { headers: { 'x-skip-cache': 'true' } }),
         API.get('/leaves', { headers: { 'x-skip-cache': 'true' } }),
@@ -421,15 +435,17 @@ const AdminRequestsHub = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[#DC2C2B] text-white shadow-2xs">
               <FileCheck2 className="w-3 h-3 text-white" />
-              APPROVALS & RESOLUTION CONSOLE
+              {expensesOnly ? 'ACCOUNTS · EXPENSE APPROVALS' : 'APPROVALS & RESOLUTION CONSOLE'}
             </span>
           </div>
 
           <h1 className="text-lg sm:text-xl font-black text-slate-950 tracking-tight leading-snug">
-            Employee Requests & Claims
+            {expensesOnly ? 'Employee Expenses' : 'Employee Requests & Claims'}
           </h1>
           <p className="text-xs font-medium text-slate-600 leading-normal max-w-xl">
-            Review and take swift action on pending expense reimbursements, leave requests, and employee grievances.
+            {expensesOnly
+              ? 'Review, approve, reject, and mark employee expense reimbursements & advances as paid.'
+              : 'Review and take swift action on pending expense reimbursements, leave requests, and employee grievances.'}
           </p>
         </div>
 
@@ -438,13 +454,16 @@ const AdminRequestsHub = () => {
           <div className="bg-slate-100 px-4 py-2 rounded-xl border border-slate-300 text-center shadow-2xs">
             <span className="text-[10px] font-black uppercase text-slate-600 block tracking-wider">Pending Action</span>
             <span className="text-xl font-black text-[#DC2C2B] tabular-nums">
-              {(expenseSummary?.pendingCount || 0) + (leaveSummary?.pendingCount || 0) + (complaintSummary?.openCount || 0) + (npcStats?.pending || 0) + (attendanceSummary?.pendingCount || 0)}
+              {expensesOnly
+                ? (expenseSummary?.pendingCount || 0)
+                : (expenseSummary?.pendingCount || 0) + (leaveSummary?.pendingCount || 0) + (complaintSummary?.openCount || 0) + (npcStats?.pending || 0) + (attendanceSummary?.pendingCount || 0)}
             </span>
           </div>
         </div>
       </div>
 
       {/* Main Navigation Tabs */}
+      {!expensesOnly && (
       <div className="flex items-center gap-2 p-1.5 bg-slate-200/80 rounded-2xl border border-slate-300/80 overflow-x-auto scrollbar-none">
         <button
           onClick={() => handleTabChange('expenses')}
@@ -531,6 +550,7 @@ const AdminRequestsHub = () => {
           )}
         </button>
       </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">

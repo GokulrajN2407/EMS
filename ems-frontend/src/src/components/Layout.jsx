@@ -364,6 +364,7 @@ const Layout = ({ children }) => {
       items: [
         { name: 'Leave Requests', path: '/employee/leaves', icon: CalendarDays },
         { name: 'My Expenses', path: '/employee/expenses', icon: Receipt },
+        ...(isAccountant ? [{ name: 'Employee Expenses', path: '/employee/all-expenses', icon: FileCheck2 }] : []),
         { name: 'File Complaint', path: '/employee/complaints', icon: ShieldAlert },
         { name: 'My Payslips', path: '/employee/payslips', icon: Banknote },
         { name: 'My ID Card', path: '/employee/id-card', icon: CreditCard },

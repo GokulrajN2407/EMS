@@ -7,7 +7,7 @@ import {
   getAllExpenses,
   updateExpenseStatus
 } from '../controllers/expenseController.js';
-import { protect, adminOnly } from '../middleware/auth.js';
+import { protect, accountantOrAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -17,8 +17,8 @@ router.get('/my', protect, getMyExpenses);
 router.post('/', protect, createExpense);
 router.delete('/:id', protect, deleteExpense);
 
-// Admin routes
-router.get('/', protect, adminOnly, getAllExpenses);
-router.put('/:id/status', protect, adminOnly, updateExpenseStatus);
+// Admin & Accounts routes
+router.get('/', protect, accountantOrAdmin, getAllExpenses);
+router.put('/:id/status', protect, accountantOrAdmin, updateExpenseStatus);
 
 export default router;
