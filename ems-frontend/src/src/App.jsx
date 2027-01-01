@@ -89,6 +89,8 @@ const MemoryGalleryPage = lazy(() => import('./pages/MemoryGalleryPage'));
 const StoveMediaCataloguePage = lazy(() => import('./pages/StoveMediaCataloguePage'));
 const CoiTrainerLeadsPage = lazy(() => import('./pages/CoiTrainerLeadsPage'));
 const PlacementLeadsPage = lazy(() => import('./pages/PlacementLeadsPage'));
+const AssetManagementPage = lazy(() => import('./pages/admin/AssetManagementPage'));
+const PublicAssetView = lazy(() => import('./pages/PublicAssetView'));
 const WeldersAttendancePage = lazy(() => import('./pages/WeldersAttendancePage'));
 const WelderSelfPortalPage = lazy(() => import('./pages/WelderSelfPortalPage'));
 
@@ -112,6 +114,7 @@ function App() {
               {/* Public Routes (No Auth Needed) */}
               <Route path="/" element={<HomePage />} />
               <Route path="/verify/:employeeId" element={<PublicVerification />} />
+              <Route path="/asset/:assetId" element={<PublicAssetView />} />
               <Route path="/scan" element={<QRScannerPage />} />
               <Route path="/login" element={<Login />} />
               <Route path="/welder" element={<WelderSelfPortalPage />} />
@@ -144,6 +147,7 @@ function App() {
                 <Route path="/admin/products" element={<Layout><ProductManagement /></Layout>} />
                 <Route path="/admin/categories" element={<Layout><CategoryManagement /></Layout>} />
                 <Route path="/admin/companies" element={<Layout><CompanyManagement /></Layout>} />
+                <Route path="/admin/assets" element={<Layout><AssetManagementPage /></Layout>} />
                 <Route path="/admin/employees" element={<Layout><EmployeeManagement /></Layout>} />
                 <Route path="/admin/id-cards" element={<Layout><IDCardsPage /></Layout>} />
                 <Route path="/admin/attendance" element={<Layout><AttendanceManagement /></Layout>} />

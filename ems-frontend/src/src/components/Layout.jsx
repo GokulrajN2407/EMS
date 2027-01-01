@@ -43,7 +43,8 @@ import {
   ArrowRightLeft,
   Wrench,
   MessageSquare,
-  ShoppingBag
+  ShoppingBag,
+  QrCode
 } from 'lucide-react';
 import logoImg from '../assets/sm_groups_logo.png';
 import FestivalCelebrationPopup from './FestivalCelebrationPopup';
@@ -310,6 +311,7 @@ const Layout = ({ children }) => {
       title: 'Organization & Logs',
       items: [
         { name: 'Companies (9 Entities)', path: '/admin/companies', icon: Building2 },
+        { name: 'Office Assets', path: '/admin/assets', icon: QrCode },
         { name: 'Activity Logs', path: '/admin/logs', icon: History },
         { name: 'Memories Gallery', path: '/admin/memories', icon: Sparkles },
       ]
