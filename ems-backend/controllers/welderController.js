@@ -929,9 +929,12 @@ export const getWeeklySummary = async (req, res) => {
     }
 
     const bigAdvDeductWeekByWelder = {};
+    const bigAdvRepayListByWelder = {};
     for (const r of bigAdvRepayWeek) {
       const k = String(r.welderId);
       bigAdvDeductWeekByWelder[k] = (bigAdvDeductWeekByWelder[k] || 0) + Number(r.amount || 0);
+      if (!bigAdvRepayListByWelder[k]) bigAdvRepayListByWelder[k] = [];
+      bigAdvRepayListByWelder[k].push(r);
     }
 
     const summary = [];
@@ -1038,6 +1041,7 @@ export const getWeeklySummary = async (req, res) => {
         totalWorkingMinutes,
         totalAdvances,
         bigAdvDeducted,
+        bigAdvRepayments: bigAdvRepayListByWelder[wKey] || [],
         bigAdvanceBalance,
         advances: wAdv,
         netPayable,

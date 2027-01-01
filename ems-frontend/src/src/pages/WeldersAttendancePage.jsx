@@ -1690,9 +1690,53 @@ const WeldersAttendancePage = () => {
                             Allow + Adv: <strong>{formatINR(item.totalAdvances)}</strong>
                           </span>
                           {Number(item.bigAdvDeducted || 0) > 0 && (
-                            <span className="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-400 text-purple-900 font-bold tabular-nums">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const firstRepay = (item.bigAdvRepayments || [])[0];
+                                if (firstRepay) {
+                                  openEditAdvanceModal(firstRepay);
+                                } else {
+                                  setEditingAdvanceId(null);
+                                  setAdvanceForm({
+                                    welderId: item.welder._id,
+                                    date: weekEnd,
+                                    amount: String(item.bigAdvDeducted || ''),
+                                    paymentMode: 'Cash',
+                                    entryType: 'big_advance_repayment',
+                                    notes: `Big Adv deduction (${weekStart} to ${weekEnd})`,
+                                    isDeducted: false
+                                  });
+                                  setAdvanceModal(true);
+                                }
+                              }}
+                              title="Click to edit Big Advance deduction amount"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-400 text-purple-900 font-bold tabular-nums cursor-pointer transition"
+                            >
                               Big Adv Deduct: <strong>−{formatINR(item.bigAdvDeducted)}</strong>
-                            </span>
+                              <Edit2 className="w-3 h-3 text-purple-700" />
+                            </button>
+                          )}
+                          {Number(item.bigAdvDeducted || 0) === 0 && !item.isPaid && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAdvanceId(null);
+                                setAdvanceForm({
+                                  welderId: item.welder._id,
+                                  date: weekEnd,
+                                  amount: '',
+                                  paymentMode: 'Cash',
+                                  entryType: 'big_advance_repayment',
+                                  notes: `Big Adv deduction (${weekStart} to ${weekEnd})`,
+                                  isDeducted: false
+                                });
+                                setAdvanceModal(true);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-purple-50 border border-dashed border-purple-400 text-purple-800 font-semibold cursor-pointer transition"
+                            >
+                              + Deduct Big Adv
+                            </button>
                           )}
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-400 text-emerald-800 font-semibold tabular-nums">
                             Payable: <strong>{formatINR(item.netPayable)}</strong>
