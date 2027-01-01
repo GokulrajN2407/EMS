@@ -161,6 +161,11 @@ const invoiceSchema = new mongoose.Schema({
     type: String,
     default: 'Admin'
   },
+  creatorStaffId: {
+    type: String,
+    default: '',
+    trim: true
+  },
   approvalPhoto: {
     type: String,
     default: ''

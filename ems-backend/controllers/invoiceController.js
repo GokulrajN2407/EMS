@@ -4,24 +4,23 @@ import Product from '../models/Product.js';
 import Employee from '../models/Employee.js';
 import mongoose from 'mongoose';
 
-const BILLING_SOURCE_URI = process.env.BILLING_MONGODB_URI || 'mongodb://Nithyashree:TSMGPVT%402026@ac-s5pa70q-shard-00-00.ofqflmy.mongodb.net:27017,ac-s5pa70q-shard-00-01.ofqflmy.mongodb.net:27017,ac-s5pa70q-shard-00-02.ofqflmy.mongodb.net:27017/Billingsoftware?ssl=true&replicaSet=atlas-kvot5y-shard-0&authSource=admin&appName=Cluster0';
+// Single Source of Truth: both EMS and Billing (billing.thesmgroups.com) now read/write id_scan.invoices directly.
+// Optional read-only users lookup for resolving legacy Billing ObjectIds (zero hardcoded credentials).
+const BILLING_USERS_URI = process.env.BILLING_MONGODB_URI || '';
 
 let cachedBillingUsers = new Map();
 let billingUsersCacheTime = 0;
 const BILLING_USERS_CACHE_TTL_MS = 5 * 60 * 1000;
 
-let cachedBillingInvoices = [];
-let billingInvoicesCacheTime = 0;
-const BILLING_INVOICES_CACHE_TTL_MS = 2 * 60 * 1000;
-
 let billingConn = null;
 let billingConnPromise = null;
 
 const getBillingDb = async () => {
+  if (!BILLING_USERS_URI) return null;
   if (billingConn && billingConn.readyState === 1) return billingConn.db;
   if (!billingConnPromise) {
     billingConnPromise = mongoose
-      .createConnection(BILLING_SOURCE_URI, { serverSelectionTimeoutMS: 8000, connectTimeoutMS: 8000 })
+      .createConnection(BILLING_USERS_URI, { serverSelectionTimeoutMS: 6000, connectTimeoutMS: 6000 })
       .asPromise()
       .then((conn) => {
         billingConn = conn;
@@ -32,47 +31,26 @@ const getBillingDb = async () => {
         return conn.db;
       })
       .catch((err) => {
-        console.warn('[Invoice Billing ReadOnly] Connection failed:', err.message);
+        console.warn('[Invoice Billing Users ReadOnly] Connection failed:', err.message);
         billingConnPromise = null;
-        throw err;
+        return null;
       });
   }
   return billingConnPromise;
 };
 
 /**
- * Read-only fetch of invoices from legacy Billingsoftware.invoices (cached 2 mins, zero DB writes)
- */
-const getBillingInvoices = async () => {
-  const now = Date.now();
-  if (cachedBillingInvoices.length > 0 && now - billingInvoicesCacheTime < BILLING_INVOICES_CACHE_TTL_MS) {
-    return cachedBillingInvoices;
-  }
-  try {
-    const db = await getBillingDb();
-    const docs = await db.collection('invoices')
-      .find({})
-      .sort({ invoiceDate: -1, createdAt: -1 })
-      .toArray();
-    cachedBillingInvoices = docs;
-    billingInvoicesCacheTime = now;
-    return docs;
-  } catch (err) {
-    console.warn('[Invoice Billing ReadOnly] invoices fetch failed:', err.message);
-    return cachedBillingInvoices;
-  }
-};
-
-/**
- * Read-only lookup of legacy Billingsoftware.users (cached 5 mins, zero DB writes)
+ * Optional read-only lookup of Billingsoftware.users (cached 5 mins, zero DB writes)
  */
 const getBillingUsersMap = async () => {
+  if (!BILLING_USERS_URI) return cachedBillingUsers;
   const now = Date.now();
   if (cachedBillingUsers.size > 0 && now - billingUsersCacheTime < BILLING_USERS_CACHE_TTL_MS) {
     return cachedBillingUsers;
   }
   try {
     const db = await getBillingDb();
+    if (!db) return cachedBillingUsers;
     const users = await db.collection('users')
       .find({}, { projection: { _id: 1, name: 1, staffId: 1, employeeId: 1, email: 1, phone: 1, role: 1 } })
       .toArray();
@@ -84,7 +62,7 @@ const getBillingUsersMap = async () => {
     billingUsersCacheTime = now;
     return map;
   } catch (err) {
-    console.warn('[Invoice Billing ReadOnly] users fetch failed:', err.message);
+    console.warn('[Invoice Billing Users ReadOnly] users fetch failed:', err.message);
     return cachedBillingUsers;
   }
 };
@@ -99,29 +77,35 @@ const normalizeNameTokens = (name) => {
 };
 
 /**
- * Generate next sequence number for Invoice (INV142...) or Quotation (QT71...)
- * Follows the latest created document matching the active prefix so numbers continue cleanly.
+ * Generate next unique sequential number for Invoice (INV147...) or Quotation (QT71...).
+ * Scans the shared id_scan.invoices collection (shared between EMS & Billing) and excludes
+ * legacy test numbers (>= 1000) and rogue INV107 — identical to billing-backend.
  */
 const generateSequenceNumber = async (type = 'invoice') => {
-  const prefix = type === 'quotation' ? 'QT' : 'INV';
-  const latestDocs = await Invoice.find({
-    type: type === 'quotation' ? 'quotation' : { $ne: 'quotation' },
-    invoiceNumber: { $regex: new RegExp(`^${prefix}\\d+$`, 'i') }
+  const isQuotation = String(type || 'invoice').toLowerCase() === 'quotation';
+  const prefix = isQuotation ? 'QT' : 'INV';
+  const baseMin = isQuotation ? 44 : 68;
+
+  const allDocs = await Invoice.find({
+    type: isQuotation ? 'quotation' : { $ne: 'quotation' }
   })
-    .sort({ createdAt: -1 })
-    .limit(5)
-    .select('invoiceNumber createdAt')
+    .select('invoiceNumber')
     .lean();
 
-  let nextSeq = 1;
-  if (latestDocs.length > 0) {
-    const match = String(latestDocs[0].invoiceNumber || '').match(/(\d+)$/);
-    if (match) {
-      nextSeq = parseInt(match[1], 10) + 1;
-    }
+  let maxNum = baseMin;
+  for (const doc of allDocs) {
+    if (!doc.invoiceNumber) continue;
+    const raw = String(doc.invoiceNumber).trim().toUpperCase();
+    const match = isQuotation ? raw.match(/^QT-?\s*(\d+)$/) : raw.match(/^INV-?\s*(\d+)$/);
+    if (!match) continue;
+    const num = parseInt(match[1], 10);
+    if (isNaN(num) || num >= 1000) continue;
+    if (!isQuotation && (num < 66 || num === 107)) continue;
+    if (isQuotation && num < 44) continue;
+    if (num > maxNum) maxNum = num;
   }
 
-  // Ensure uniqueness in case a document with that number already exists
+  let nextSeq = maxNum + 1;
   let candidate = `${prefix}${nextSeq}`;
   while (await Invoice.exists({ invoiceNumber: new RegExp(`^${candidate}$`, 'i') })) {
     nextSeq += 1;
@@ -189,54 +173,23 @@ export const getInvoices = async (req, res) => {
     const limitNum = isPaginated ? (parseInt(limit, 10) || 50) : (limit ? parseInt(limit, 10) : 5000);
     const skip = isPaginated ? (pageNum - 1) * limitNum : 0;
 
-    const [emsInvoices, rawBillingInvoices, employees, billingUsersMap, companies] = await Promise.all([
+    const [emsInvoices, employees, billingUsersMap, companies] = await Promise.all([
       Invoice.find(query)
         .populate('companyId', 'name logo address gst phone email bankDetails themeColor')
         .sort({ invoiceDate: -1, createdAt: -1 })
         .lean(),
-      getBillingInvoices(),
       Employee.find({}, '_id name employeeId staffId oldStaffId email phone').lean().catch(() => []),
       getBillingUsersMap(),
       Company.find({}, 'name logo address gst phone email bankDetails themeColor').lean().catch(() => [])
     ]);
 
-    const companyById = new Map(companies.map(c => [String(c._id), c]));
-
-    // Filter Billingsoftware.invoices in-memory using the same query filters and merge by _id (preferring EMS)
-    const seenIds = new Set(emsInvoices.map(inv => String(inv._id)));
-    const matchingBilling = [];
-    for (const bInv of rawBillingInvoices) {
-      if (seenIds.has(String(bInv._id))) continue;
-      if (type && String(bInv.type || 'invoice').toLowerCase() !== type.toLowerCase()) continue;
-      if (paymentStatus && paymentStatus !== 'all' && String(bInv.paymentStatus || '').toLowerCase() !== paymentStatus.toLowerCase()) continue;
-      if (companyId && mongoose.Types.ObjectId.isValid(companyId) && String(bInv.companyId || '') !== String(companyId)) continue;
-      if (startDate || endDate) {
-        const d = new Date(bInv.invoiceDate || bInv.createdAt);
-        if (isNaN(d.getTime())) continue;
-        if (startDate && d < new Date(startDate)) continue;
-        if (endDate) {
-          const end = new Date(endDate);
-          end.setHours(23, 59, 59, 999);
-          if (d > end) continue;
-        }
+    const companyByName = new Map(companies.map(c => [String(c.name || '').trim().toLowerCase(), c]));
+    const allMerged = emsInvoices.map((inv) => {
+      if (!inv.companyId && inv.company?.name) {
+        const matched = companyByName.get(String(inv.company.name).trim().toLowerCase());
+        if (matched) inv.companyId = matched;
       }
-      if (search && search.trim()) {
-        const s = search.trim().toLowerCase();
-        const hit =
-          String(bInv.invoiceNumber || '').toLowerCase().includes(s) ||
-          String(bInv.customerName || '').toLowerCase().includes(s) ||
-          String(bInv.customerPhone || '').toLowerCase().includes(s) ||
-          String(bInv.customerEmail || '').toLowerCase().includes(s);
-        if (!hit) continue;
-      }
-      const populatedComp = bInv.companyId ? (companyById.get(String(bInv.companyId)) || bInv.companyId) : bInv.companyId;
-      matchingBilling.push({ ...bInv, companyId: populatedComp });
-    }
-
-    const allMerged = [...emsInvoices, ...matchingBilling].sort((a, b) => {
-      const da = new Date(a.invoiceDate || a.createdAt || 0).getTime();
-      const db = new Date(b.invoiceDate || b.createdAt || 0).getTime();
-      return db - da;
+      return inv;
     });
 
     // Build fast lookup maps for Employees (by _id, employeeId/staffId, email, and name)
@@ -298,6 +251,11 @@ export const getInvoices = async (req, res) => {
       const creatorIdStr = rawCreatorId ? String(rawCreatorId) : '';
 
       let matchedEmp = creatorIdStr ? empById.get(creatorIdStr) : null;
+
+      // Fallback 0: match by creatorStaffId stored on Billing/EMS cross-created docs
+      if (!matchedEmp && inv.creatorStaffId) {
+        matchedEmp = empByStaffCode.get(String(inv.creatorStaffId).trim().toUpperCase());
+      }
 
       // Fallback 1: check if creatorIdStr belongs to Billingsoftware.users or local 'users'
       if (!matchedEmp && creatorIdStr && legacyUserById.has(creatorIdStr)) {
@@ -505,10 +463,14 @@ export const createInvoice = async (req, res) => {
       return res.status(400).json({ message: 'At least one item is required' });
     }
 
-    // Auto-generate invoice/quotation number if not provided
-    const finalNumber = customNumber && customNumber.trim()
-      ? customNumber.trim()
-      : await generateSequenceNumber(type);
+    // Auto-generate invoice/quotation number if not provided (also auto-bump on collision)
+    const isAutoNumber = !(customNumber && customNumber.trim());
+    let finalNumber = isAutoNumber
+      ? await generateSequenceNumber(type)
+      : customNumber.trim();
+    if (!isAutoNumber && await Invoice.exists({ invoiceNumber: new RegExp(`^${finalNumber.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') })) {
+      return res.status(400).json({ message: `An invoice/quotation with number "${finalNumber}" already exists` });
+    }
 
     // Sanitize items (entered price/total is GST-inclusive)
     const parsedTaxRate = parseFloat(taxRate) || 0;
@@ -551,42 +513,57 @@ export const createInvoice = async (req, res) => {
       }
     }
 
-    const newInvoice = new Invoice({
-      invoiceNumber: finalNumber,
-      customerName: customerName.trim(),
-      customerPhone: customerPhone ? customerPhone.trim() : '',
-      customerEmail: customerEmail ? customerEmail.trim() : '',
-      customerAddress: customerAddress ? customerAddress.trim() : '',
-      customerGst: customerGst ? customerGst.trim() : '',
-      customerIdNumber: customerIdNumber ? String(customerIdNumber).trim() : '',
-      placeOfSupply: placeOfSupply ? String(placeOfSupply).trim() : '',
-      items: sanitizedItems,
-      subtotal,
-      taxableValue,
-      hsnCode,
-      taxRate: parsedTaxRate,
-      tax,
-      cgst,
-      sgst,
-      igst,
-      discount: parsedDiscount,
-      grandTotal,
-      advanceAmount: parsedAdvance,
-      codAmount: parsedCod,
-      paymentStatus,
-      type: type.toLowerCase() === 'quotation' ? 'quotation' : 'invoice',
-      companyId: validCompanyId,
-      company: companyData,
-      createdBy: req.user?._id || req.user?.id,
-      creatorName: req.user?.name || 'Admin',
-      invoiceDate: invoiceDate ? new Date(invoiceDate) : new Date(),
-      validUntil: validUntil ? new Date(validUntil) : undefined,
-      notes: notes || '',
-      terms: terms || '',
-      qtyLabel: qtyLabel || 'Qty'
-    });
+    const creatorStaffId = String(req.user?.employeeId || req.user?.staffId || '').trim().toUpperCase();
+    let newInvoice = null;
+    const maxAttempts = isAutoNumber ? 6 : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const numberToUse = attempt === 0 ? finalNumber : await generateSequenceNumber(type);
+      newInvoice = new Invoice({
+        invoiceNumber: numberToUse,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone ? customerPhone.trim() : '',
+        customerEmail: customerEmail ? customerEmail.trim() : '',
+        customerAddress: customerAddress ? customerAddress.trim() : '',
+        customerGst: customerGst ? customerGst.trim() : '',
+        customerIdNumber: customerIdNumber ? String(customerIdNumber).trim() : '',
+        placeOfSupply: placeOfSupply ? String(placeOfSupply).trim() : '',
+        items: sanitizedItems,
+        subtotal,
+        taxableValue,
+        hsnCode,
+        taxRate: parsedTaxRate,
+        tax,
+        cgst,
+        sgst,
+        igst,
+        discount: parsedDiscount,
+        grandTotal,
+        advanceAmount: parsedAdvance,
+        codAmount: parsedCod,
+        paymentStatus,
+        type: type.toLowerCase() === 'quotation' ? 'quotation' : 'invoice',
+        companyId: validCompanyId,
+        company: companyData,
+        createdBy: req.user?._id || req.user?.id,
+        creatorName: req.user?.name || 'Admin',
+        creatorStaffId,
+        invoiceDate: invoiceDate ? new Date(invoiceDate) : new Date(),
+        validUntil: validUntil ? new Date(validUntil) : undefined,
+        notes: notes || '',
+        terms: terms || '',
+        qtyLabel: qtyLabel || 'Qty'
+      });
 
-    await newInvoice.save();
+      try {
+        await newInvoice.save();
+        break;
+      } catch (saveErr) {
+        if (saveErr.code === 11000 && isAutoNumber && attempt < maxAttempts - 1) {
+          continue;
+        }
+        throw saveErr;
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -640,8 +617,8 @@ export const updateInvoice = async (req, res) => {
       qtyLabel
     } = req.body;
 
-    // Handle converting Quotation to Invoice
-    if (convertQuotationToInvoice || (existing.type === 'quotation' && type === 'invoice')) {
+    const isConverting = Boolean(convertQuotationToInvoice || (existing.type === 'quotation' && type === 'invoice'));
+    if (isConverting) {
       existing.type = 'invoice';
       existing.invoiceNumber = await generateSequenceNumber('invoice');
       existing.paymentStatus = 'pending';
@@ -717,7 +694,19 @@ export const updateInvoice = async (req, res) => {
       existing.codAmount = Math.max(0, totals.grandTotal - existing.advanceAmount);
     }
 
-    await existing.save();
+    const saveAttempts = isConverting ? 6 : 1;
+    for (let attempt = 0; attempt < saveAttempts; attempt++) {
+      try {
+        await existing.save();
+        break;
+      } catch (saveErr) {
+        if (saveErr.code === 11000 && isConverting && attempt < saveAttempts - 1) {
+          existing.invoiceNumber = await generateSequenceNumber('invoice');
+          continue;
+        }
+        throw saveErr;
+      }
+    }
 
     res.json({
       success: true,
