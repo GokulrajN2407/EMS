@@ -9,11 +9,11 @@ export const ASSET_BRANDS = [
   },
   {
     key: 'sritech',
-    name: 'SRI TECH ENGINEERING',
+    name: 'THE SRI TECH',
     shortName: 'Sri Tech',
     prefix: 'SRITECH-AS-',
-    logo: '/logo-sritech.png',
-    footerText: 'PROPERTY OF SRI TECH ENGINEERING'
+    logo: '/asset-sticker-sritech.png',
+    footerText: 'PROPERTY OF THE SRI TECH'
   },
   {
     key: 'tsmg-services',
