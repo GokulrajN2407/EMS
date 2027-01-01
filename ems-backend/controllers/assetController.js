@@ -1,22 +1,35 @@
 import Asset, { ASSET_CATEGORIES, ASSET_STATUSES, ASSET_CONDITIONS } from '../models/Asset.js';
 
-const PREFIX = 'TSMG-AS-';
+const DEFAULT_PREFIX = 'TSMG-AS-';
 
-const computeNextAssetId = async () => {
-  const docs = await Asset.find({ assetId: /^TSMG-AS-\d+$/i }).select('assetId').lean();
+const sanitizePrefix = (rawPrefix) => {
+  const cleaned = String(rawPrefix || DEFAULT_PREFIX)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '');
+  if (!cleaned) return DEFAULT_PREFIX;
+  return cleaned.endsWith('-') ? cleaned : `${cleaned}-`;
+};
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const computeNextAssetId = async (rawPrefix = DEFAULT_PREFIX) => {
+  const prefix = sanitizePrefix(rawPrefix);
+  const rx = new RegExp(`^${escapeRegex(prefix)}(\\d+)$`, 'i');
+  const docs = await Asset.find({ assetId: rx }).select('assetId').lean();
   let maxNum = 0;
   for (const d of docs) {
-    const m = String(d.assetId || '').match(/^TSMG-AS-(\d+)$/i);
+    const m = String(d.assetId || '').match(rx);
     if (m) {
       const n = parseInt(m[1], 10);
       if (!Number.isNaN(n) && n > maxNum) maxNum = n;
     }
   }
   let next = maxNum + 1;
-  let candidate = `${PREFIX}${String(next).padStart(3, '0')}`;
+  let candidate = `${prefix}${String(next).padStart(3, '0')}`;
   while (await Asset.exists({ assetId: candidate })) {
     next += 1;
-    candidate = `${PREFIX}${String(next).padStart(3, '0')}`;
+    candidate = `${prefix}${String(next).padStart(3, '0')}`;
   }
   return candidate;
 };
@@ -27,11 +40,12 @@ const safeDate = (val, fallback = null) => {
   return Number.isNaN(d.getTime()) ? fallback : d;
 };
 
-// GET /api/assets/next-id
-export const getNextAssetId = async (_req, res) => {
+// GET /api/assets/next-id?prefix=TSMG-AS-
+export const getNextAssetId = async (req, res) => {
   try {
-    const nextAssetId = await computeNextAssetId();
-    res.json({ success: true, nextAssetId });
+    const prefix = sanitizePrefix(req.query.prefix || DEFAULT_PREFIX);
+    const nextAssetId = await computeNextAssetId(prefix);
+    res.json({ success: true, prefix, nextAssetId });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -45,7 +59,7 @@ export const getPublicAssetByCode = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid asset ID' });
     }
     const asset = await Asset.findOne({ assetId: code })
-      .select('assetId name category brand model serialNumber purchaseDate warrantyUntil location assignedTo department condition status updatedAt')
+      .select('assetId name category brand model serialNumber purchaseDate warrantyUntil location assignedTo department condition status companyKey companyName companyLogo footerText updatedAt')
       .lean();
     if (!asset) {
       return res.status(404).json({ success: false, message: `Asset "${code}" not found.` });
@@ -133,6 +147,10 @@ export const createAsset = async (req, res) => {
           department: String(body.department || '').trim(),
           condition: ASSET_CONDITIONS.includes(body.condition) ? body.condition : 'Good',
           status: ASSET_STATUSES.includes(body.status) ? body.status : 'Active',
+          companyKey: String(body.companyKey || 'sm-groups').trim() || 'sm-groups',
+          companyName: String(body.companyName || 'THE SM GROUPS®').trim() || 'THE SM GROUPS®',
+          companyLogo: String(body.companyLogo || '/sm-groups-hd-logo.png').trim() || '/sm-groups-hd-logo.png',
+          footerText: String(body.footerText || 'PROPERTY OF THE SM GROUPS®').trim() || 'PROPERTY OF THE SM GROUPS®',
           notes: String(body.notes || '').trim(),
           createdBy: req.user._id,
           createdByName: req.user.name || req.user.email || 'Admin'
@@ -169,6 +187,17 @@ export const updateAsset = async (req, res) => {
     }
 
     const body = req.body || {};
+    if (body.assetId !== undefined) {
+      const nextCode = String(body.assetId || '').trim().toUpperCase();
+      if (!nextCode) return res.status(400).json({ success: false, message: 'Asset ID cannot be empty.' });
+      if (nextCode !== asset.assetId) {
+        const conflict = await Asset.exists({ assetId: nextCode, _id: { $ne: asset._id } });
+        if (conflict) {
+          return res.status(409).json({ success: false, message: `Asset ID "${nextCode}" already exists.` });
+        }
+        asset.assetId = nextCode;
+      }
+    }
     if (body.name !== undefined) {
       const trimmed = String(body.name || '').trim();
       if (!trimmed) return res.status(400).json({ success: false, message: 'Asset name cannot be empty.' });
@@ -187,6 +216,10 @@ export const updateAsset = async (req, res) => {
     if (body.department !== undefined) asset.department = String(body.department || '').trim();
     if (body.condition && ASSET_CONDITIONS.includes(body.condition)) asset.condition = body.condition;
     if (body.status && ASSET_STATUSES.includes(body.status)) asset.status = body.status;
+    if (body.companyKey !== undefined) asset.companyKey = String(body.companyKey || 'sm-groups').trim() || 'sm-groups';
+    if (body.companyName !== undefined) asset.companyName = String(body.companyName || 'THE SM GROUPS®').trim() || 'THE SM GROUPS®';
+    if (body.companyLogo !== undefined) asset.companyLogo = String(body.companyLogo || '/sm-groups-hd-logo.png').trim() || '/sm-groups-hd-logo.png';
+    if (body.footerText !== undefined) asset.footerText = String(body.footerText || 'PROPERTY OF THE SM GROUPS®').trim() || 'PROPERTY OF THE SM GROUPS®';
     if (body.notes !== undefined) asset.notes = String(body.notes || '').trim();
 
     await asset.save();

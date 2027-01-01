@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { resolveAssetBranding } from '../utils/assetBrands';
 
 export const formatStickerDate = (val) => {
   if (!val) {
@@ -101,9 +102,13 @@ export async function renderAssetStickerDataUrl(asset) {
   ctx.strokeStyle = '#000000';
   ctx.stroke();
 
-  // Top SM Groups HD logo (large, sharp, centered with generous vertical margin)
+  // Top company logo (dynamic per selected brand — sharp, centered with generous vertical margin)
+  const branding = resolveAssetBranding(asset);
+  const logoSrc = branding.companyLogo;
+  const footerText = branding.footerText;
+
   try {
-    const logo = await loadImage('/sm-groups-hd-logo.png');
+    const logo = await loadImage(logoSrc);
     const maxW = 860;
     const maxH = 160;
     const scale = Math.min(maxW / logo.width, maxH / logo.height);
@@ -112,10 +117,10 @@ export async function renderAssetStickerDataUrl(asset) {
     ctx.drawImage(logo, (W - lw) / 2, 42 + (maxH - lh) / 2, lw, lh);
   } catch {
     ctx.fillStyle = '#DC2C2B';
-    ctx.font = 'bold 72px "Segoe UI", Arial, sans-serif';
+    ctx.font = 'bold 68px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('THE SM GROUPS®', W / 2, 122);
+    ctx.fillText(branding.companyName, W / 2, 122);
   }
 
   // Top horizontal divider rule
@@ -229,18 +234,26 @@ export async function renderAssetStickerDataUrl(asset) {
   ctx.fillStyle = '#000000';
   ctx.fillRect(76, 654, W - 152, 5);
 
-  // Footer text + flanking lines
-  const footerText = 'PROPERTY OF THE SM GROUPS®';
-  ctx.font = '800 42px "Segoe UI", Arial, sans-serif';
+  // Footer text + dynamic flanking lines (auto-scales if company name is long!)
+  let footerFontSize = 42;
+  const maxFooterTextW = 1120;
+  ctx.font = `800 ${footerFontSize}px "Segoe UI", Arial, sans-serif`;
+  while (ctx.measureText(footerText).width > maxFooterTextW && footerFontSize > 26) {
+    footerFontSize -= 2;
+    ctx.font = `800 ${footerFontSize}px "Segoe UI", Arial, sans-serif`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#000000';
   ctx.fillText(footerText, W / 2, 718);
 
   const textW = ctx.measureText(footerText).width;
-  const lineGap = 44;
-  ctx.fillRect(76, 715, W / 2 - textW / 2 - lineGap - 76, 6);
-  ctx.fillRect(W / 2 + textW / 2 + lineGap, 715, W - 76 - (W / 2 + textW / 2 + lineGap), 6);
+  const lineGap = 40;
+  const leftLineW = Math.max(40, W / 2 - textW / 2 - lineGap - 76);
+  const rightLineX = W / 2 + textW / 2 + lineGap;
+  const rightLineW = Math.max(40, W - 76 - rightLineX);
+  ctx.fillRect(76, 715, leftLineW, 6);
+  ctx.fillRect(rightLineX, 715, rightLineW, 6);
 
   return canvas.toDataURL('image/png');
 }
@@ -291,9 +304,17 @@ export async function printAssetStickers(assets = []) {
  */
 export default function AssetStickerCard({ asset, className = '' }) {
   const [qrSrc, setQrSrc] = useState('');
+  const branding = resolveAssetBranding(asset);
   const assetId = String(asset?.assetId || 'TSMG-AS-001').toUpperCase();
   const assetName = String(asset?.name || 'Laptop').trim() || 'Asset';
   const dateStr = formatStickerDate(asset?.purchaseDate);
+  const footerText = branding.footerText;
+  const footerFontSize = getSvgFontSize(footerText, 42, 30);
+  const approxFooterW = Math.min(1120, Math.round(footerText.length * footerFontSize * 0.62));
+  const footerLineGap = 40;
+  const leftLineW = Math.max(48, Math.round(W / 2 - approxFooterW / 2 - footerLineGap - 76));
+  const rightLineX = Math.round(W / 2 + approxFooterW / 2 + footerLineGap);
+  const rightLineW = Math.max(48, W - 76 - rightLineX);
 
   useEffect(() => {
     let active = true;
@@ -327,15 +348,15 @@ export default function AssetStickerCard({ asset, className = '' }) {
       viewBox={`0 0 ${W} ${H}`}
       className={`w-full h-auto block ${className}`}
       role="img"
-      aria-label={`SM Groups Asset Sticker ${assetId}`}
+      aria-label={`${branding.companyName} Asset Sticker ${assetId}`}
       style={{ fontFamily: "'Segoe UI', Arial, sans-serif" }}
     >
       {/* Pure white background + outer thick rounded black frame */}
       <rect x="20" y="20" width={W - 40} height={H - 40} rx="48" ry="48" fill="#FFFFFF" stroke="#000000" strokeWidth="10" />
 
-      {/* Centered HD THE SM GROUPS® logo */}
+      {/* Centered HD Company Logo (dynamic per brand) */}
       <image
-        href="/sm-groups-hd-logo.png"
+        href={branding.companyLogo}
         x={(W - 860) / 2}
         y="42"
         width="860"
@@ -450,21 +471,21 @@ export default function AssetStickerCard({ asset, className = '' }) {
       {/* Bottom horizontal divider */}
       <rect x="76" y="654" width={W - 152} height="5" fill="#000000" />
 
-      {/* Footer flanking bars + crisp centered text */}
-      <rect x="76" y="715" width="320" height="6" fill="#000000" />
+      {/* Footer dynamic flanking bars + crisp centered text */}
+      <rect x="76" y="715" width={leftLineW} height="6" fill="#000000" />
       <text
         x={W / 2}
         y="718"
         textAnchor="middle"
         fill="#000000"
-        fontSize="42"
+        fontSize={footerFontSize}
         fontWeight="800"
-        letterSpacing="1.5"
+        letterSpacing="1.2"
         dominantBaseline="central"
       >
-        PROPERTY OF THE SM GROUPS®
+        {footerText}
       </text>
-      <rect x={W - 396} y="715" width="320" height="6" fill="#000000" />
+      <rect x={rightLineX} y="715" width={rightLineW} height="6" fill="#000000" />
     </svg>
   );
 }

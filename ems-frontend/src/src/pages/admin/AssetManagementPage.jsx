@@ -18,6 +18,12 @@ import AssetStickerCard, {
   printAssetStickers,
   formatStickerDate
 } from '../../components/AssetStickerCard';
+import {
+  ASSET_BRANDS,
+  DEFAULT_ASSET_BRAND,
+  resolveAssetBranding
+} from '../../utils/assetBrands';
+import { Upload } from 'lucide-react';
 
 const CATEGORIES = [
   'Laptop / PC',
@@ -60,6 +66,10 @@ const emptyForm = (nextId = 'TSMG-AS-001') => ({
   department: '',
   condition: 'Good',
   status: 'Active',
+  companyKey: DEFAULT_ASSET_BRAND.key,
+  companyName: DEFAULT_ASSET_BRAND.name,
+  companyLogo: DEFAULT_ASSET_BRAND.logo,
+  footerText: DEFAULT_ASSET_BRAND.footerText,
   notes: ''
 });
 
@@ -114,6 +124,7 @@ export default function AssetManagementPage() {
   };
 
   const openEditModal = (asset) => {
+    const branding = resolveAssetBranding(asset);
     setEditingAsset(asset);
     setForm({
       assetId: asset.assetId || '',
@@ -131,9 +142,59 @@ export default function AssetManagementPage() {
       department: asset.department || '',
       condition: asset.condition || 'Good',
       status: asset.status || 'Active',
+      companyKey: branding.companyKey,
+      companyName: branding.companyName,
+      companyLogo: branding.companyLogo,
+      footerText: branding.footerText,
       notes: asset.notes || ''
     });
     setFormOpen(true);
+  };
+
+  // Switching company logo auto-updates Footer Text + next Asset ID for that brand prefix!
+  const handleSelectBrand = async (brandObj) => {
+    setForm((prev) => ({
+      ...prev,
+      companyKey: brandObj.key,
+      companyName: brandObj.name,
+      companyLogo: brandObj.logo,
+      footerText: brandObj.footerText
+    }));
+    try {
+      const res = await API.get('/assets/next-id', {
+        params: { prefix: brandObj.prefix },
+        headers: { 'x-skip-cache': 'true' }
+      });
+      if (res.data?.nextAssetId) {
+        setForm((prev) => ({ ...prev, assetId: res.data.nextAssetId }));
+      }
+    } catch {
+      setForm((prev) => ({ ...prev, assetId: `${brandObj.prefix}001` }));
+    }
+  };
+
+  const handleCustomLogoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file (PNG, JPG, WebP)');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Logo image must be under 2 MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((prev) => ({
+        ...prev,
+        companyKey: 'custom',
+        companyLogo: String(reader.result || '')
+      }));
+      toast.success('Custom logo loaded into sticker preview!');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSave = async (e) => {
@@ -346,7 +407,16 @@ export default function AssetManagementPage() {
                         className="rounded border-slate-300"
                       />
                     </td>
-                    <td className="px-4 py-3 font-extrabold text-slate-900 whitespace-nowrap">{asset.assetId}</td>
+                    <td className="px-4 py-3 font-extrabold text-slate-900 whitespace-nowrap">
+                      <div>{asset.assetId}</div>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <img
+                          src={resolveAssetBranding(asset).companyLogo}
+                          alt=""
+                          className="h-4 max-w-[54px] object-contain"
+                        />
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900">{asset.name}</div>
                       <div className="text-xs text-slate-500">
@@ -429,16 +499,63 @@ export default function AssetManagementPage() {
             <form onSubmit={handleSave} className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Left Form */}
               <div className="lg:col-span-7 space-y-4">
+                {/* Company / Sticker Logo Switcher */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      Sticker Company Logo (Auto-updates Asset ID &amp; Footer)
+                    </span>
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                      <Upload className="w-3 h-3" /> Upload Logo
+                      <input type="file" accept="image/*" onChange={handleCustomLogoUpload} className="hidden" />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {ASSET_BRANDS.map((b) => {
+                      const active = form.companyKey === b.key;
+                      return (
+                        <button
+                          key={b.key}
+                          type="button"
+                          onClick={() => handleSelectBrand(b)}
+                          className={`flex flex-col items-center justify-center p-2 rounded-xl border bg-white transition cursor-pointer ${
+                            active
+                              ? 'border-[#DC2C2B] ring-2 ring-red-100'
+                              : 'border-slate-200 hover:border-slate-400'
+                          }`}
+                        >
+                          <img src={b.logo} alt={b.shortName} className="h-7 max-w-full object-contain" />
+                          <span className="text-[10px] font-semibold text-slate-700 mt-1 truncate max-w-full">
+                            {b.shortName}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Sticker Footer Text</label>
+                    <input
+                      type="text"
+                      value={form.footerText}
+                      onChange={(e) => setForm({ ...form, footerText: e.target.value.toUpperCase() })}
+                      placeholder="PROPERTY OF THE SM GROUPS®"
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-bold uppercase bg-white"
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Asset ID (Auto)</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Asset ID (Auto by Brand)</label>
                     <input
                       type="text"
                       value={form.assetId}
-                      disabled={Boolean(editingAsset)}
                       onChange={(e) => setForm({ ...form, assetId: e.target.value.toUpperCase() })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold disabled:bg-slate-100"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold"
                     />
+                    {editingAsset && form.assetId !== editingAsset.assetId && (
+                      <p className="text-[10px] text-amber-700 mt-0.5">ID changed — reprint old sticker after saving.</p>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Asset Name *</label>

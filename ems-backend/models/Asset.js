@@ -68,6 +68,10 @@ const assetSchema = new mongoose.Schema({
     default: 'Active',
     index: true
   },
+  companyKey: { type: String, default: 'sm-groups', trim: true },
+  companyName: { type: String, default: 'THE SM GROUPS®', trim: true },
+  companyLogo: { type: String, default: '/sm-groups-hd-logo.png', trim: true },
+  footerText: { type: String, default: 'PROPERTY OF THE SM GROUPS®', trim: true },
   notes: { type: String, default: '', trim: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, required: true },
   createdByName: { type: String, default: '', trim: true }

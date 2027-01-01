@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import API from '../services/api';
 import { ShieldCheck, Calendar, MapPin, User, Tag, Hash, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { formatStickerDate } from '../components/AssetStickerCard';
+import { resolveAssetBranding } from '../utils/assetBrands';
 
 export default function PublicAssetView() {
   const { assetId } = useParams();
@@ -31,7 +32,11 @@ export default function PublicAssetView() {
     <div className="min-h-screen bg-[#F4F3EF] flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
         <div className="bg-white border-b border-slate-200 px-6 py-5 flex flex-col items-center text-center">
-          <img src="/sm-groups-hd-logo.png" alt="THE SM GROUPS®" className="h-12 object-contain mb-2" />
+          <img
+            src={resolveAssetBranding(asset).companyLogo}
+            alt={resolveAssetBranding(asset).companyName}
+            className="h-12 object-contain mb-2"
+          />
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
             <ShieldCheck className="w-3.5 h-3.5" />
             Verified Office Property
@@ -92,7 +97,7 @@ export default function PublicAssetView() {
               </div>
 
               <p className="text-center text-xs font-semibold text-slate-500 pt-2 border-t border-slate-100">
-                PROPERTY OF THE SM GROUPS® · Do not remove sticker
+                {resolveAssetBranding(asset).footerText} · Do not remove sticker
               </p>
             </div>
           ) : null}
