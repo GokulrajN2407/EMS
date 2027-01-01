@@ -91,27 +91,52 @@ const decorateTasksForRole = async (tasks, isAdmin) => {
 };
 
 // Helper: COI sub-branch leader scope (Training & Implementation vs Placement, Internship & Hackathon)
+const COI_BRANCHES = [
+  {
+    branchName: 'COI - Training & Implementation',
+    shortName: 'Training & Implementation',
+    leaderEmpIds: ['TSMG016'],
+    leaderNameKeywords: ['srimathi'],
+    memberEmpIds: ['TSMG032'],
+    memberNameKeywords: ['chandru']
+  },
+  {
+    branchName: 'COI - Placement, Internship & Hackathon',
+    shortName: 'Placement, Internship & Hackathon',
+    leaderEmpIds: ['TSMG031'],
+    leaderNameKeywords: ['gayathri'],
+    memberEmpIds: ['TSMG033'],
+    memberNameKeywords: ['baalasuriya', 'baalasuriyaa', 'baalsuriya', 'baalsuriyaa', 'balasuriya']
+  }
+];
+
 const getCoiBranchForActor = (user) => {
   if (!user || user.role === 'admin' || user.role === 'superadmin') return null;
   const empId = String(user.employeeId || user.staffId || '').trim().toUpperCase();
   const nameLower = String(user.name || '').trim().toLowerCase();
-  if (empId === 'TSMG016' || nameLower.includes('srimathi')) {
-    return {
-      branchName: 'COI - Training & Implementation',
-      shortName: 'Training & Implementation',
-      memberEmpIds: ['TSMG032'],
-      memberNameKeywords: ['chandru']
-    };
-  }
-  if (empId === 'TSMG031' || nameLower.includes('gayathri')) {
-    return {
-      branchName: 'COI - Placement, Internship & Hackathon',
-      shortName: 'Placement, Internship & Hackathon',
-      memberEmpIds: ['TSMG033'],
-      memberNameKeywords: ['baalsuriya', 'baalsuriyaa', 'balasuriya']
-    };
-  }
-  return null;
+  return (
+    COI_BRANCHES.find(
+      (b) =>
+        b.leaderEmpIds.includes(empId) ||
+        b.leaderNameKeywords.some((kw) => nameLower.includes(kw))
+    ) || null
+  );
+};
+
+// Helper: COI sub-branch membership (both leader & member) for task visibility in getMyTasks
+const getCoiBranchForEmployee = (user) => {
+  if (!user) return null;
+  const empId = String(user.employeeId || user.staffId || '').trim().toUpperCase();
+  const nameLower = String(user.name || '').trim().toLowerCase();
+  return (
+    COI_BRANCHES.find(
+      (b) =>
+        b.leaderEmpIds.includes(empId) ||
+        b.leaderNameKeywords.some((kw) => nameLower.includes(kw)) ||
+        b.memberEmpIds.includes(empId) ||
+        b.memberNameKeywords.some((kw) => nameLower.includes(kw))
+    ) || null
+  );
 };
 
 // @desc    Get all tasks (Admin / Team Head / COI Branch Leader)
@@ -284,13 +309,13 @@ export const createTask = async (req, res) => {
     });
 
     try {
-      const employee = await Employee.findById(assignedTo);
+      const employee = assignedTo ? await Employee.findById(assignedTo) : null;
       await ActivityLog.create({
         action: 'Created Task',
         performedBy: req.user ? `Admin: ${req.user.name}` : 'Admin',
-        employeeId: assignedTo,
+        employeeId: assignedTo || undefined,
         taskId: task._id,
-        description: `Assigned task "${title}" to ${employee ? employee.name : 'Employee'}`
+        description: `Assigned task "${title}" to ${employee ? employee.name : resolvedDepartment || 'Team'}`
       });
     } catch (logErr) {
       console.error('Failed to log activity for created task:', logErr);
@@ -319,9 +344,14 @@ export const updateTask = async (req, res) => {
       task.priority = req.body.priority || task.priority;
       task.dueDate = req.body.dueDate || task.dueDate;
       
-      // If assignment changed
-      if (req.body.assignedTo && req.body.assignedTo !== task.assignedTo.toString()) {
-        task.assignedTo = req.body.assignedTo;
+      if (req.body.department !== undefined && req.body.department !== '') {
+        task.department = req.body.department;
+      }
+
+      // If assignment changed (guard null assignedTo for team/batch tasks)
+      const currentAssignedId = task.assignedTo ? String(task.assignedTo._id || task.assignedTo) : '';
+      if (req.body.assignedTo !== undefined && String(req.body.assignedTo || '') !== currentAssignedId) {
+        task.assignedTo = req.body.assignedTo || undefined;
       }
 
       await task.save();
@@ -616,6 +646,11 @@ export const getMyTasks = async (req, res) => {
     const deptFilter = [];
     if (req.user?.department) {
       deptFilter.push({ department: new RegExp(`^${req.user.department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
+    }
+    const coiBranch = getCoiBranchForEmployee(req.user);
+    if (coiBranch) {
+      const escapedBranch = coiBranch.branchName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      deptFilter.push({ department: new RegExp(`^${escapedBranch}$`, 'i') });
     }
     if (isDeepak) {
       deptFilter.push({ department: /(sales\s*(and|&)\s*marketing|marketing|mechanical)/i });

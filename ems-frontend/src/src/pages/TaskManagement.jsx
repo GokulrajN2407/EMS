@@ -39,6 +39,11 @@ const TaskManagement = () => {
     (String(user?.employeeId || user?.staffId || '').trim().toUpperCase() === 'TSMG018' ||
       String(user?.name || '').toLowerCase().includes('deepak'));
 
+  const COI_SUB_BRANCHES = [
+    'COI - Training & Implementation',
+    'COI - Placement, Internship & Hackathon'
+  ];
+
   const actorEmpId = String(user?.employeeId || user?.staffId || '').trim().toUpperCase();
   const actorNameLower = String(user?.name || '').trim().toLowerCase();
   const coiBranchLeader = !isMainAdmin
@@ -54,7 +59,7 @@ const TaskManagement = () => {
           branchName: 'COI - Placement, Internship & Hackathon',
           shortName: 'Placement, Internship & Hackathon',
           memberEmpIds: ['TSMG033'],
-          memberNameKeywords: ['baalsuriya', 'baalsuriyaa', 'balasuriya']
+          memberNameKeywords: ['baalasuriya', 'baalasuriyaa', 'baalsuriya', 'baalsuriyaa', 'balasuriya']
         }
       : null
     : null;
@@ -99,6 +104,51 @@ const TaskManagement = () => {
   const [confirmStatusAction, setConfirmStatusAction] = useState(null); // { task, newStatus, mode }
   const { departmentNames: dynamicDeptNames } = useDepartments();
   const departments = dynamicDeptNames.length > 0 ? dynamicDeptNames : ['COI (Center Of Information)', 'Sales And Marketing', 'Software Development'];
+
+  const filterDepartments = React.useMemo(() => {
+    const result = [];
+    let insertedCoi = false;
+    for (const d of departments) {
+      result.push(d);
+      if (!insertedCoi && String(d).toLowerCase().includes('coi')) {
+        COI_SUB_BRANCHES.forEach((b) => {
+          if (!result.includes(b) && !departments.includes(b)) result.push(b);
+        });
+        insertedCoi = true;
+      }
+    }
+    if (!insertedCoi) {
+      COI_SUB_BRANCHES.forEach((b) => {
+        if (!result.includes(b)) result.push(b);
+      });
+    }
+    return result;
+  }, [departments]);
+
+  const assignableDepartments = React.useMemo(() => {
+    const base = Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
+    const result = [];
+    let insertedCoi = false;
+    for (const deptName of base) {
+      result.push(deptName);
+      if (!insertedCoi && String(deptName).toLowerCase().includes('coi')) {
+        COI_SUB_BRANCHES.forEach((b) => {
+          if (!result.includes(b) && !base.includes(b)) result.push(b);
+        });
+        insertedCoi = true;
+      }
+    }
+    if (!insertedCoi) {
+      COI_SUB_BRANCHES.forEach((b) => {
+        if (!result.includes(b)) result.push(b);
+      });
+    }
+    return result.filter((deptName) => {
+      if (!isDeepakUser) return true;
+      const d = deptName.toLowerCase();
+      return d.includes('marketing') || d.includes('inventory');
+    });
+  }, [employees, isDeepakUser]);
 
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -472,7 +522,8 @@ const TaskManagement = () => {
     setFormData({
       title: task.title,
       description: task.description,
-      assignedTo: task.assignedTo?._id || task.assignedTo,
+      department: task.department || task.assignedTo?.department || '',
+      assignedTo: task.assignedTo?._id || task.assignedTo || '',
       points: task.points,
       priority: task.priority,
       dueDate: task.dueDate ? task.dueDate.split('T')[0] : '',
@@ -551,7 +602,10 @@ const TaskManagement = () => {
     const matchesStatus = statusFilter === 'All' || t.status === statusFilter;
     const matchesPriority = priorityFilter === 'All' || t.priority === priorityFilter;
     const taskDept = t.assignedTo?.department || t.department || '';
-    const matchesDept = deptFilter === 'All' || taskDept === deptFilter;
+    const matchesDept =
+      deptFilter === 'All' ||
+      taskDept === deptFilter ||
+      (t.department || '') === deptFilter;
     const matchesLabel =
       labelFilter === 'All' ||
       (Array.isArray(t.labels) && t.labels.some((l) => String(l?.name || '').toLowerCase() === labelFilter.toLowerCase()));
@@ -785,7 +839,7 @@ const TaskManagement = () => {
             className="input-saas w-full text-sm py-2 font-medium"
           >
             <option value="All">All Departments</option>
-            {departments.map(d => (
+            {filterDepartments.map(d => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
@@ -1663,13 +1717,7 @@ const TaskManagement = () => {
                       required
                     >
                       <option value="">Select Team / Department</option>
-                      {Array.from(new Set(employees.map((e) => e.department).filter(Boolean)))
-                        .filter((deptName) => {
-                          if (!isDeepakUser) return true;
-                          const d = deptName.toLowerCase();
-                          return d.includes('marketing') || d.includes('inventory');
-                        })
-                        .map((deptName) => (
+                      {assignableDepartments.map((deptName) => (
                         <option key={deptName} value={deptName}>
                           {deptName}
                         </option>
