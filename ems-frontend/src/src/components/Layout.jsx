@@ -280,6 +280,7 @@ const Layout = ({ children }) => {
         { name: 'Quotations', path: '/admin/quotations', icon: FileSpreadsheet },
         { name: 'Marketing Leads', path: '/admin/leads', icon: Target },
         { name: 'COI Trainer Leads', path: '/admin/coi-leads', icon: GraduationCap },
+        { name: 'Placement & Internship', path: '/admin/placement-leads', icon: Building2 },
         { name: 'Stove Media & Catalogue', path: '/admin/stoves', icon: Flame },
       ]
     },
@@ -334,7 +335,10 @@ const Layout = ({ children }) => {
       items: [
         { name: 'Stove Media & Catalogue', path: '/employee/stoves', icon: Flame },
         ...(isMarketingOrAdmin ? [{ name: 'Marketing Leads', path: '/employee/leads', icon: Target }] : []),
-        ...(isCoiOrAdmin ? [{ name: 'COI Trainer Leads', path: '/employee/coi-leads', icon: GraduationCap }] : []),
+        ...(isCoiOrAdmin ? [
+          { name: 'COI Trainer Leads', path: '/employee/coi-leads', icon: GraduationCap },
+          { name: 'Placement & Internship', path: '/employee/placement-leads', icon: Building2 },
+        ] : []),
         ...(isSalesOrDhanush ? [
           { name: 'Invoices', path: '/employee/invoices', icon: FileText },
           { name: 'Quotations', path: '/employee/quotations', icon: FileSpreadsheet },

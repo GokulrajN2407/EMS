@@ -88,6 +88,7 @@ const IDCardsPage = lazy(() => import('./pages/IDCardsPage'));
 const MemoryGalleryPage = lazy(() => import('./pages/MemoryGalleryPage'));
 const StoveMediaCataloguePage = lazy(() => import('./pages/StoveMediaCataloguePage'));
 const CoiTrainerLeadsPage = lazy(() => import('./pages/CoiTrainerLeadsPage'));
+const PlacementLeadsPage = lazy(() => import('./pages/PlacementLeadsPage'));
 const WeldersAttendancePage = lazy(() => import('./pages/WeldersAttendancePage'));
 const WelderSelfPortalPage = lazy(() => import('./pages/WelderSelfPortalPage'));
 
@@ -124,6 +125,7 @@ function App() {
                 <Route path="/admin/department-heads" element={<Layout><DepartmentHeadsPage /></Layout>} />
                 <Route path="/admin/leads" element={<Layout><AdminMarketingLeads /></Layout>} />
                 <Route path="/admin/coi-leads" element={<Layout><CoiTrainerLeadsPage /></Layout>} />
+                <Route path="/admin/placement-leads" element={<Layout><PlacementLeadsPage /></Layout>} />
                 <Route path="/admin/invoices" element={<Layout><AdminInvoices /></Layout>} />
                 <Route path="/admin/invoices/new" element={<Layout><CreateInvoice /></Layout>} />
                 <Route path="/admin/invoices/edit/:id" element={<Layout><CreateInvoice /></Layout>} />
@@ -171,6 +173,7 @@ function App() {
                 <Route path="/employee/couriers" element={<Layout><CouriersPage /></Layout>} />
                 <Route path="/employee/leads" element={<Layout><EmployeeMarketingLeads /></Layout>} />
                 <Route path="/employee/coi-leads" element={<Layout><CoiTrainerLeadsPage /></Layout>} />
+                <Route path="/employee/placement-leads" element={<Layout><PlacementLeadsPage /></Layout>} />
                 <Route path="/employee/stoves" element={<Layout><StoveMediaCataloguePage isAdmin={false} /></Layout>} />
                 <Route path="/employee/estimations" element={<Layout><EstimationPage /></Layout>} />
                 <Route path="/employee/support-requests" element={<Layout><SupportRequestPage /></Layout>} />
