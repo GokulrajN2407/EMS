@@ -77,6 +77,19 @@ const normalizeNameTokens = (name) => {
 };
 
 /**
+ * Extract numeric sequence from INV/QT numbers so newest sequence stays strictly on top.
+ * Active sequence (< 1000) sorts above legacy 4-digit test entries (>= 1000).
+ */
+const extractDocSeq = (invoiceNumber = '') => {
+  const raw = String(invoiceNumber || '').trim().toUpperCase();
+  const m = raw.match(/^(?:INV|QT)-?\s*(\d+)$/);
+  if (!m) return -1;
+  const n = parseInt(m[1], 10);
+  if (isNaN(n) || n >= 1000) return -1;
+  return n;
+};
+
+/**
  * Generate next unique sequential number for Invoice (INV147...) or Quotation (QT71...).
  * Scans the shared id_scan.invoices collection (shared between EMS & Billing) and excludes
  * legacy test numbers (>= 1000) and rogue INV107 — identical to billing-backend.
@@ -184,13 +197,22 @@ export const getInvoices = async (req, res) => {
     ]);
 
     const companyByName = new Map(companies.map(c => [String(c.name || '').trim().toLowerCase(), c]));
-    const allMerged = emsInvoices.map((inv) => {
-      if (!inv.companyId && inv.company?.name) {
-        const matched = companyByName.get(String(inv.company.name).trim().toLowerCase());
-        if (matched) inv.companyId = matched;
-      }
-      return inv;
-    });
+    const allMerged = emsInvoices
+      .map((inv) => {
+        if (!inv.companyId && inv.company?.name) {
+          const matched = companyByName.get(String(inv.company.name).trim().toLowerCase());
+          if (matched) inv.companyId = matched;
+        }
+        return inv;
+      })
+      .sort((a, b) => {
+        const seqA = extractDocSeq(a.invoiceNumber);
+        const seqB = extractDocSeq(b.invoiceNumber);
+        if (seqA !== seqB) return seqB - seqA;
+        const da = new Date(a.invoiceDate || a.createdAt || 0).getTime();
+        const db = new Date(b.invoiceDate || b.createdAt || 0).getTime();
+        return db - da;
+      });
 
     // Build fast lookup maps for Employees (by _id, employeeId/staffId, email, and name)
     const empById = new Map();
@@ -753,5 +775,175 @@ export const getNextInvoiceNumber = async (req, res) => {
     res.json({ success: true, nextNumber });
   } catch (error) {
     res.status(500).json({ message: 'Error calculating next number', error: error.message });
+  }
+};
+
+// Helper: verify user is admin/sales-lead or creator of invoice
+const canActOnInvoice = (invoice, user) => {
+  if (!user) return false;
+  const role = String(user.role || '').trim().toLowerCase();
+  if (role === 'admin' || role === 'superadmin' || role === 'administrator') return true;
+  const reqId = String(user._id || user.id || '');
+  const rawCid = typeof invoice.createdBy === 'object' && invoice.createdBy !== null
+    ? String(invoice.createdBy._id || invoice.createdBy.id || '')
+    : String(invoice.createdBy || '');
+  if (reqId && rawCid && reqId === rawCid) return true;
+  const reqStaff = String(user.employeeId || user.staffId || '').trim().toUpperCase();
+  const docStaff = String(invoice.creatorStaffId || '').trim().toUpperCase();
+  if (reqStaff && docStaff && reqStaff === docStaff) return true;
+  const reqName = String(user.name || '').trim().toLowerCase();
+  const docName = String(invoice.creatorName || '').trim().toLowerCase();
+  if (reqName && docName && docName !== 'admin' && reqName === docName) return true;
+  return false;
+};
+
+/**
+ * @desc Mark invoice as Paid
+ * @route PATCH /api/invoices/:id/paid
+ */
+export const markInvoiceAsPaid = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    const role = String(req.user?.role || '').trim().toLowerCase();
+    const isAdmin = role === 'admin' || role === 'superadmin' || role === 'administrator';
+    // Allow Admin always, or creator once approval proof photo is uploaded (MyInvoices flow)
+    if (!isAdmin && !(canActOnInvoice(invoice, req.user) && Boolean(invoice.approvalPhoto))) {
+      return res.status(403).json({ message: 'Only administrators can manually mark invoices as paid' });
+    }
+
+    invoice.paymentStatus = 'paid';
+    await invoice.save();
+    return res.json({ success: true, message: 'Invoice marked as PAID successfully', invoice, data: invoice });
+  } catch (error) {
+    console.error('markInvoiceAsPaid error:', error);
+    return res.status(500).json({ message: 'Failed to mark invoice as paid', error: error.message });
+  }
+};
+
+/**
+ * @desc Cancel invoice
+ * @route PATCH /api/invoices/:id/cancel
+ */
+export const cancelInvoice = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    if (!canActOnInvoice(invoice, req.user)) {
+      return res.status(403).json({ message: 'Not authorized to cancel this invoice' });
+    }
+
+    invoice.paymentStatus = 'cancelled';
+    await invoice.save();
+    return res.json({ success: true, message: 'Invoice cancelled successfully', invoice, data: invoice });
+  } catch (error) {
+    console.error('cancelInvoice error:', error);
+    return res.status(500).json({ message: 'Failed to cancel invoice', error: error.message });
+  }
+};
+
+/**
+ * @desc Approve quotation (Admin only)
+ * @route PATCH /api/invoices/:id/approve-quotation
+ */
+export const approveQuotation = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice || invoice.type !== 'quotation') {
+      return res.status(404).json({ message: 'Quotation not found' });
+    }
+    invoice.paymentStatus = 'approved';
+    await invoice.save();
+    return res.json({ success: true, message: 'Quotation approved successfully', invoice, data: invoice });
+  } catch (error) {
+    console.error('approveQuotation error:', error);
+    return res.status(500).json({ message: 'Failed to approve quotation', error: error.message });
+  }
+};
+
+/**
+ * @desc Reject quotation (Admin only)
+ * @route PATCH /api/invoices/:id/reject-quotation
+ */
+export const rejectQuotation = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice || invoice.type !== 'quotation') {
+      return res.status(404).json({ message: 'Quotation not found' });
+    }
+    invoice.paymentStatus = 'rejected';
+    await invoice.save();
+    return res.json({ success: true, message: 'Quotation rejected successfully', invoice, data: invoice });
+  } catch (error) {
+    console.error('rejectQuotation error:', error);
+    return res.status(500).json({ message: 'Failed to reject quotation', error: error.message });
+  }
+};
+
+/**
+ * @desc Save approval proof photo path on invoice
+ * @route PATCH /api/invoices/:id/approval-photo
+ */
+export const updateApprovalPhoto = async (req, res) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    if (!canActOnInvoice(invoice, req.user)) {
+      return res.status(403).json({ message: 'Not authorized to update approval photo' });
+    }
+
+    invoice.approvalPhoto = req.body.approvalPhoto || '';
+    await invoice.save();
+    return res.json({ success: true, message: 'Approval photo updated successfully', invoice, data: invoice });
+  } catch (error) {
+    console.error('updateApprovalPhoto error:', error);
+    return res.status(500).json({ message: 'Failed to update approval photo', error: error.message });
+  }
+};
+
+/**
+ * @desc Upload approval photo file
+ * @route POST /api/invoices/upload-approval-photo
+ */
+export const uploadApprovalPhoto = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'No photo file uploaded' });
+    }
+    const photoPath = `/uploads/invoices/${req.file.filename}`;
+    return res.status(201).json({ success: true, photoPath, url: photoPath });
+  } catch (error) {
+    console.error('uploadApprovalPhoto error:', error);
+    return res.status(500).json({ message: 'Failed to upload approval photo', error: error.message });
+  }
+};
+
+/**
+ * @desc Update invoice requirement / fulfillment status
+ * @route PATCH /api/invoices/:id/requirement-status
+ */
+export const updateRequirementStatus = async (req, res) => {
+  try {
+    const { requirementStatus } = req.body;
+    const allowed = ['', 'Requirement', 'ProofUploaded', 'ReadyForPickup', 'InTransit', 'Delivered'];
+    if (requirementStatus !== undefined && !allowed.includes(requirementStatus)) {
+      return res.status(400).json({ message: 'Invalid requirementStatus value.' });
+    }
+    const invoice = await Invoice.findById(req.params.id);
+    if (!invoice) {
+      return res.status(404).json({ message: 'Invoice not found' });
+    }
+    invoice.requirementStatus = requirementStatus || 'Requirement';
+    await invoice.save();
+    return res.json({ success: true, message: 'Requirement status updated successfully', invoice, data: invoice });
+  } catch (error) {
+    console.error('updateRequirementStatus error:', error);
+    return res.status(500).json({ message: 'Failed to update requirement status', error: error.message });
   }
 };
