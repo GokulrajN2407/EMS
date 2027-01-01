@@ -72,9 +72,12 @@ const PILL_GAP = 32;
 const PILL_START_Y = 278;
 const LABEL_W = 368; // fits "Asset Name" comfortably with generous left & right padding!
 
-const QR_BOX = 304;
-const QR_X = 1200;
-const QR_Y = 294;
+const QR_BOX = 308;
+const QR_X = 1204;
+const QR_Y = 286;
+const QR_PAD = 12; // tight, even 12px quiet-zone between QR and corner brackets!
+const BRACKET_LEN = 58;
+const BRACKET_RAD = 22;
 
 /**
  * Pure Canvas 1600×800 (300-DPI print quality) sticker PNG generator
@@ -176,14 +179,14 @@ export async function renderAssetStickerDataUrl(asset) {
     color: { dark: '#000000', light: '#FFFFFF' }
   });
   const qrImg = await loadImage(qrDataUrl);
-  ctx.drawImage(qrImg, QR_X + 18, QR_Y + 18, QR_BOX - 36, QR_BOX - 36);
+  ctx.drawImage(qrImg, QR_X + QR_PAD, QR_Y + QR_PAD, QR_BOX - QR_PAD * 2, QR_BOX - QR_PAD * 2);
 
-  const bLen = 58;
-  const bRad = 28;
-  const bx1 = QR_X - 8;
-  const by1 = QR_Y - 8;
-  const bx2 = QR_X + QR_BOX + 8;
-  const by2 = QR_Y + QR_BOX + 8;
+  const bLen = BRACKET_LEN;
+  const bRad = BRACKET_RAD;
+  const bx1 = QR_X;
+  const by1 = QR_Y;
+  const bx2 = QR_X + QR_BOX;
+  const by2 = QR_Y + QR_BOX;
 
   ctx.strokeStyle = '#000000';
   ctx.lineWidth = 12;
@@ -311,13 +314,13 @@ export default function AssetStickerCard({ asset, className = '' }) {
     { label: 'Date', value: dateStr }
   ];
 
-  // Corner bracket coordinates
-  const bLen = 58;
-  const bRad = 28;
-  const bx1 = QR_X - 8;
-  const by1 = QR_Y - 8;
-  const bx2 = QR_X + QR_BOX + 8;
-  const by2 = QR_Y + QR_BOX + 8;
+  // Corner bracket coordinates (snug, even fit around QR code)
+  const bLen = BRACKET_LEN;
+  const bRad = BRACKET_RAD;
+  const bx1 = QR_X;
+  const by1 = QR_Y;
+  const bx2 = QR_X + QR_BOX;
+  const by2 = QR_Y + QR_BOX;
 
   return (
     <svg
@@ -408,10 +411,10 @@ export default function AssetStickerCard({ asset, className = '' }) {
       {qrSrc && (
         <image
           href={qrSrc}
-          x={QR_X + 18}
-          y={QR_Y + 18}
-          width={QR_BOX - 36}
-          height={QR_BOX - 36}
+          x={QR_X + QR_PAD}
+          y={QR_Y + QR_PAD}
+          width={QR_BOX - QR_PAD * 2}
+          height={QR_BOX - QR_PAD * 2}
           preserveAspectRatio="xMidYMid meet"
         />
       )}
