@@ -19,6 +19,10 @@ export const getAssetQrUrl = (assetId = 'TSMG-AS-001') => {
   return `${origin}/asset/${encodeURIComponent(String(assetId || 'TSMG-AS-001').trim().toUpperCase())}`;
 };
 
+// Exact shared geometry (1600 × 800 — 2:1 print sticker ratio, generous airy spacing!)
+const W = 1600;
+const H = 800;
+
 const drawRoundedRect = (ctx, x, y, w, h, r) => {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -54,35 +58,51 @@ const loadImage = (src) =>
     img.src = src;
   });
 
+const getSvgFontSize = (text, baseSize = 46, maxChars = 18) => {
+  const len = String(text || '').length;
+  if (len <= maxChars) return baseSize;
+  return Math.max(26, Math.round((baseSize * maxChars) / len));
+};
+
+// Shared Pill Row Dimensions (extra-wide black label cap so "Asset Name" ALWAYS breathes cleanly!)
+const PILL_X = 76;
+const PILL_W = 1044;
+const PILL_H = 88;
+const PILL_GAP = 32;
+const PILL_START_Y = 278;
+const LABEL_W = 368; // fits "Asset Name" comfortably with generous left & right padding!
+
+const QR_BOX = 304;
+const QR_X = 1200;
+const QR_Y = 294;
+
 /**
- * Pure Canvas 1600×800 (300-DPI print quality) sticker generator
- * Matches the exact uploaded THE SM GROUPS® Asset Sticker design!
+ * Pure Canvas 1600×800 (300-DPI print quality) sticker PNG generator
+ * Identical coordinate-for-coordinate to the live SVG preview!
  */
 export async function renderAssetStickerDataUrl(asset) {
-  const W = 1600;
-  const H = 800;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // Clear white background
+  // Pure white background
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, W, H);
 
   // Outer thick rounded black frame
-  drawRoundedRect(ctx, 18, 18, W - 36, H - 36, 48);
+  drawRoundedRect(ctx, 20, 20, W - 40, H - 40, 48);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
   ctx.lineWidth = 10;
   ctx.strokeStyle = '#000000';
   ctx.stroke();
 
-  // Top SM Groups HD logo (centered)
+  // Top SM Groups HD logo (large, sharp, centered with generous vertical margin)
   try {
     const logo = await loadImage('/sm-groups-hd-logo.png');
-    const maxW = 760;
-    const maxH = 165;
+    const maxW = 860;
+    const maxH = 160;
     const scale = Math.min(maxW / logo.width, maxH / logo.height);
     const lw = logo.width * scale;
     const lh = logo.height * scale;
@@ -92,16 +112,15 @@ export async function renderAssetStickerDataUrl(asset) {
     ctx.font = 'bold 72px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('THE SM GROUPS®', W / 2, 125);
+    ctx.fillText('THE SM GROUPS®', W / 2, 122);
   }
 
-  // Top divider rule
+  // Top horizontal divider rule
   ctx.fillStyle = '#000000';
-  ctx.fillRect(72, 224, W - 144, 6);
+  ctx.fillRect(76, 224, W - 152, 5);
 
-  // Left 3 Pill Rows
   const assetId = String(asset?.assetId || 'TSMG-AS-001').toUpperCase();
-  const assetName = String(asset?.name || 'Asset').trim() || 'Asset';
+  const assetName = String(asset?.name || 'Laptop').trim() || 'Asset';
   const dateStr = formatStickerDate(asset?.purchaseDate);
 
   const rows = [
@@ -110,78 +129,64 @@ export async function renderAssetStickerDataUrl(asset) {
     { label: 'Date', value: dateStr }
   ];
 
-  const pillX = 72;
-  const pillW = 1045;
-  const pillH = 98;
-  const pillGap = 24;
-  const startY = 278;
-  const labelW = 342;
-
   rows.forEach((row, idx) => {
-    const py = startY + idx * (pillH + pillGap);
+    const py = PILL_START_Y + idx * (PILL_H + PILL_GAP);
 
     // Outer rounded pill
-    drawRoundedRect(ctx, pillX, py, pillW, pillH, 20);
+    drawRoundedRect(ctx, PILL_X, py, PILL_W, PILL_H, 18);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     ctx.strokeStyle = '#000000';
     ctx.stroke();
 
     // Solid black left label cap
-    drawLeftCapRoundedRect(ctx, pillX, py, labelW, pillH, 20);
+    drawLeftCapRoundedRect(ctx, PILL_X, py, LABEL_W, PILL_H, 18);
     ctx.fillStyle = '#000000';
     ctx.fill();
 
-    // Label text (white bold)
+    // Label text (white bold, crisp padding)
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 44px "Segoe UI", Arial, sans-serif';
+    ctx.font = '700 42px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(row.label, pillX + 34, py + pillH / 2 + 2);
+    ctx.fillText(row.label, PILL_X + 40, py + PILL_H / 2 + 1);
 
     // Colon separator
     ctx.fillStyle = '#000000';
-    ctx.font = '800 50px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(':', pillX + labelW + 30, py + pillH / 2);
+    ctx.font = '800 46px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(':', PILL_X + LABEL_W + 30, py + PILL_H / 2);
 
-    // Value text (auto-shrink if long!)
-    let fontSize = 50;
-    const maxValW = pillW - labelW - 108;
+    // Dynamic value (auto-shrinks if long!)
+    let fontSize = 46;
+    const maxValW = PILL_W - LABEL_W - 108;
     ctx.font = `800 ${fontSize}px "Segoe UI", Arial, sans-serif`;
-    while (ctx.measureText(row.value).width > maxValW && fontSize > 26) {
+    while (ctx.measureText(row.value).width > maxValW && fontSize > 24) {
       fontSize -= 2;
       ctx.font = `800 ${fontSize}px "Segoe UI", Arial, sans-serif`;
     }
-    ctx.fillText(row.value, pillX + labelW + 76, py + pillH / 2 + 2, maxValW);
+    ctx.fillText(row.value, PILL_X + LABEL_W + 76, py + PILL_H / 2 + 1, maxValW);
   });
 
-  // Right QR Code + 4 Corner Viewfinder Brackets
-  const qrBoxSize = 310;
-  const qrCenterX = 1345;
-  const qrCenterY = 448;
-  const qrX = qrCenterX - qrBoxSize / 2;
-  const qrY = qrCenterY - qrBoxSize / 2;
-
+  // Right QR Code + 4 sleek rounded black corner brackets
   const qrDataUrl = await QRCode.toDataURL(getAssetQrUrl(assetId), {
     width: 600,
-    margin: 1,
+    margin: 0,
     errorCorrectionLevel: 'M',
     color: { dark: '#000000', light: '#FFFFFF' }
   });
   const qrImg = await loadImage(qrDataUrl);
-  ctx.drawImage(qrImg, qrX + 12, qrY + 12, qrBoxSize - 24, qrBoxSize - 24);
+  ctx.drawImage(qrImg, QR_X + 18, QR_Y + 18, QR_BOX - 36, QR_BOX - 36);
 
-  // 4 rounded black corner brackets
   const bLen = 58;
-  const bRad = 32;
-  const bx1 = qrX - 18;
-  const by1 = qrY - 18;
-  const bx2 = qrX + qrBoxSize + 18;
-  const by2 = qrY + qrBoxSize + 18;
+  const bRad = 28;
+  const bx1 = QR_X - 8;
+  const by1 = QR_Y - 8;
+  const bx2 = QR_X + QR_BOX + 8;
+  const by2 = QR_Y + QR_BOX + 8;
 
   ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 14;
+  ctx.lineWidth = 12;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -217,23 +222,22 @@ export async function renderAssetStickerDataUrl(asset) {
   ctx.lineTo(bx2, by2 - bLen);
   ctx.stroke();
 
-  // Bottom divider rule
+  // Bottom horizontal divider rule
   ctx.fillStyle = '#000000';
-  ctx.fillRect(72, 650, W - 144, 6);
+  ctx.fillRect(76, 654, W - 152, 5);
 
   // Footer text + flanking lines
   const footerText = 'PROPERTY OF THE SM GROUPS®';
-  ctx.font = '800 44px "Segoe UI", Arial, sans-serif';
+  ctx.font = '800 42px "Segoe UI", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#000000';
   ctx.fillText(footerText, W / 2, 718);
 
   const textW = ctx.measureText(footerText).width;
-  const lineGap = 40;
-  const lineY = 716;
-  ctx.fillRect(72, lineY, W / 2 - textW / 2 - lineGap - 72, 7);
-  ctx.fillRect(W / 2 + textW / 2 + lineGap, lineY, W - 72 - (W / 2 + textW / 2 + lineGap), 7);
+  const lineGap = 44;
+  ctx.fillRect(76, 715, W / 2 - textW / 2 - lineGap - 76, 6);
+  ctx.fillRect(W / 2 + textW / 2 + lineGap, 715, W - 76 - (W / 2 + textW / 2 + lineGap), 6);
 
   return canvas.toDataURL('image/png');
 }
@@ -279,7 +283,8 @@ export async function printAssetStickers(assets = []) {
 }
 
 /**
- * Live interactive React preview of the exact uploaded THE SM GROUPS® sticker
+ * Pixel-exact scalable SVG preview — NEVER clips or cramps at ANY screen width!
+ * Exact same 1600×800 geometry as the downloaded 300-DPI PNG.
  */
 export default function AssetStickerCard({ asset, className = '' }) {
   const [qrSrc, setQrSrc] = useState('');
@@ -290,8 +295,8 @@ export default function AssetStickerCard({ asset, className = '' }) {
   useEffect(() => {
     let active = true;
     QRCode.toDataURL(getAssetQrUrl(assetId), {
-      width: 360,
-      margin: 1,
+      width: 600,
+      margin: 0,
       errorCorrectionLevel: 'M',
       color: { dark: '#000000', light: '#FFFFFF' }
     })
@@ -300,70 +305,163 @@ export default function AssetStickerCard({ asset, className = '' }) {
     return () => { active = false; };
   }, [assetId]);
 
+  const rows = [
+    { label: 'Asset ID', value: assetId },
+    { label: 'Asset Name', value: assetName },
+    { label: 'Date', value: dateStr }
+  ];
+
+  // Corner bracket coordinates
+  const bLen = 58;
+  const bRad = 28;
+  const bx1 = QR_X - 8;
+  const by1 = QR_Y - 8;
+  const bx2 = QR_X + QR_BOX + 8;
+  const by2 = QR_Y + QR_BOX + 8;
+
   return (
-    <div
-      className={`w-full aspect-[2/1] bg-white border-[3px] border-black rounded-[18px] px-[4.5%] py-[2.8%] flex flex-col justify-between select-none ${className}`}
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className={`w-full h-auto block ${className}`}
+      role="img"
+      aria-label={`SM Groups Asset Sticker ${assetId}`}
       style={{ fontFamily: "'Segoe UI', Arial, sans-serif" }}
     >
-      {/* Top Logo */}
-      <div className="flex items-center justify-center h-[21%]">
-        <img
-          src="/sm-groups-hd-logo.png"
-          alt="THE SM GROUPS®"
-          className="h-full max-w-[54%] object-contain"
-        />
-      </div>
+      {/* Pure white background + outer thick rounded black frame */}
+      <rect x="20" y="20" width={W - 40} height={H - 40} rx="48" ry="48" fill="#FFFFFF" stroke="#000000" strokeWidth="10" />
 
-      {/* Top Divider */}
-      <div className="w-full h-[2.5px] bg-black shrink-0" />
+      {/* Centered HD THE SM GROUPS® logo */}
+      <image
+        href="/sm-groups-hd-logo.png"
+        x={(W - 860) / 2}
+        y="42"
+        width="860"
+        height="160"
+        preserveAspectRatio="xMidYMid meet"
+      />
 
-      {/* Middle 2-Column Content */}
-      <div className="flex items-center justify-between gap-[3.5%] my-[1.8%] flex-1 min-h-0">
-        {/* Left 3 Pill Rows */}
-        <div className="w-[69%] flex flex-col justify-center gap-[8%]">
-          {[
-            { label: 'Asset ID', value: assetId },
-            { label: 'Asset Name', value: assetName },
-            { label: 'Date', value: dateStr }
-          ].map((row) => (
-            <div
-              key={row.label}
-              className="flex items-stretch border-[1.8px] border-black rounded-[9px] overflow-hidden bg-white leading-none"
+      {/* Top horizontal divider */}
+      <rect x="76" y="224" width={W - 152} height="5" fill="#000000" />
+
+      {/* Left 3 Generous Rounded Pill Rows */}
+      {rows.map((row, idx) => {
+        const py = PILL_START_Y + idx * (PILL_H + PILL_GAP);
+        const midY = py + PILL_H / 2 + 2;
+        const valSize = getSvgFontSize(row.value, 46, 18);
+        return (
+          <g key={row.label}>
+            {/* Rounded outer pill border */}
+            <rect
+              x={PILL_X}
+              y={py}
+              width={PILL_W}
+              height={PILL_H}
+              rx="18"
+              ry="18"
+              fill="#FFFFFF"
+              stroke="#000000"
+              strokeWidth="3.5"
+            />
+            {/* Solid black left cap with matching left radius */}
+            <path
+              d={`M ${PILL_X + 18} ${py} H ${PILL_X + LABEL_W} V ${py + PILL_H} H ${PILL_X + 18} Q ${PILL_X} ${py + PILL_H} ${PILL_X} ${py + PILL_H - 18} V ${py + 18} Q ${PILL_X} ${py} ${PILL_X + 18} ${py} Z`}
+              fill="#000000"
+            />
+            {/* Label */}
+            <text
+              x={PILL_X + 40}
+              y={midY}
+              fill="#FFFFFF"
+              fontSize="42"
+              fontWeight="700"
+              dominantBaseline="central"
             >
-              <div className="w-[33%] bg-black text-white font-bold flex items-center px-[4.5%] py-[2.6%] text-[clamp(9px,1.15vw,15px)] whitespace-nowrap">
-                {row.label}
-              </div>
-              <div className="w-[67%] flex items-center px-[3.5%] py-[2.2%] text-black font-extrabold gap-[3%] min-w-0">
-                <span className="text-[clamp(10px,1.25vw,16px)] shrink-0">:</span>
-                <span className="text-[clamp(10px,1.25vw,16px)] truncate">{row.value}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+              {row.label}
+            </text>
+            {/* Colon */}
+            <text
+              x={PILL_X + LABEL_W + 30}
+              y={midY - 2}
+              fill="#000000"
+              fontSize="46"
+              fontWeight="800"
+              dominantBaseline="central"
+            >
+              :
+            </text>
+            {/* Dynamic Value */}
+            <text
+              x={PILL_X + LABEL_W + 76}
+              y={midY}
+              fill="#000000"
+              fontSize={valSize}
+              fontWeight="800"
+              dominantBaseline="central"
+            >
+              {row.value}
+            </text>
+          </g>
+        );
+      })}
 
-        {/* Right QR Code + Corner Viewfinder Brackets */}
-        <div className="w-[27%] aspect-square relative flex items-center justify-center p-[2.2%]">
-          <span className="absolute top-0 left-0 w-[22%] h-[22%] border-t-[4px] border-l-[4px] border-black rounded-tl-[10px]" />
-          <span className="absolute top-0 right-0 w-[22%] h-[22%] border-t-[4px] border-r-[4px] border-black rounded-tr-[10px]" />
-          <span className="absolute bottom-0 left-0 w-[22%] h-[22%] border-b-[4px] border-l-[4px] border-black rounded-bl-[10px]" />
-          <span className="absolute bottom-0 right-0 w-[22%] h-[22%] border-b-[4px] border-r-[4px] border-black rounded-br-[10px]" />
-          {qrSrc && (
-            <img src={qrSrc} alt={`QR ${assetId}`} className="w-[88%] h-[88%] object-contain" />
-          )}
-        </div>
-      </div>
+      {/* Right QR Code + 4 Rounded Corner Brackets */}
+      {qrSrc && (
+        <image
+          href={qrSrc}
+          x={QR_X + 18}
+          y={QR_Y + 18}
+          width={QR_BOX - 36}
+          height={QR_BOX - 36}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      )}
+      <path
+        d={`M ${bx1} ${by1 + bLen} V ${by1 + bRad} Q ${bx1} ${by1} ${bx1 + bRad} ${by1} H ${bx1 + bLen}`}
+        fill="none"
+        stroke="#000000"
+        strokeWidth="12"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M ${bx2 - bLen} ${by1} H ${bx2 - bRad} Q ${bx2} ${by1} ${bx2} ${by1 + bRad} V ${by1 + bLen}`}
+        fill="none"
+        stroke="#000000"
+        strokeWidth="12"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M ${bx1} ${by2 - bLen} V ${by2 - bRad} Q ${bx1} ${by2} ${bx1 + bRad} ${by2} H ${bx1 + bLen}`}
+        fill="none"
+        stroke="#000000"
+        strokeWidth="12"
+        strokeLinecap="round"
+      />
+      <path
+        d={`M ${bx2 - bLen} ${by2} H ${bx2 - bRad} Q ${bx2} ${by2} ${bx2} ${by2 - bRad} V ${by2 - bLen}`}
+        fill="none"
+        stroke="#000000"
+        strokeWidth="12"
+        strokeLinecap="round"
+      />
 
-      {/* Bottom Divider */}
-      <div className="w-full h-[2.5px] bg-black shrink-0" />
+      {/* Bottom horizontal divider */}
+      <rect x="76" y="654" width={W - 152} height="5" fill="#000000" />
 
-      {/* Footer Strip */}
-      <div className="flex items-center justify-center gap-[3%] pt-[1.2%]">
-        <span className="flex-1 h-[2.5px] bg-black" />
-        <span className="text-black font-extrabold tracking-[0.03em] text-[clamp(8.5px,1.15vw,15px)] whitespace-nowrap">
-          PROPERTY OF THE SM GROUPS®
-        </span>
-        <span className="flex-1 h-[2.5px] bg-black" />
-      </div>
-    </div>
+      {/* Footer flanking bars + crisp centered text */}
+      <rect x="76" y="715" width="320" height="6" fill="#000000" />
+      <text
+        x={W / 2}
+        y="718"
+        textAnchor="middle"
+        fill="#000000"
+        fontSize="42"
+        fontWeight="800"
+        letterSpacing="1.5"
+        dominantBaseline="central"
+      >
+        PROPERTY OF THE SM GROUPS®
+      </text>
+      <rect x={W - 396} y="715" width="320" height="6" fill="#000000" />
+    </svg>
   );
 }
