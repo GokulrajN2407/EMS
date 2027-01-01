@@ -34,9 +34,7 @@ const isAccountantUser = (user) => {
 const isTeamHeadUser = async (user) => {
   if (!user) return false;
   if (isMainAdminUser(user)) return true;
-  const empId = String(user.employeeId || user.staffId || '').trim().toUpperCase();
   const nameLower = String(user.name || '').trim().toLowerCase();
-  if (empId === 'TSMG018' || nameLower.includes('deepak')) return true;
   if (nameLower && DEFAULT_HEAD_NAMES.has(nameLower)) return true;
   if (nameLower) {
     const escaped = user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
