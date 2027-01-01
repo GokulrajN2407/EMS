@@ -23,8 +23,12 @@ import {
   Clock,
   CheckCircle2,
   Paperclip,
-  Download
+  Download,
+  BookOpen
 } from 'lucide-react';
+
+const USER_MANUAL_URL = '/manuals/placement-internship-user-manual.pdf';
+const USER_MANUAL_FILENAME = 'Placement_And_Internship_Leads_User_Manual.pdf';
 
 const STATUS_LIST = [
   'New',
@@ -158,6 +162,40 @@ export default function PlacementLeadsPage() {
 
   // Details & History Modal
   const [detailLead, setDetailLead] = useState(null);
+
+  // User Manual Popup & Same-Tab PDF Viewer
+  const manualStorageKey = `ems_pl_manual_seen_${user?._id || user?.id || user?.employeeId || 'guest'}`;
+  const [showManualPrompt, setShowManualPrompt] = useState(false);
+  const [showManualPdf, setShowManualPdf] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(manualStorageKey)) {
+        setShowManualPrompt(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [manualStorageKey]);
+
+  const dismissManualPrompt = () => {
+    try {
+      localStorage.setItem(manualStorageKey, '1');
+    } catch {
+      // ignore
+    }
+    setShowManualPrompt(false);
+  };
+
+  const openManualPdf = () => {
+    try {
+      localStorage.setItem(manualStorageKey, '1');
+    } catch {
+      // ignore
+    }
+    setShowManualPrompt(false);
+    setShowManualPdf(true);
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -356,6 +394,14 @@ export default function PlacementLeadsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={openManualPdf}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold transition cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-[#DC2C2B]" />
+            User Manual
+          </button>
           <button
             type="button"
             onClick={() => openCreateModal('Company')}
@@ -1239,6 +1285,117 @@ export default function PlacementLeadsPage() {
                   ))}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* First-Time User Manual Welcome Popup */}
+      {showManualPrompt && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onClick={dismissManualPrompt}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-5 h-5 text-[#DC2C2B]" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Placement &amp; Internship Guide</h3>
+                  <p className="text-xs text-slate-500">Visual PDF User Manual</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={dismissManualPrompt}
+                className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Learn step-by-step how to add <strong>Company</strong> &amp; <strong>College</strong> outreach records, paste website URLs, enter full purpose details, upload documents, log follow-up remarks, and track status for Admin review.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={openManualPdf}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#DC2C2B] hover:bg-[#B91C1C] text-white text-sm font-semibold cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4" />
+                Open PDF Manual
+              </button>
+              <button
+                type="button"
+                onClick={dismissManualPrompt}
+                className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-semibold cursor-pointer"
+              >
+                Got It
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 text-center">
+              You can reopen this guide anytime using the <strong>User Manual</strong> button at the top-right.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Same-Tab In-Page PDF User Manual Viewer Modal */}
+      {showManualPdf && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-3 sm:p-5"
+          onClick={() => setShowManualPdf(false)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-5xl h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-slate-200 bg-slate-50">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#DC2C2B] shrink-0" />
+                  Placement &amp; Internship Leads — User Manual (PDF)
+                </h3>
+                <p className="text-xs text-slate-600 truncate">
+                  Complete step-by-step guide with annotated screenshots
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={USER_MANUAL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-semibold"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Open Tab
+                </a>
+                <a
+                  href={USER_MANUAL_URL}
+                  download={USER_MANUAL_FILENAME}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-xs font-semibold"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download PDF
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setShowManualPdf(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer"
+                >
+                  <X className="w-4 h-4" /> Close
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-200">
+              <iframe
+                src={USER_MANUAL_URL}
+                title="Placement and Internship Leads User Manual PDF"
+                className="w-full h-full border-0"
+              />
             </div>
           </div>
         </div>
